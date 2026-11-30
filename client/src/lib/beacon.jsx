@@ -11,63 +11,61 @@ import {
 } from "react";
 import { API_URL, getToken, alertApi } from "@/lib/api";
 import { KEYS, useLocalState } from "@/lib/storage";
-import { DEFAULT_CENTER, distanceKm } from "@/lib/geo";
+import { distanceKm } from "@/lib/geo";
 import { useLocation } from "@/lib/location";
 import { useToast } from "@/lib/toast";
 import { useAuth } from "@/lib/auth";
 import { initAlertSound, playSiren, showAlertNotification } from "@/lib/siren";
 import { registerPush } from "@/lib/push";
 
-// Merge a responder into an alert's responders list (dedup by email).
 function withResponder(alert, responder) {
-  if (!alert || !responder?.email) return alert;
+  if (!alert || !responder) return alert;
   const existing = Array.isArray(alert.responders) ? alert.responders : [];
-  if (existing.some((r) => r.email === responder.email)) return alert;
+  if (
+    responder.userId &&
+    existing.some((r) => r.userId && r.userId === responder.userId)
+  ) {
+    return alert;
+  }
   return { ...alert, responders: [...existing, responder] };
 }
 
 const BeaconContext = createContext(null);
 
 /**
- * App-wide realtime SOS beacon. One socket for the whole app, mounted in the
- * root layout so EVERY connected user receives emergency alerts as a toast on
- * any page — not just nearby volunteers. Each client computes its own distance
- * from the victim's coordinates. Degrades cleanly to offline.
+ * App-wide realtime SOS beacon. Uses ONLY real GPS coordinates when sharing
+ * responder presence or sending an SOS — never spoofs fallback coordinates.
  */
 export function BeaconProvider({ children }) {
   const { push } = useToast();
-  const { coords } = useLocation();
-  const { user } = useAuth();
+  const { gpsCoords } = useLocation();
+  const { user, status } = useAuth();
   const socketRef = useRef(null);
-  const coordsRef = useRef(coords);
-  const activeAlertRef = useRef(null); // id of the SOS this client is broadcasting
+  const coordsRef = useRef(gpsCoords);
+  const activeAlertRef = useRef(null);
   const [connected, setConnected] = useState(false);
   const [incomingAlert, setIncomingAlert] = useState(null);
   const [recentAlerts, setRecentAlerts] = useState([]);
   const [onlineVolunteers, setOnlineVolunteers] = useState([]);
+  const [sosStage, setSosStage] = useState(null);
   const selfIdRef = useRef(null);
 
   const [optedIn] = useLocalState(KEYS.community + ":volunteerOptIn", false);
 
-  // Keep latest coords + volunteer state available to the (stable) socket handler.
   useEffect(() => {
-    coordsRef.current = coords;
-  }, [coords]);
+    coordsRef.current = gpsCoords;
+  }, [gpsCoords]);
   const optedInRef = useRef(optedIn);
   useEffect(() => {
     optedInRef.current = optedIn;
   }, [optedIn]);
 
-  // Prime the siren/notification permissions on the first user gesture, then
-  // subscribe to Web Push so alerts arrive even with the site closed.
   useEffect(() => {
     initAlertSound();
-    if (user) registerPush(); // already-granted case
+    if (user) registerPush();
     const onReady = () => registerPush();
     window.addEventListener("healthos:push-ready", onReady);
 
-    // When a push arrives and a tab is open (even backgrounded), the service
-    // worker asks us to sound the loud siren.
     const onSwMessage = (e) => {
       if (e?.data?.type === "healthos:push-siren") playSiren();
     };
@@ -79,7 +77,6 @@ export function BeaconProvider({ children }) {
     };
   }, [user]);
 
-  // Format an incoming alert into a human distance/where string.
   const describe = useCallback((alert) => {
     const here = coordsRef.current;
     if (here && typeof alert.lat === "number" && typeof alert.lng === "number") {
@@ -89,11 +86,27 @@ export function BeaconProvider({ children }) {
     return alert.area ? `in ${alert.area}` : "in your network";
   }, []);
 
-  // Establish a single connection for the app's lifetime + seed recent alerts.
   useEffect(() => {
+    if (status !== "authed" || !user?.id) {
+      socketRef.current?.disconnect();
+      socketRef.current = null;
+      selfIdRef.current = null;
+      queueMicrotask(() => {
+        setConnected(false);
+        setRecentAlerts([]);
+        setIncomingAlert(null);
+        setOnlineVolunteers([]);
+        setSosStage(null);
+      });
+      return;
+    }
+
+    let cancelled = false;
     alertApi
       .list()
-      .then((r) => setRecentAlerts(r.alerts || []))
+      .then((r) => {
+        if (!cancelled) setRecentAlerts(r.alerts || []);
+      })
       .catch(() => {});
 
     const socket = io(API_URL, {
@@ -103,6 +116,7 @@ export function BeaconProvider({ children }) {
       timeout: 5000,
     });
     socketRef.current = socket;
+
     socket.on("connect", () => {
       selfIdRef.current = socket.id;
       setConnected(true);
@@ -111,15 +125,25 @@ export function BeaconProvider({ children }) {
       setConnected(false);
       setOnlineVolunteers([]);
     });
-    // Real-time roster of opted-in responders (id, name, lat, lng) — drives the
-    // "Live Location & Responders" map with actual nearby users, not a sim.
     socket.on("volunteers:update", (list) => {
-      setOnlineVolunteers((Array.isArray(list) ? list : []).filter((v) => v.id !== selfIdRef.current));
+      setOnlineVolunteers(
+        (Array.isArray(list) ? list : []).filter((v) => v.id !== selfIdRef.current)
+      );
+    });
+    socket.on("sos:stage", (info) => {
+      if (info) setSosStage(info);
+    });
+    socket.on("sos:error", (err) => {
+      push({
+        variant: "emergency",
+        title: "SOS unavailable",
+        body: err?.error || "Could not send live SOS beacon.",
+      });
     });
     socket.on("sos:alert", (alert) => {
       const where = describe(alert);
       setIncomingAlert({ ...alert, where, receivedAt: Date.now() });
-      setRecentAlerts((list) => [alert, ...list].slice(0, 50));
+      setRecentAlerts((list) => [alert, ...list.filter((a) => a.id !== alert.id)].slice(0, 50));
       push({
         variant: "emergency",
         title: "🚨 Emergency alert",
@@ -127,14 +151,14 @@ export function BeaconProvider({ children }) {
         href: "/emergency#live-map",
         actionLabel: "Respond",
       });
-      // Sound the siren + OS notification for opted-in responders, so they're
-      // alerted even with the tab in the background.
       if (optedInRef.current) {
         playSiren();
-        showAlertNotification("🚨 Emergency alert", `${alert.victim} needs help — ${alert.reason} · ${where}.`);
+        showAlertNotification(
+          "🚨 Emergency alert",
+          `${alert.victim} needs help — ${alert.reason} · ${where}.`
+        );
       }
     });
-    // Someone tapped "Respond" — reflect it on every client instantly.
     socket.on("sos:responded", ({ id, responder } = {}) => {
       if (!id || !responder) return;
       setRecentAlerts((list) =>
@@ -142,7 +166,6 @@ export function BeaconProvider({ children }) {
       );
       setIncomingAlert((cur) => (cur && cur.id === id ? withResponder(cur, responder) : cur));
     });
-    // Direct notice to the SOS victim that a volunteer is on the way.
     socket.on("sos:responder-incoming", ({ responder } = {}) => {
       push({
         variant: "success",
@@ -150,7 +173,6 @@ export function BeaconProvider({ children }) {
         body: `${responder?.name || "A volunteer"} is responding to your SOS and is incoming.`,
       });
     });
-    // Someone triggered an alert link for a person whose contact you are.
     socket.on("alert:incoming", ({ title, body } = {}) => {
       push({
         variant: "emergency",
@@ -159,48 +181,112 @@ export function BeaconProvider({ children }) {
         href: "/emergency",
         actionLabel: "Open",
       });
-      // This alert is targeted at THIS user (a contact) — always sound it.
       playSiren();
-      showAlertNotification(title || "🚨 Emergency alert", body || "An emergency alert was triggered.");
+      showAlertNotification(
+        title || "🚨 Emergency alert",
+        body || "An emergency alert was triggered."
+      );
     });
-    // A victim cancelled their SOS — purge it from everyone's UI immediately.
     socket.on("sos:cancel", ({ id } = {}) => {
       if (!id) return;
       setRecentAlerts((list) => list.filter((a) => a.id !== id));
       setIncomingAlert((cur) => (cur && cur.id === id ? null : cur));
     });
+    socket.on("card:scanned", () => {
+      push({
+        variant: "info",
+        title: "Health ID Scanned",
+        body: "Someone just viewed your public emergency Health ID QR card.",
+        href: "/profile",
+        actionLabel: "View",
+      });
+    });
+    socket.on("vital:alert", ({ vital, memberName } = {}) => {
+      push({
+        variant: "emergency",
+        title: memberName ? `Urgent Vital: ${memberName}` : "High-Risk Vital Logged",
+        body: vital?.riskReason || "Please review and contact your family member.",
+        href: "/family",
+        actionLabel: "Open",
+      });
+    });
+    socket.on("care:checkin", ({ name, checkIn } = {}) => {
+      const urgent = checkIn?.status && checkIn.status !== "ok";
+      push({
+        variant: urgent ? "emergency" : "success",
+        title: `Care Circle · ${name || "Member"}`,
+        body:
+          checkIn?.status === "need_help"
+            ? `Requested help${checkIn.note ? `: ${checkIn.note}` : ""}`
+            : checkIn?.status === "unwell"
+            ? `Feeling unwell${checkIn.note ? `: ${checkIn.note}` : ""}`
+            : `Checked in: I'm Okay`,
+        href: "/family",
+        actionLabel: "Open",
+      });
+    });
+    socket.on("blood:urgent", ({ request } = {}) => {
+      if (!request) return;
+      push({
+        variant: "emergency",
+        title: `Urgent ${request.bloodGroup} Blood Needed`,
+        body: `${request.unitsNeeded || 1} unit(s) at ${request.hospitalName} (${request.area})`,
+        href: `/blood/${request.id}`,
+        actionLabel: "Respond",
+      });
+    });
+    socket.on("blood:pledged", ({ requestId, donorName, bloodGroup } = {}) => {
+      push({
+        variant: "success",
+        title: `Blood Donor Pledged (${bloodGroup || ""})`,
+        body: `${donorName || "A volunteer"} pledged to donate for your request.`,
+        href: requestId ? `/blood/${requestId}` : "/community",
+        actionLabel: "View",
+      });
+    });
+
     return () => {
+      cancelled = true;
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [push, describe]);
+  }, [status, user?.id, push, describe]);
 
-  // Announce / withdraw volunteer availability as the toggle or location changes.
+  // Announce / withdraw volunteer availability ONLY when real GPS exists.
   useEffect(() => {
     const socket = socketRef.current;
-    if (!socket) return;
+    if (!socket || status !== "authed" || !connected) return;
     if (optedIn) {
-      const lat = coords?.lat ?? DEFAULT_CENTER[0];
-      const lng = coords?.lng ?? DEFAULT_CENTER[1];
-      socket.emit("volunteer:online", { lat, lng });
+      if (typeof gpsCoords?.lat === "number" && typeof gpsCoords?.lng === "number") {
+        socket.emit("volunteer:online", { lat: gpsCoords.lat, lng: gpsCoords.lng });
+      } else {
+        socket.emit("volunteer:offline");
+        push({
+          variant: "info",
+          title: "GPS needed for responder mode",
+          body: "Share your location so nearby SOS alerts can calculate distance accurately.",
+        });
+      }
     } else {
       socket.emit("volunteer:offline");
     }
-  }, [optedIn, coords, connected]);
+  }, [optedIn, gpsCoords, connected, status, push]);
 
-  // Fire an SOS; resolves with how many nearby opted-in volunteers were reached.
   const activate = useCallback(({ lat, lng, reason, area, radiusKm = 5 }) => {
     return new Promise((resolve) => {
       const socket = socketRef.current;
       if (!socket || !socket.connected)
         return resolve({ reachedCount: 0, offline: true });
-      const oLat = typeof lat === "number" ? lat : DEFAULT_CENTER[0];
-      const oLng = typeof lng === "number" ? lng : DEFAULT_CENTER[1];
+      const oLat = typeof lat === "number" ? lat : null;
+      const oLng = typeof lng === "number" ? lng : null;
       socket.emit("sos:activate", { lat: oLat, lng: oLng, reason, area, radiusKm });
       let done = false;
       socket.once("sos:ack", (ack) => {
         done = true;
         activeAlertRef.current = ack?.alert?.id || null;
+        if (ack?.stage) {
+          setSosStage({ id: ack?.alert?.id, stage: ack.stage, reachedCount: ack.reachedCount });
+        }
         resolve(ack);
       });
       setTimeout(() => {
@@ -209,11 +295,10 @@ export function BeaconProvider({ children }) {
     });
   }, []);
 
-  // Cancel the SOS this client started: ask the server to erase it (DB + every
-  // client's UI), and drop it locally right away in case we're offline.
   const cancel = useCallback(() => {
     const id = activeAlertRef.current;
     activeAlertRef.current = null;
+    setSosStage(null);
     if (!id) return;
     const socket = socketRef.current;
     if (socket && socket.connected) socket.emit("sos:cancel", { id });
@@ -223,19 +308,17 @@ export function BeaconProvider({ children }) {
 
   const clearAlert = useCallback(() => setIncomingAlert(null), []);
 
-  // Tap "Respond" on an SOS card. Optimistically mark it locally for instant
-  // feedback, then tell the server which broadcasts to everyone else.
   const respond = useCallback(
     (id) => {
-      if (!id) return;
+      if (!id || !user?.id) return;
       const socket = socketRef.current;
-      const me = user?.email
-        ? { email: user.email.toLowerCase(), name: user.name || "A responder", at: new Date().toISOString() }
-        : null;
-      if (me) {
-        setRecentAlerts((list) => list.map((a) => (a.id === id ? withResponder(a, me) : a)));
-        setIncomingAlert((cur) => (cur && cur.id === id ? withResponder(cur, me) : cur));
-      }
+      const me = {
+        userId: user.id,
+        name: user.name || "A responder",
+        at: new Date().toISOString(),
+      };
+      setRecentAlerts((list) => list.map((a) => (a.id === id ? withResponder(a, me) : a)));
+      setIncomingAlert((cur) => (cur && cur.id === id ? withResponder(cur, me) : cur));
       if (socket && socket.connected) socket.emit("sos:respond", { id });
     },
     [user]
@@ -250,6 +333,7 @@ export function BeaconProvider({ children }) {
     clearAlert,
     recentAlerts,
     onlineVolunteers,
+    sosStage,
   };
   return (
     <BeaconContext.Provider value={value}>{children}</BeaconContext.Provider>

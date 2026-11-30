@@ -2,8 +2,10 @@ import jwt from "jsonwebtoken";
 import { config } from "./config.js";
 import { collections, publicUser, toObjectId } from "./db.js";
 
-export function signToken(user) {
-  return jwt.sign({ sub: user.id, email: user.email }, config.jwtSecret, {
+export function signToken(user, tokenVersion) {
+  const id = user.id || user._id?.toString();
+  const tv = typeof tokenVersion === "number" ? tokenVersion : user.tokenVersion ?? 0;
+  return jwt.sign({ sub: id, email: user.email, tv }, config.jwtSecret, {
     expiresIn: config.jwtExpiresIn,
   });
 }
@@ -12,10 +14,13 @@ export function verifyToken(token) {
   return jwt.verify(token, config.jwtSecret);
 }
 
-async function findUserById(id) {
-  const _id = toObjectId(id);
+async function findValidUser(payload) {
+  const _id = toObjectId(payload?.sub);
   if (!_id) return null;
-  return collections.users().findOne({ _id });
+  const user = await collections.users().findOne({ _id });
+  if (!user) return null;
+  if ((payload.tv ?? 0) !== (user.tokenVersion ?? 0)) return null;
+  return user;
 }
 
 /** Express middleware: require a valid Bearer token; attaches req.user. */
@@ -26,20 +31,23 @@ export async function requireAuth(req, res, next) {
 
   try {
     const payload = verifyToken(token);
-    const user = await findUserById(payload.sub);
-    if (!user) return res.status(401).json({ error: "Invalid session" });
+    const user = await findValidUser(payload);
+    if (!user) return res.status(401).json({ error: "Invalid or revoked session" });
     req.user = publicUser(user);
+    req.userDoc = user;
     next();
   } catch {
     return res.status(401).json({ error: "Invalid or expired token" });
   }
 }
 
-/** Socket.io handshake auth — same token, returns the public user or null. */
+/** Socket.io handshake auth — same token + tokenVersion check, returns public user or null. */
 export async function authenticateSocket(token) {
+  if (!token) return null;
   try {
     const payload = verifyToken(token);
-    return publicUser(await findUserById(payload.sub));
+    const user = await findValidUser(payload);
+    return publicUser(user);
   } catch {
     return null;
   }

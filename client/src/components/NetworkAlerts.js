@@ -6,13 +6,12 @@ import { useAuth } from "@/lib/auth";
 import { distanceKm } from "@/lib/geo";
 
 /**
- * Live list of active network SOS alerts with Respond + Map actions. Pulls from
- * the shared beacon context, so every place it's rendered (Alerts page,
- * Emergency page) stays in sync in real time — responding on one updates all.
+ * Live list of active network SOS alerts with Respond + Map actions.
+ * Never displays raw responder email addresses.
  */
 export default function NetworkAlerts({
   limit = 20,
-  emptyText = "No active emergencies right now. When anyone in the network sends an SOS, it appears here for everyone.",
+  emptyText = "No active emergencies right now. When anyone in the network escalates an SOS, it appears here.",
 }) {
   const { recentAlerts, respond } = useBeaconContext();
   const { coords } = useLocation();
@@ -31,7 +30,9 @@ export default function NetworkAlerts({
             : a.area || "location not shared";
         const responders = a.responders || [];
         const responded = responders.length > 0;
-        const iResponded = responders.some((r) => r.email === user?.email?.toLowerCase());
+        const iResponded = Boolean(
+          user?.id && responders.some((r) => r.userId && r.userId === user.id)
+        );
         return (
           <li
             key={a.id || a.createdAt}
@@ -73,7 +74,8 @@ export default function NetworkAlerts({
             </div>
             {responded && (
               <p className="text-xs font-medium text-success">
-                🟢 {responders.length} responding — {responders.map((r) => r.email).join(", ")}
+                🟢 {responders.length} responding —{" "}
+                {responders.map((r) => r.name || "Responder").join(", ")}
               </p>
             )}
           </li>

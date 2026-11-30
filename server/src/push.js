@@ -29,10 +29,10 @@ export async function saveSubscription(userId, subscription) {
   );
 }
 
-/** Remove a subscription (on logout or when the browser reports it's gone). */
-export async function removeSubscription(endpoint) {
-  if (!endpoint) return;
-  await collections.pushSubs().deleteOne({ endpoint });
+/** Remove a subscription scoped to the authenticated user. */
+export async function removeSubscription(userId, endpoint) {
+  if (!userId || !endpoint) return;
+  await collections.pushSubs().deleteOne({ userId: String(userId), endpoint });
 }
 
 /**

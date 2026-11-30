@@ -16,7 +16,9 @@ const COLORS = {
   info: "#2563eb",
   warning: "#b45309",
   family: "#7c3aed",
-  herbal: "#15803d",
+  clinic: "#2563eb",
+  pharmacy: "#059669",
+  hospital: "#e11d48",
   muted: "#64748b",
 };
 

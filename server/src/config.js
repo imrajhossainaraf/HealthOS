@@ -59,9 +59,20 @@ export const config = {
   push: {
     publicKey: process.env.VAPID_PUBLIC_KEY || "",
     privateKey: process.env.VAPID_PRIVATE_KEY || "",
-    subject: process.env.VAPID_SUBJECT || "mailto:roboticsshopctg@gmail.com",
+    subject: process.env.VAPID_SUBJECT || "mailto:alerts@healthos.local",
     get enabled() {
       return Boolean(this.publicKey && this.privateKey);
+    },
+  },
+  // Timed SOS escalation delays (configurable via env for automated tests).
+  sosStage2Ms: Number(process.env.SOS_STAGE2_MS) || 15_000,
+  sosStage3Ms: Number(process.env.SOS_STAGE3_MS) || 35_000,
+  // Google Places API (New) — powers real-time Hospitals, Clinics, Pharmacies,
+  // Geocoding, and Place Photos server-side.
+  googlePlaces: {
+    apiKey: process.env.GOOGLE_PLACES_API_KEY || process.env.GOOGLE_MAPS_API_KEY || "",
+    get enabled() {
+      return Boolean(this.apiKey);
     },
   },
   // OpenRouter AI (powers the Health Copilot chatbot). Disabled until a key is set.

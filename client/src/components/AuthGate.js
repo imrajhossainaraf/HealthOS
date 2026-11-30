@@ -5,17 +5,27 @@ import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 
 // Routes a signed-out visitor is allowed to see. Everything else requires auth.
-//  /        → landing page (the localhost:3000 entry)
-//  /login   → sign in / register
-//  /u/...   → public emergency card (scanned from a QR by responders, no login)
+//  /          → landing page
+//  /login     → sign in / register / reset password
+//  /u/...     → public emergency card (scanned from QR)
+//  /p/...     → confirmation-gated panic link
+//  /emergency → emergency 999, nearby hospitals & offline first aid
 function isPublicPath(pathname) {
-  return pathname === "/" || pathname === "/login" || pathname.startsWith("/u/");
+  return (
+    pathname === "/" ||
+    pathname === "/login" ||
+    pathname === "/emergency" ||
+    pathname.startsWith("/u/") ||
+    pathname.startsWith("/p/") ||
+    pathname.startsWith("/summary/") ||
+    pathname.startsWith("/invite/") ||
+    pathname.startsWith("/blood/")
+  );
 }
 
 /**
- * Client-side route guard. Auth lives in localStorage (so middleware can't see
- * it); this gate redirects guests away from protected pages to the landing page
- * and avoids flashing protected content while auth is still resolving.
+ * Client-side route guard. Redirects guests away from protected pages to `/`
+ * and avoids flashing protected content while auth resolves.
  */
 export default function AuthGate({ children }) {
   const { status } = useAuth();
@@ -29,11 +39,7 @@ export default function AuthGate({ children }) {
     }
   }, [status, allowed, router]);
 
-  // Public pages always render.
   if (allowed) return children;
-
-  // Protected page: wait for auth, then either render or show a splash while the
-  // redirect to the landing page completes.
   if (status === "authed") return children;
 
   return (

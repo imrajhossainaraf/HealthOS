@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { HeartPulse } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import Landing from "@/components/Landing";
 
@@ -18,8 +19,10 @@ export default function Home() {
 
   // loading, or authed and redirecting → brief splash.
   return (
-    <div className="grid min-h-screen place-items-center bg-base text-muted">
-      <span className="animate-pulse font-display text-lg">✚ HealthOS</span>
+    <div className="grid min-h-screen place-items-center text-primary">
+      <span className="inline-flex animate-pulse items-center gap-2 font-display text-lg font-bold">
+        <HeartPulse className="h-5 w-5" /> HealthOS
+      </span>
     </div>
   );
 }

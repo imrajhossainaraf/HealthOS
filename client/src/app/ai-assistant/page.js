@@ -1,45 +1,66 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { KEYS, useLocalState, calcBMI } from "@/lib/storage";
-import { HERBS } from "@/lib/herbs";
+import Link from "next/link";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Activity,
+  AlertTriangle,
+  HeartPulse,
+  Pill,
+  Send,
+  ShieldPlus,
+  Siren,
+  Stethoscope,
+  Thermometer,
+  User,
+} from "lucide-react";
+import { KEYS, useLocalState } from "@/lib/storage";
 import { aiApi } from "@/lib/api";
 
-// One agent for everything — these just seed an empty conversation.
 const SUGGESTIONS = [
-  { icon: "🚨", text: "What do I do if someone is choking?" },
-  { icon: "🩹", text: "First aid for a deep cut that won't stop bleeding" },
-  { icon: "🌿", text: "Health benefits and uses of turmeric" },
-  { icon: "💪", text: "Build me a beginner plan to lose weight" },
-  { icon: "🩺", text: "Summarize my health profile" },
-  { icon: "🤒", text: "I have a fever and body aches — what helps?" },
+  { Icon: Siren, text: "What do I do if someone is choking?" },
+  { Icon: ShieldPlus, text: "First aid for a deep cut that won't stop bleeding" },
+  { Icon: Pill, text: "Explain my saved prescriptions and what to ask my doctor" },
+  { Icon: Stethoscope, text: "Summarize my health profile" },
+  { Icon: Thermometer, text: "I have a fever and body aches — when should I see a doctor?" },
+  { Icon: Activity, text: "How do I recognize a stroke using FAST?" },
 ];
 
 export default function AIAssistantPage() {
   const [profile] = useLocalState(KEYS.profile, {});
+  const [prescriptions] = useLocalState(KEYS.prescriptions, []);
   const [messages, setMessages] = useLocalState(KEYS.profile + ":agent", []);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
-  const [aiOn, setAiOn] = useState(false);
+  const [aiOn, setAiOn] = useState(null); // null while loading, true/false after
   const scrollRef = useRef(null);
 
-  // Learn whether a live model is configured (else rule-based fallback).
   useEffect(() => {
     let alive = true;
     aiApi
       .status()
       .then((s) => alive && setAiOn(Boolean(s?.enabled)))
-      .catch(() => {});
+      .catch(() => alive && setAiOn(false));
     return () => {
       alive = false;
     };
   }, []);
 
-  // Pin the transcript to the newest message.
   useEffect(() => {
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages.length, sending]);
+
+  const enrichedProfile = useMemo(() => {
+    const medNames = (Array.isArray(prescriptions) ? prescriptions : [])
+      .flatMap((p) => (Array.isArray(p.medicines) ? p.medicines : []))
+      .map((m) => (m.dose ? `${m.name} (${m.dose})` : m.name))
+      .filter(Boolean);
+    return {
+      ...profile,
+      prescriptions: medNames.slice(0, 20),
+    };
+  }, [profile, prescriptions]);
 
   const send = async (text) => {
     const q = (text ?? input).trim();
@@ -50,19 +71,30 @@ export default function AIAssistantPage() {
     setMessages(withUser);
     setSending(true);
 
-    let reply;
     try {
-      if (aiOn) {
-        const res = await aiApi.chat({ copilot: "assistant", messages: withUser.slice(-20), profile });
-        reply = res?.reply?.trim();
-      }
-    } catch {
-      reply = null; // any AI failure → built-in engine below
+      const res = await aiApi.chat({
+        copilot: "assistant",
+        messages: withUser.slice(-20),
+        profile: enrichedProfile,
+      });
+      const reply = res?.reply?.trim();
+      if (!reply) throw new Error("Empty AI response");
+      setMessages((m) => [...m, { role: "bot", text: reply }]);
+    } catch (err) {
+      setMessages((m) => [
+        ...m,
+        {
+          role: "bot",
+          unavailable: true,
+          text:
+            err?.status === 503 || aiOn === false
+              ? "Live AI Copilot is not configured on this server (missing OPENROUTER_API_KEY). For urgent help, call 999 or open the offline First Aid Library."
+              : err?.message || "Live AI is temporarily unreachable. Please try again, or use offline First Aid / call 999.",
+        },
+      ]);
+    } finally {
+      setSending(false);
     }
-    if (!reply) reply = respond(q, profile);
-
-    setMessages((m) => [...m, { role: "bot", text: reply }]);
-    setSending(false);
   };
 
   const clear = () => setMessages([]);
@@ -71,24 +103,23 @@ export default function AIAssistantPage() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 sm:px-6">
       <div className="glass flex h-[calc(100vh-7rem)] max-h-[820px] min-h-[480px] flex-col overflow-hidden rounded-3xl">
-        {/* Header */}
         <div className="flex items-center gap-3 border-b border-border px-4 py-3 sm:px-5">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-primary/15 text-lg text-primary ring-1 ring-primary/30">
-            ✚
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-primary/15 text-primary ring-1 ring-primary/30">
+            <HeartPulse className="h-5 w-5" />
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <h1 className="truncate font-display text-base font-bold sm:text-lg">HealthOS Agent</h1>
+              <h1 className="truncate font-display text-base font-bold sm:text-lg">HealthOS Care Copilot</h1>
               <span
                 className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
                   aiOn ? "bg-success/10 text-success" : "bg-surface-2 text-muted"
                 }`}
               >
                 <span className={`h-1.5 w-1.5 rounded-full ${aiOn ? "bg-success" : "bg-muted"}`} />
-                {aiOn ? "Live AI" : "Offline"}
+                {aiOn === null ? "Checking…" : aiOn ? "Live AI" : "AI Unconfigured"}
               </span>
             </div>
-            <p className="truncate text-xs text-muted">First aid · herbal · fitness · your health — all in one</p>
+            <p className="truncate text-xs text-muted">First aid · family care · prescriptions · your health profile</p>
           </div>
           {!empty && (
             <button
@@ -101,14 +132,25 @@ export default function AIAssistantPage() {
           )}
         </div>
 
-        {/* Transcript */}
+        {aiOn === false && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-warning/30 bg-warning/10 px-4 py-2.5 text-xs text-warning">
+            <span>Live AI requires OPENROUTER_API_KEY on the server. Offline First Aid &amp; 999 remain available.</span>
+            <div className="flex gap-2">
+              <Link href="/emergency#first-aid" className="font-semibold underline">First Aid</Link>
+              <a href="tel:999" className="font-semibold text-emergency underline">Call 999</a>
+            </div>
+          </div>
+        )}
+
         <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto px-4 py-5 sm:px-5">
           {empty ? (
             <div className="flex h-full flex-col items-center justify-center text-center">
-              <span className="grid h-14 w-14 place-items-center rounded-2xl bg-primary/10 text-2xl text-primary">✚</span>
+              <span className="grid h-14 w-14 place-items-center rounded-2xl bg-primary/10 text-primary">
+                <HeartPulse className="h-7 w-7" />
+              </span>
               <h2 className="mt-3 font-display text-xl font-bold">How can I help you today?</h2>
               <p className="mt-1 max-w-md text-sm text-muted">
-                Ask me about first aid &amp; emergencies, herbal remedies, fitness plans, or your own health profile.
+                Ask me about first aid &amp; emergencies, your saved prescriptions, or your health profile.
               </p>
               <div className="mt-5 grid w-full max-w-xl gap-2 sm:grid-cols-2">
                 {SUGGESTIONS.map((s) => (
@@ -118,19 +160,21 @@ export default function AIAssistantPage() {
                     onClick={() => send(s.text)}
                     className="glass-hover flex items-center gap-3 rounded-xl border border-border bg-surface px-3 py-2.5 text-left text-sm hover:border-primary/40"
                   >
-                    <span className="text-lg">{s.icon}</span>
+                    <s.Icon className="h-4 w-4 shrink-0 text-primary" />
                     <span className="text-text">{s.text}</span>
                   </button>
                 ))}
               </div>
             </div>
           ) : (
-            messages.map((m, i) => <Bubble key={i} role={m.role} text={m.text} />)
+            messages.map((m, i) => <Bubble key={i} role={m.role} text={m.text} unavailable={m.unavailable} />)
           )}
 
           {sending && (
             <div className="flex items-end gap-2">
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary/15 text-xs text-primary">✚</span>
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary/15 text-primary">
+                <HeartPulse className="h-3.5 w-3.5" />
+              </span>
               <span className="inline-flex items-center gap-1 rounded-2xl rounded-bl-sm border border-border bg-surface px-3 py-3">
                 <span className="h-2 w-2 animate-bounce rounded-full bg-muted [animation-delay:-0.3s]" />
                 <span className="h-2 w-2 animate-bounce rounded-full bg-muted [animation-delay:-0.15s]" />
@@ -140,7 +184,6 @@ export default function AIAssistantPage() {
           )}
         </div>
 
-        {/* Composer */}
         <div className="border-t border-border px-3 py-3 sm:px-4">
           <div className="flex items-end gap-2">
             <textarea
@@ -154,7 +197,7 @@ export default function AIAssistantPage() {
               }}
               rows={1}
               disabled={sending}
-              placeholder={sending ? "Thinking…" : "Message HealthOS Agent…"}
+              placeholder={sending ? "Thinking…" : "Message HealthOS Care Copilot…"}
               className="max-h-32 flex-1 resize-none rounded-2xl border border-border bg-surface px-4 py-2.5 text-sm outline-none focus:border-primary/50 disabled:opacity-60"
             />
             <button
@@ -164,11 +207,12 @@ export default function AIAssistantPage() {
               aria-label="Send"
               className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary text-white transition-transform hover:scale-105 disabled:scale-100 disabled:opacity-40"
             >
-              ➤
+              <Send className="h-4 w-4" />
             </button>
           </div>
-          <p className="mt-2 text-center text-[11px] text-muted">
-            ⚠️ General guidance only — not a substitute for a doctor. In an emergency, call 999.
+          <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-[11px] text-muted">
+            <AlertTriangle className="h-3.5 w-3.5 text-warning" />
+            General guidance only — not a substitute for a doctor. In an emergency, call 999.
           </p>
         </div>
       </div>
@@ -176,8 +220,7 @@ export default function AIAssistantPage() {
   );
 }
 
-/* ---------- Message bubble (renders **bold** + line breaks) ---------- */
-function Bubble({ role, text }) {
+function Bubble({ role, text, unavailable }) {
   const isUser = role === "user";
   return (
     <div className={`flex items-end gap-2 ${isUser ? "flex-row-reverse" : ""}`}>
@@ -186,20 +229,29 @@ function Bubble({ role, text }) {
           isUser ? "bg-surface-2 text-muted" : "bg-primary/15 text-primary"
         }`}
       >
-        {isUser ? "🧑" : "✚"}
+        {isUser ? <User className="h-3.5 w-3.5" /> : <HeartPulse className="h-3.5 w-3.5" />}
       </span>
-      <span
+      <div
         className={`inline-block max-w-[82%] whitespace-pre-line rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
           isUser ? "rounded-br-sm bg-primary text-white" : "rounded-bl-sm border border-border bg-surface"
         }`}
       >
         {renderRich(text)}
-      </span>
+        {unavailable && (
+          <div className="mt-2 flex flex-wrap gap-2 border-t border-border pt-2 text-xs">
+            <Link href="/emergency#first-aid" className="rounded-lg bg-primary/10 px-2.5 py-1 font-semibold text-primary">
+              Offline First Aid
+            </Link>
+            <a href="tel:999" className="rounded-lg bg-emergency px-2.5 py-1 font-semibold text-white">
+              Call 999
+            </a>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
 
-// Lightweight inline formatter: bolds **segments**, keeps everything else as-is.
 function renderRich(text) {
   return String(text)
     .split(/(\*\*[^*]+\*\*)/g)
@@ -210,40 +262,4 @@ function renderRich(text) {
         <span key={i}>{part}</span>
       )
     );
-}
-
-/* ---------- Offline rule-based fallback (one cascade over all domains) ---------- */
-function respond(q, profile) {
-  const t = q.toLowerCase();
-
-  // 1) Emergencies first.
-  if (t.includes("chok")) return "Choking:\n1. Encourage coughing.\n2. 5 back blows between the shoulder blades.\n3. 5 abdominal thrusts (Heimlich).\n4. Alternate until cleared.\nIf they go unconscious, start CPR and call 999.";
-  if (t.includes("chest") || (t.includes("heart") && t.includes("attack"))) return "Possible heart attack:\n1. Call 999 now.\n2. Have them sit and rest.\n3. Loosen tight clothing.\n4. Chew one 300mg aspirin if not allergic.\n5. Start CPR if unresponsive.";
-  if (t.includes("bleed")) return "Severe bleeding:\n1. Firm direct pressure with a clean cloth.\n2. Keep pressure; add layers, don't remove soaked ones.\n3. Elevate the limb if possible.\n4. Call 999.";
-  if (t.includes("burn")) return "Burns:\n1. Cool under running water for 20 min.\n2. Remove tight items near the area early.\n3. Cover loosely with a clean non-stick dressing.\n4. No ice, butter, or toothpaste.";
-  if (t.includes("stroke")) return "Stroke — think FAST: Face drooping, Arm weakness, Speech slurred → Time to call 999 now. Note when symptoms started; nothing to eat or drink.";
-
-  // 2) Herbal.
-  const herb = HERBS.find((h) => t.includes(h.name.toLowerCase()) || h.localNames.some((n) => t.includes(n.toLowerCase())));
-  if (herb) return `${herb.name} (${herb.scientific}):\nUses: ${herb.uses.join(", ")}.\nPreparation: ${herb.preparation.join(", ")}.\nSafety: ${herb.warnings || "No major warnings recorded."}`;
-
-  // 3) Fitness.
-  if (t.includes("bmi")) {
-    const bmi = calcBMI(profile.heightCm, profile.weightKg);
-    return bmi ? `Your BMI is ${bmi.value} (${bmi.category}), based on your profile vitals.` : "Add your height and weight in your profile and I can calculate your BMI.";
-  }
-  if (t.includes("lose") || t.includes("weight loss") || t.includes("fat")) return "Weight-loss starter plan:\n• ~500 kcal/day deficit\n• 30 min brisk walk/cardio, 5x/week\n• Higher protein, fewer refined carbs & sugary drinks\n• 8k+ steps daily\nCheck with a doctor first if you have any heart condition.";
-  if (t.includes("muscle") || t.includes("gain")) return "Muscle building:\n• Progressive resistance training, 4x/week\n• 1.6–2g protein/kg bodyweight\n• Slight calorie surplus\n• 48h rest per muscle group";
-  if (t.includes("endur")) return "Endurance plan:\n• Zone-2 cardio 40–60 min, 3x/week\n• 1–2 interval sessions\n• Carb-focused fuel + good hydration";
-
-  // 4) General health / profile.
-  if (t.includes("profile") || t.includes("summar")) {
-    const bmi = calcBMI(profile.heightCm, profile.weightKg);
-    return `Profile summary:\nName: ${profile.name || "—"}\nBlood group: ${profile.bloodGroup || "—"}\nBMI: ${bmi ? `${bmi.value} (${bmi.category})` : "—"}\nAllergies: ${(profile.allergies || []).join(", ") || "none"}\nConditions: ${(profile.conditions || []).join(", ") || "none"}`;
-  }
-  if (t.includes("allerg")) return (profile.allergies || []).length ? `Your recorded allergies: ${profile.allergies.join(", ")}. Always inform medical staff.` : "No allergies recorded in your profile yet.";
-  if (t.includes("blood")) return profile.bloodGroup ? `Your blood group is ${profile.bloodGroup}. Keep it on your emergency card.` : "Set your blood group in your profile so it appears on your emergency card.";
-  if (t.includes("fever")) return "Mild fever at home:\n• Rest and sip fluids often (ORS / খাবার স্যালাইন helps).\n• Paracetamol per label if needed.\n• Light clothing, cool room.\nSeek care for fever >3 days, very high temp, rash, breathing trouble, or in infants.";
-
-  return "I can help with first aid & emergencies, herbal remedies, fitness plans, or your health profile. What would you like to know? For anything life-threatening, call 999 right away.";
 }

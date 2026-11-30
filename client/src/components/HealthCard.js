@@ -1,14 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
+import { Download, Printer } from "lucide-react";
 import QRCode from "qrcode";
 
 /**
- * Printable emergency medical card. Pass `profile`, `contacts`, and (when the
- * user is signed in) their `userId` so the QR links to a public info page.
- * Used on /profile and reused on /emergency.
+ * Printable emergency medical card. Pass `profile`, `contacts`, and
+ * `publicCardToken` (when signed in) so the QR links to `/u/<publicCardToken>`
+ * rather than exposing the user's database id.
  */
-export default function HealthCard({ profile = {}, contacts = [], userId = null }) {
+export default function HealthCard({ profile = {}, contacts = [], publicCardToken = null }) {
   const {
     name,
     bloodGroup,
@@ -26,20 +27,18 @@ export default function HealthCard({ profile = {}, contacts = [], userId = null 
   } = profile;
 
   const age = dob ? calcAge(dob) : null;
-  const dobText = dob ? new Date(dob).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : null;
+  const dobText = dob
+    ? new Date(dob).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
+    : null;
   const hasGuardian = guardianName || guardianPhone || guardianNid;
 
-  // Resolve the site origin on the client (avoids SSR mismatch / impure render).
-  const [origin, setOrigin] = useState("");
-  useEffect(() => {
-    const syncOrigin = () => setOrigin(window.location.origin);
-    if (typeof window !== "undefined") syncOrigin();
-  }, []);
+  const origin = useSyncExternalStore(
+    () => () => {},
+    () => (typeof window !== "undefined" ? window.location.origin : ""),
+    () => ""
+  );
 
-  // When signed in, the QR is a short URL to the shareable info page (scannable
-  // by any responder). Otherwise fall back to a compact text card. Keeping the
-  // payload short also avoids QR "data too long" overflow errors.
-  const publicUrl = userId && origin ? `${origin}/u/${userId}` : null;
+  const publicUrl = publicCardToken && origin ? `${origin}/u/${publicCardToken}` : null;
   const qrText =
     publicUrl ||
     [
@@ -57,6 +56,112 @@ export default function HealthCard({ profile = {}, contacts = [], userId = null 
     if (typeof window !== "undefined") window.print();
   };
 
+  const downloadLockScreen = async () => {
+    if (typeof document === "undefined") return;
+    const canvas = document.createElement("canvas");
+    canvas.width = 1080;
+    canvas.height = 1920;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    // Clean clinical dark header + crisp white card body
+    ctx.fillStyle = "#f8fafc";
+    ctx.fillRect(0, 0, 1080, 1920);
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(0, 0, 1080, 460);
+
+    // Top spacer for lock-screen clock
+    ctx.fillStyle = "#14b8a6";
+    ctx.font = "bold 30px sans-serif";
+    ctx.fillText("HEALTHOS · EMERGENCY HEALTH ID", 80, 290);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 62px sans-serif";
+    ctx.fillText((name || "HealthOS Member").slice(0, 26), 80, 380);
+
+    // Blood group pill
+    ctx.fillStyle = "#e11d48";
+    ctx.fillRect(80, 520, 340, 140);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "24px sans-serif";
+    ctx.fillText("BLOOD GROUP", 112, 565);
+    ctx.font = "bold 64px sans-serif";
+    ctx.fillText(bloodGroup || "Unset", 112, 635);
+
+    // QR box on the right
+    try {
+      const qrCanvas = document.createElement("canvas");
+      await QRCode.toCanvas(qrCanvas, qrText, { width: 320, margin: 2 });
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(660, 520, 340, 380);
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(660, 520, 340, 380);
+      ctx.drawImage(qrCanvas, 670, 530, 320, 320);
+      ctx.fillStyle = "#475569";
+      ctx.font = "bold 22px sans-serif";
+      ctx.fillText("SCAN FOR EMERGENCY INFO", 680, 882);
+    } catch {
+      // Ignore QR canvas fallback errors.
+    }
+
+    // Allergies & Conditions
+    let y = 740;
+    ctx.fillStyle = "#e11d48";
+    ctx.font = "bold 26px sans-serif";
+    ctx.fillText("ALLERGIES", 80, y);
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "bold 36px sans-serif";
+    ctx.fillText((allergies.length ? allergies.join(", ") : "None recorded").slice(0, 36), 80, y + 48);
+
+    y += 140;
+    ctx.fillStyle = "#475569";
+    ctx.font = "bold 26px sans-serif";
+    ctx.fillText("CHRONIC CONDITIONS", 80, y);
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "34px sans-serif";
+    ctx.fillText((conditions.length ? conditions.join(", ") : "None recorded").slice(0, 44), 80, y + 48);
+
+    // Emergency Contacts
+    y += 150;
+    ctx.fillStyle = "#0d9488";
+    ctx.font = "bold 28px sans-serif";
+    ctx.fillText("EMERGENCY CONTACTS (IN CASE OF EMERGENCY)", 80, y);
+    y += 55;
+    const iceList = [
+      ...(guardianPhone ? [{ name: guardianName || "Guardian", phone: guardianPhone }] : []),
+      ...contacts.slice(0, 3),
+    ];
+    if (iceList.length === 0) {
+      ctx.fillStyle = "#64748b";
+      ctx.font = "30px sans-serif";
+      ctx.fillText("Call 999 for National Emergency Dispatch", 80, y);
+    } else {
+      for (const c of iceList) {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(80, y - 34, 920, 74);
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(80, y - 34, 920, 74);
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "bold 30px sans-serif";
+        ctx.fillText((c.name || "Contact").slice(0, 22), 108, y + 14);
+        ctx.fillStyle = "#0d9488";
+        ctx.fillText(c.phone || "", 600, y + 14);
+        y += 92;
+      }
+    }
+
+    ctx.fillStyle = "#64748b";
+    ctx.font = "24px sans-serif";
+    ctx.fillText("Set this image as your phone Lock Screen so first responders can help fast.", 80, 1820);
+
+    const a = document.createElement("a");
+    a.href = canvas.toDataURL("image/png");
+    a.download = `healthos-lockscreen-${(name || "id").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.png`;
+    a.click();
+  };
+
   return (
     <div className="space-y-3">
       <div
@@ -72,9 +177,7 @@ export default function HealthCard({ profile = {}, contacts = [], userId = null 
               {name || "Unnamed"}
             </h3>
             <p className="text-muted">
-              {[gender, age != null ? `${age} yrs` : null]
-                .filter(Boolean)
-                .join(" · ") || "—"}
+              {[gender, age != null ? `${age} yrs` : null].filter(Boolean).join(" · ") || "—"}
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -93,7 +196,6 @@ export default function HealthCard({ profile = {}, contacts = [], userId = null 
           </div>
         </div>
 
-        {/* Identity & contact details */}
         {(dobText || phone || address || nid) && (
           <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-border pt-3">
             {dobText && <InfoCell label="Date of birth" value={dobText} />}
@@ -107,7 +209,6 @@ export default function HealthCard({ profile = {}, contacts = [], userId = null 
         <CardRow label="Conditions" items={conditions} empty="None recorded" />
         <CardRow label="Medications" items={medications} empty="None recorded" />
 
-        {/* Parent / Guardian */}
         {hasGuardian && (
           <div className="mt-3 border-t border-border pt-3">
             <p className="text-xs uppercase tracking-wide text-muted">Parent / Guardian</p>
@@ -120,9 +221,7 @@ export default function HealthCard({ profile = {}, contacts = [], userId = null 
         )}
 
         <div className="mt-3 border-t border-border pt-3">
-          <p className="text-xs uppercase tracking-wide text-muted">
-            Emergency Contacts
-          </p>
+          <p className="text-xs uppercase tracking-wide text-muted">Emergency Contacts</p>
           {contacts.length === 0 ? (
             <p className="mt-1 text-muted">None added</p>
           ) : (
@@ -131,9 +230,7 @@ export default function HealthCard({ profile = {}, contacts = [], userId = null 
                 <li key={i} className="flex justify-between gap-2">
                   <span>
                     {c.name}
-                    {c.relation ? (
-                      <span className="text-muted"> ({c.relation})</span>
-                    ) : null}
+                    {c.relation ? <span className="text-muted"> ({c.relation})</span> : null}
                   </span>
                   <span className="font-medium text-primary">{c.phone}</span>
                 </li>
@@ -143,18 +240,28 @@ export default function HealthCard({ profile = {}, contacts = [], userId = null 
         </div>
 
         <p className="mt-4 text-[10px] leading-snug text-muted">
-          In an emergency, call local emergency services. This card is
-          informational and self-reported.
+          In an emergency, call local emergency services. This card is informational and self-reported.
         </p>
       </div>
 
-      <button
-        type="button"
-        onClick={print}
-        className="no-print rounded-lg border border-border bg-surface-2 px-4 py-2 text-sm font-medium hover:border-primary/50"
-      >
-        🖨️ Print Health Card
-      </button>
+      <div className="no-print flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={print}
+          className="inline-flex items-center gap-2 rounded-lg border border-border bg-surface-2 px-4 py-2 text-sm font-medium hover:border-primary/50"
+        >
+          <Printer className="h-4 w-4 text-primary" />
+          Print Health Card
+        </button>
+        <button
+          type="button"
+          onClick={downloadLockScreen}
+          className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:opacity-95"
+        >
+          <Download className="h-4 w-4" />
+          Lock-Screen PNG
+        </button>
+      </div>
     </div>
   );
 }
@@ -183,17 +290,14 @@ function CardRow({ label, items, empty, danger }) {
   );
 }
 
-/** Synchronous QR rendered as SVG rects (pure — safe to compute in render). */
 function QrSvg({ text, size = 56 }) {
-  // Try decreasing error-correction levels so longer payloads still render
-  // instead of throwing a "data too long" length error.
   let qr = null;
   for (const errorCorrectionLevel of ["M", "L"]) {
     try {
       qr = QRCode.create(text || " ", { errorCorrectionLevel });
       break;
     } catch {
-      /* try a lower level */
+      /* try lower level */
     }
   }
   if (!qr) return null;

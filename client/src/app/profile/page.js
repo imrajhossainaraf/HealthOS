@@ -1,9 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { IdCard, QrCode, RefreshCw } from "lucide-react";
 import { KEYS, useLocalState, calcBMI } from "@/lib/storage";
 import { useAuth } from "@/lib/auth";
-import { normalizeBDPhone } from "@/lib/phone";
+import { userApi } from "@/lib/api";
+import { normalizePhone } from "@/lib/phone";
+import { useToast } from "@/lib/toast";
 import HealthCard from "@/components/HealthCard";
 
 const EMPTY_PROFILE = {
@@ -20,8 +23,7 @@ const EMPTY_PROFILE = {
   allergies: [],
   conditions: [],
   medications: [],
-  vaccinations: [], // { name, date, dueDate }
-  // Parent / guardian — emailed automatically when this person triggers an SOS.
+  vaccinations: [],
   guardianName: "",
   guardianEmail: "",
   guardianPhone: "",
@@ -33,18 +35,85 @@ const EMPTY_PROFILE = {
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 const GENDERS = ["Male", "Female", "Other"];
 
+const PRIVACY_OPTIONS = [
+  { key: "enabled", label: "Enable public QR Health Card" },
+  { key: "showName", label: "Show full name" },
+  { key: "showBloodGroup", label: "Show blood group" },
+  { key: "showAllergies", label: "Show allergies" },
+  { key: "showConditions", label: "Show chronic conditions" },
+  { key: "showMedications", label: "Show current medications" },
+  { key: "showGuardianPhone", label: "Show guardian phone" },
+  { key: "showContacts", label: "Show emergency contacts" },
+  { key: "notifyOnScan", label: "Alert me live when QR card is scanned" },
+];
+
 export default function ProfilePage() {
   const [profile, setProfile, hydrated] = useLocalState(KEYS.profile, EMPTY_PROFILE);
   const [contacts, setContacts] = useLocalState(KEYS.emergencyContacts, []);
   const { user } = useAuth();
+  const { push } = useToast();
+  const [cardMeta, setCardMeta] = useState(null);
+  const [cardScans, setCardScans] = useState([]);
+  const [rotating, setRotating] = useState(false);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    let cancelled = false;
+    Promise.allSettled([userApi.cardMeta(), userApi.cardScans()]).then(([mRes, sRes]) => {
+      if (cancelled) return;
+      if (mRes.status === "fulfilled") setCardMeta(mRes.value);
+      if (sRes.status === "fulfilled") setCardScans(sRes.value.scans || []);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
 
   const set = (field) => (e) =>
     setProfile((p) => ({ ...p, [field]: e.target.value }));
 
-  // Auto-prefix +880 once the user leaves a phone field, so numbers are stored
-  // in a consistent format for search and emergency-alert lookups.
   const formatPhone = (field) => () =>
-    setProfile((p) => (p[field] ? { ...p, [field]: normalizeBDPhone(p[field]) } : p));
+    setProfile((p) => (p[field] ? { ...p, [field]: normalizePhone(p[field]) || p[field] } : p));
+
+  const togglePrivacy = async (key) => {
+    if (!cardMeta) return;
+    const nextVal = !cardMeta.cardPrivacy?.[key];
+    const optimistic = { ...cardMeta.cardPrivacy, [key]: nextVal };
+    setCardMeta((m) => ({ ...m, cardPrivacy: optimistic }));
+    try {
+      const res = await userApi.updateCardPrivacy({ [key]: nextVal });
+      setCardMeta((m) => ({ ...m, cardPrivacy: res.cardPrivacy }));
+    } catch {
+      push({ variant: "emergency", title: "Save failed", body: "Could not update QR privacy." });
+    }
+  };
+
+  const rotateTokens = async (target) => {
+    setRotating(true);
+    try {
+      const res = await userApi.rotateTokens(target);
+      setCardMeta(res);
+      push({
+        variant: "success",
+        title: "Links rotated",
+        body: "Previous QR/panic links were immediately invalidated.",
+      });
+    } catch {
+      push({ variant: "emergency", title: "Failed", body: "Could not rotate security links." });
+    } finally {
+      setRotating(false);
+    }
+  };
+
+  const copyLink = async (path, label) => {
+    if (typeof window === "undefined") return;
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}${path}`);
+      push({ variant: "success", title: `${label} copied`, body: "Share carefully with trusted contacts." });
+    } catch {
+      push({ variant: "info", title: label, body: `${window.location.origin}${path}` });
+    }
+  };
 
   const bmi = calcBMI(profile.heightCm, profile.weightKg);
 
@@ -59,20 +128,19 @@ export default function ProfilePage() {
       <header className="no-print mb-8">
         <h1 className="font-display text-3xl font-bold">Personal Health Profile</h1>
         <p className="mt-1 text-muted">
-          Auto-saved to this device. Powers your Emergency Card, Family Guardian, and Dashboard.
+          Auto-saved to your account. Powers your Emergency Card, Family Care Circle, and Dashboard.
         </p>
       </header>
 
       <div className="grid gap-8 lg:grid-cols-[1.4fr_1fr]">
         {/* ---------------- FORM ---------------- */}
         <div className="no-print space-y-6">
-          {/* Identity */}
           <Section title="Identity">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Full name">
                 <input className={inputCls} value={profile.name} onChange={set("name")} placeholder="Jane Doe" />
               </Field>
-              <Field label="Date of birth">
+              <Field label="Date of birth (Private)">
                 <input type="date" className={inputCls} value={profile.dob} onChange={set("dob")} />
               </Field>
               <Field label="Gender">
@@ -92,42 +160,40 @@ export default function ProfilePage() {
                 </select>
               </Field>
               <Field label="Phone number">
-                <input className={inputCls} inputMode="tel" value={profile.phone} onChange={set("phone")} onBlur={formatPhone("phone")} placeholder="+880 1XXX-XXXXXX" autoComplete="off" />
+                <input className={inputCls} inputMode="tel" value={profile.phone} onChange={set("phone")} onBlur={formatPhone("phone")} placeholder="+880 1XXX-XXXXXX or +1..." autoComplete="off" />
               </Field>
-              <Field label="National ID (NID)">
+              <Field label="National ID (Private — hidden from QR)">
                 <input className={inputCls} inputMode="numeric" value={profile.nid} onChange={set("nid")} placeholder="e.g. 1990123456789" autoComplete="off" />
               </Field>
               <Field label="Area / City">
                 <input className={inputCls} value={profile.area} onChange={set("area")} placeholder="e.g. Dhanmondi, Dhaka" />
               </Field>
-              <Field label="Full address">
+              <Field label="Full address (Private — hidden from QR)">
                 <input className={inputCls} value={profile.address} onChange={set("address")} placeholder="House, road, area, city" />
               </Field>
             </div>
           </Section>
 
-          {/* Parent / Guardian */}
           <Section title="Parent / Guardian">
             <p className="-mt-2 mb-3 text-xs text-muted">
-              Automatically emailed when you trigger an emergency SOS.
+              Automatically notified when you trigger an emergency SOS.
             </p>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Name">
                 <input className={inputCls} value={profile.guardianName} onChange={set("guardianName")} placeholder="e.g. Rahim Uddin" autoComplete="off" />
               </Field>
-              <Field label="Email">
+              <Field label="Email (Private — hidden from QR)">
                 <input type="email" className={inputCls} value={profile.guardianEmail} onChange={set("guardianEmail")} placeholder="guardian@example.com" autoComplete="off" />
               </Field>
               <Field label="Phone">
-                <input className={inputCls} inputMode="tel" value={profile.guardianPhone} onChange={set("guardianPhone")} onBlur={formatPhone("guardianPhone")} placeholder="+880 1XXX-XXXXXX" autoComplete="off" />
+                <input className={inputCls} inputMode="tel" value={profile.guardianPhone} onChange={set("guardianPhone")} onBlur={formatPhone("guardianPhone")} placeholder="+880 1XXX-XXXXXX or +1..." autoComplete="off" />
               </Field>
-              <Field label="Parent's National ID (NID)">
+              <Field label="Guardian NID (Private — hidden from QR)">
                 <input className={inputCls} inputMode="numeric" value={profile.guardianNid} onChange={set("guardianNid")} placeholder="e.g. 1985123456789" autoComplete="off" />
               </Field>
             </div>
           </Section>
 
-          {/* Vitals */}
           <Section title="Vitals">
             <div className="grid gap-4 sm:grid-cols-3">
               <Field label="Height (cm)">
@@ -151,7 +217,6 @@ export default function ProfilePage() {
             </div>
           </Section>
 
-          {/* Medical lists */}
           <Section title="Medical">
             <div className="space-y-4">
               <TagField label="Allergies" placeholder="e.g. Penicillin" value={profile.allergies}
@@ -163,7 +228,6 @@ export default function ProfilePage() {
             </div>
           </Section>
 
-          {/* Vaccinations */}
           <Section title="Vaccination tracker">
             <VaccinationManager
               items={profile.vaccinations}
@@ -171,29 +235,117 @@ export default function ProfilePage() {
             />
           </Section>
 
-          {/* Emergency contacts */}
           <Section title="Emergency contacts">
             <ContactManager contacts={contacts} onChange={setContacts} />
           </Section>
 
-          {/* Free text */}
           <Section title="Notes & goals">
             <div className="space-y-4">
               <Field label="Family medical history">
                 <textarea rows={3} className={inputCls} value={profile.familyHistory} onChange={set("familyHistory")} placeholder="e.g. Father — hypertension; Mother — diabetes" />
               </Field>
               <Field label="Health goals">
-                <textarea rows={2} className={inputCls} value={profile.goals} onChange={set("goals")} placeholder="e.g. Lower blood pressure, walk 8k steps/day" />
+                <textarea rows={2} className={inputCls} value={profile.goals} onChange={set("goals")} placeholder="e.g. Lower blood pressure, regular checkups" />
               </Field>
             </div>
           </Section>
         </div>
 
-        {/* ---------------- HEALTH CARD ---------------- */}
-        <div className="lg:sticky lg:top-24 lg:self-start">
-          <h2 className="no-print mb-3 font-display text-lg font-semibold">🪪 Health Card</h2>
-          <HealthCard profile={profile} contacts={contacts} userId={user?.id} />
-          <VaccineReminders items={profile.vaccinations} />
+        {/* ---------------- HEALTH CARD & PRIVACY ---------------- */}
+        <div className="space-y-5 lg:sticky lg:top-24 lg:self-start">
+          <div>
+            <h2 className="no-print mb-3 flex items-center gap-2 font-display text-lg font-semibold">
+              <IdCard className="h-5 w-5 text-primary" /> Health Card
+            </h2>
+            <HealthCard
+              profile={profile}
+              contacts={contacts}
+              publicCardToken={cardMeta?.publicCardToken || null}
+            />
+            <VaccineReminders items={profile.vaccinations} />
+          </div>
+
+          {cardMeta && (
+            <section className="no-print glass rounded-2xl p-5 text-sm">
+              <h3 className="font-display text-base font-semibold">Public QR Privacy &amp; Panic Link</h3>
+              <p className="mt-1 text-xs text-muted">
+                National ID, DOB, and full street address are always hidden from public QR scans.
+              </p>
+
+              <div className="mt-3 space-y-2">
+                {PRIVACY_OPTIONS.map((opt) => (
+                  <label key={opt.key} className="flex cursor-pointer items-center justify-between gap-2 text-xs">
+                    <span>{opt.label}</span>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(cardMeta.cardPrivacy?.[opt.key])}
+                      onChange={() => togglePrivacy(opt.key)}
+                      className="h-4 w-4 accent-primary"
+                    />
+                  </label>
+                ))}
+              </div>
+
+              <div className="mt-4 space-y-2 border-t border-border pt-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs text-muted">Public QR link</span>
+                  <button
+                    type="button"
+                    onClick={() => copyLink(`/u/${cardMeta.publicCardToken}`, "Public QR link")}
+                    className="rounded-lg border border-border px-2.5 py-1 text-xs font-medium hover:border-primary/50"
+                  >
+                    Copy link
+                  </button>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs text-muted">Emergency panic link</span>
+                  <button
+                    type="button"
+                    onClick={() => copyLink(`/p/${cardMeta.panicToken}`, "Panic link")}
+                    className="rounded-lg border border-emergency/40 px-2.5 py-1 text-xs font-medium text-emergency hover:bg-emergency/10"
+                  >
+                    Copy panic link
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  disabled={rotating}
+                  onClick={() => rotateTokens("both")}
+                  className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2 text-xs font-medium hover:border-primary/50 disabled:opacity-50"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  {rotating ? "Rotating…" : "Rotate QR & Panic Links (revoke old ones)"}
+                </button>
+              </div>
+            </section>
+          )}
+
+          {cardMeta && (
+            <section className="no-print rounded-2xl border border-border bg-surface p-5 text-sm">
+              <h3 className="flex items-center gap-2 font-display text-base font-semibold">
+                <QrCode className="h-4 w-4 text-primary" /> Recent QR Scan &amp; Panic Activity
+              </h3>
+              {cardScans.length === 0 ? (
+                <p className="mt-2 text-xs text-muted">No public QR scans or panic link triggers logged yet.</p>
+              ) : (
+                <ul className="mt-3 space-y-2">
+                  {cardScans.slice(0, 8).map((s) => (
+                    <li
+                      key={s.id}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-border bg-base px-3 py-2 text-xs"
+                    >
+                      <span className={s.type === "panic_link_triggered" ? "font-semibold text-emergency" : "font-medium text-text"}>
+                        {s.type === "panic_link_triggered" ? "Panic link triggered" : "Public QR card scanned"}
+                      </span>
+                      <span className="text-muted">
+                        {new Date(s.createdAt).toLocaleString()}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
         </div>
       </div>
     </div>
@@ -307,7 +459,12 @@ function ContactManager({ contacts, onChange }) {
     if (!form.name.trim() || !form.phone.trim()) return;
     onChange([
       ...contacts,
-      { ...form, name: form.name.trim(), phone: normalizeBDPhone(form.phone), email: form.email.trim() },
+      {
+        ...form,
+        name: form.name.trim(),
+        phone: normalizePhone(form.phone) || form.phone.trim(),
+        email: form.email.trim(),
+      },
     ]);
     setForm({ name: "", relation: "", phone: "", email: "" });
   };

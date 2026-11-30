@@ -11,20 +11,16 @@ export const KEYS = {
   emergencyHistory: "healthos:emergencyHistory",
   family: "healthos:family",
   community: "healthos:community",
-  herbalSubmissions: "healthos:herbalSubmissions",
-  outbreakReports: "healthos:outbreakReports",
   prescriptions: "healthos:prescriptions",
   medHistory: "healthos:medHistory",
   lastCoords: "healthos:lastCoords",
 };
 
-// Bump when the persisted data shape changes; run migrations in migrateStorage().
-export const STORAGE_VERSION = 1;
+export const STORAGE_VERSION = 2;
 const VERSION_KEY = "healthos:_schemaVersion";
 
 /**
  * One-time data migration on app start. Safe to call repeatedly.
- * Returns the version it migrated to.
  */
 export function migrateStorage() {
   if (typeof window === "undefined") return STORAGE_VERSION;
@@ -35,7 +31,17 @@ export function migrateStorage() {
     return STORAGE_VERSION;
   }
   if (from === STORAGE_VERSION) return STORAGE_VERSION;
-  // Future migrations branch on `from` here, e.g. if (from < 2) { ...reshape... }
+  if (from < 2) {
+    // Clean up removed Phase 1 prototype keys if present on device.
+    try {
+      window.localStorage.removeItem("healthos:herbalSubmissions");
+      window.localStorage.removeItem("healthos:outbreakReports");
+      window.localStorage.removeItem("healthos:profile:fitness");
+      window.localStorage.removeItem("healthos:profile:mental");
+    } catch {
+      /* ignore */
+    }
+  }
   try {
     window.localStorage.setItem(VERSION_KEY, String(STORAGE_VERSION));
   } catch {
@@ -55,16 +61,19 @@ export function readStorage(key, fallback = null) {
   }
 }
 
+// Per-key snapshot cache so getSnapshot returns a stable reference until the
+// underlying raw string actually changes (required by useSyncExternalStore).
+const snapshotCache = new Map();
+
 /**
- * Serialize + write a key. No-op on the server. Returns true on success.
- * Distinguishes quota errors so callers can warn the user if needed.
+ * Serialize + write a key. Pass `{ sync: false }` when hydrating from the
+ * server or performing local-only resets so the sync bridge does not echo back.
  */
-export function writeStorage(key, value) {
+export function writeStorage(key, value, { sync = true } = {}) {
   if (typeof window === "undefined") return false;
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
-    // Let other components/tabs react to the change.
-    window.dispatchEvent(new CustomEvent("healthos:storage", { detail: { key } }));
+    window.dispatchEvent(new CustomEvent("healthos:storage", { detail: { key, sync } }));
     return true;
   } catch (err) {
     const quota =
@@ -79,9 +88,27 @@ export function writeStorage(key, value) {
   }
 }
 
-// Per-key snapshot cache so getSnapshot returns a stable reference until the
-// underlying raw string actually changes (required by useSyncExternalStore).
-const snapshotCache = new Map();
+/**
+ * Remove all local health data from this browser without triggering remote
+ * server overwrites (used on logout, account deletion, and "Clear local data").
+ */
+export function clearAllHealthStorage() {
+  if (typeof window === "undefined") return;
+  const toRemove = [];
+  for (let i = 0; i < window.localStorage.length; i++) {
+    const k = window.localStorage.key(i);
+    if (k && k.startsWith("healthos:") && k !== "healthos:token" && k !== VERSION_KEY) {
+      toRemove.push(k);
+    }
+  }
+  for (const k of toRemove) {
+    window.localStorage.removeItem(k);
+    snapshotCache.delete(k);
+    window.dispatchEvent(
+      new CustomEvent("healthos:storage", { detail: { key: k, sync: false } })
+    );
+  }
+}
 
 function getSnapshot(key, initialValue) {
   const raw =
@@ -90,8 +117,8 @@ function getSnapshot(key, initialValue) {
   if (cached && cached.raw === raw) return cached.parsed;
   let parsed;
   if (raw === null) {
-    // Reuse a prior parsed value (keeps a stable ref for empty defaults).
-    parsed = cached ? cached.parsed : initialValue;
+    // Only reuse cached reference if the cache entry was already for null.
+    parsed = cached && cached.raw === null ? cached.parsed : initialValue;
   } else {
     try {
       parsed = JSON.parse(raw);
@@ -123,10 +150,6 @@ function useHydrated() {
 
 /**
  * State that mirrors a localStorage key via useSyncExternalStore.
- * - Renders `initialValue` on the server / during hydration (no mismatch).
- * - Reads from storage on the client and re-renders when any writer updates the key.
- * - `setValue` accepts a value or an updater fn, persists, and notifies subscribers.
- * - `hydrated` lets callers avoid flashing empty states.
  */
 export function useLocalState(key, initialValue) {
   const value = useSyncExternalStore(
@@ -166,34 +189,7 @@ export function logEmergencyEvent(entry) {
   return record;
 }
 
-/** Add points to the community reputation total; returns new total. */
-export function addReputation(points, reason) {
-  const community = readStorage(KEYS.community, null) || {
-    points: 0,
-    role: "Citizen",
-    log: [],
-  };
-  community.points = (community.points || 0) + points;
-  community.log = [
-    { points, reason, at: new Date().toISOString() },
-    ...(community.log || []),
-  ].slice(0, 50);
-  writeStorage(KEYS.community, community);
-  return community.points;
-}
-
-/** Reputation tier derived from total points (shared by Community + Dashboard). */
-export function getTier(points = 0) {
-  if (points >= 1000)
-    return { name: "Health Champion", icon: "🏆", min: 1000, next: null };
-  if (points >= 500)
-    return { name: "Lifesaver", icon: "🥇", min: 500, next: 1000 };
-  if (points >= 200)
-    return { name: "Health Guardian", icon: "🥈", min: 200, next: 500 };
-  return { name: "Community Helper", icon: "🥉", min: 0, next: 200 };
-}
-
-/** BMI helper shared by Profile, Dashboard, and Fitness. */
+/** BMI helper shared by Profile and Dashboard. */
 export function calcBMI(heightCm, weightKg) {
   const h = parseFloat(heightCm);
   const w = parseFloat(weightKg);

@@ -1,8 +1,14 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { authApi, storeApi, getToken, setToken } from "@/lib/api";
-import { writeStorage, readStorage, migrateStorage } from "@/lib/storage";
+import {
+  writeStorage,
+  readStorage,
+  migrateStorage,
+  clearAllHealthStorage,
+} from "@/lib/storage";
+import { unregisterPush } from "@/lib/push";
 
 const AuthContext = createContext(null);
 
@@ -10,12 +16,12 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [status, setStatus] = useState("loading"); // loading | authed | guest
 
-  // Pull every server document into the local store (server wins on login).
+  // Pull every server document into the local store without triggering sync writes back.
   const hydrate = useCallback(async () => {
     try {
       const { documents } = await storeApi.getAll();
       for (const [key, value] of Object.entries(documents || {})) {
-        writeStorage(key, value);
+        writeStorage(key, value, { sync: false });
       }
     } catch {
       /* offline — keep working from local cache */
@@ -48,13 +54,21 @@ export function AuthProvider({ children }) {
     };
   }, [hydrate]);
 
-  // Sync bridge: while authed, push every local document change up to the server.
+  // Sync bridge: while authed, push local user-initiated edits up to the server.
   useEffect(() => {
     if (status !== "authed") return;
     const timers = new Map();
     const onChange = (e) => {
+      if (e?.detail?.sync === false) return;
       const key = e?.detail?.key;
-      if (!key || !key.startsWith("healthos:") || key === "healthos:token" || key === "healthos:lastCoords") return;
+      if (
+        !key ||
+        !key.startsWith("healthos:") ||
+        key === "healthos:token" ||
+        key === "healthos:lastCoords"
+      ) {
+        return;
+      }
       clearTimeout(timers.get(key));
       timers.set(
         key,
@@ -70,8 +84,6 @@ export function AuthProvider({ children }) {
     };
   }, [status]);
 
-  // Promote a freshly issued token into an active session (shared by login,
-  // OTP verification, and the OAuth redirect).
   const establishSession = useCallback(
     async (token, u) => {
       setToken(token);
@@ -92,15 +104,12 @@ export function AuthProvider({ children }) {
     [establishSession]
   );
 
-  // Registration now begins email verification; it does NOT sign the user in.
-  // Returns { pendingVerification, email, devCode? }.
   const register = useCallback(
     (email, password, name, phone) =>
       authApi.register({ email, password, name, phone }),
     []
   );
 
-  // Confirm the emailed code → completes the session.
   const verifyOtp = useCallback(
     async (email, code) => {
       const { token, user: u } = await authApi.verifyOtp({ email, code });
@@ -111,20 +120,69 @@ export function AuthProvider({ children }) {
 
   const resendOtp = useCallback((email) => authApi.resendOtp(email), []);
 
-  // Used by the Google OAuth redirect (?token=...).
-  const loginWithToken = useCallback(
-    (token) => establishSession(token),
+  const exchangeOAuthCode = useCallback(
+    async (code) => {
+      const { token, user: u } = await authApi.exchangeOAuthCode(code);
+      return establishSession(token, u);
+    },
     [establishSession]
   );
 
+  const forgotPassword = useCallback(
+    (email) => authApi.forgotPassword(email),
+    []
+  );
+
+  const resetPassword = useCallback(
+    (email, code, newPassword) =>
+      authApi.resetPassword({ email, code, newPassword }),
+    []
+  );
+
+  const changePassword = useCallback(
+    async (currentPassword, newPassword) => {
+      const { token, user: u } = await authApi.changePassword({
+        currentPassword,
+        newPassword,
+      });
+      setToken(token);
+      setUser(u);
+      return u;
+    },
+    []
+  );
+
   const logout = useCallback(() => {
+    unregisterPush().catch(() => {});
     setToken(null);
     setUser(null);
     setStatus("guest");
-    // Local data stays on the device; it simply stops syncing.
+    clearAllHealthStorage();
   }, []);
 
-  const value = { user, status, login, register, verifyOtp, resendOtp, loginWithToken, logout };
+  const deleteAccount = useCallback(async ({ password, confirmText }) => {
+    await unregisterPush().catch(() => {});
+    await authApi.deleteAccount({ password, confirmText });
+    setToken(null);
+    setUser(null);
+    setStatus("guest");
+    clearAllHealthStorage();
+  }, []);
+
+  const value = {
+    user,
+    status,
+    login,
+    register,
+    verifyOtp,
+    resendOtp,
+    exchangeOAuthCode,
+    forgotPassword,
+    resetPassword,
+    changePassword,
+    deleteAccount,
+    logout,
+  };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

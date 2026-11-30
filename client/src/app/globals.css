@@ -1,92 +1,192 @@
 @import "tailwindcss";
 
+/* Class-based dark mode (toggled on <html class="dark">). */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* ============================================================
-   HealthOS — Design System (v2 · White / Formal)
-   Light, clinical, professional. Teal primary · refined accents.
+   HealthOS — Executive Clinical Liquid Glass Design System
+   Formal Light (Pearl / Sky / Mint) & Dark (Obsidian Glass)
    ============================================================ */
 
 @theme {
   /* Surfaces */
-  --color-base: #f4f6f9;        /* app background — soft neutral */
-  --color-surface: #ffffff;     /* cards */
-  --color-surface-2: #eef2f7;   /* subtle / hover / tiles */
+  --color-base: #f8fafc;
+  --color-surface: #ffffff;
+  --color-surface-2: #f1f5f9;
 
-  /* Brand + semantic (chosen for AA contrast on white) */
-  --color-primary: #0d9488;     /* teal-600 */
-  --color-primary-glow: rgba(13, 148, 136, 0.16);
-  --color-emergency: #e11d48;   /* rose-600 */
-  --color-warning: #b45309;     /* amber-700 */
-  --color-info: #2563eb;        /* blue-600 */
-  --color-success: #059669;     /* emerald-600 */
-  --color-herbal: #15803d;      /* green-700 */
-  --color-family: #7c3aed;      /* violet-600 */
+  /* Brand + semantic */
+  --color-primary: #0d9488;
+  --color-primary-hover: #0f766e;
+  --color-primary-glow: rgba(13, 148, 136, 0.12);
+  --color-emergency: #e11d48;
+  --color-warning: #d97706;
+  --color-info: #2563eb;
+  --color-success: #059669;
+  --color-family: #7c3aed;
 
   /* Text + lines */
-  --color-text: #0f172a;        /* slate-900 */
-  --color-muted: #64748b;       /* slate-500 */
-  --color-border: #e2e8f0;      /* slate-200 */
+  --color-text: #0f172a;
+  --color-muted: #64748b;
+  --color-border: #e2e8f0;
 
-  /* Fonts (wired to next/font CSS variables in layout.js) */
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-outfit), var(--font-inter), sans-serif;
+  /* Typography stacks (fast system-first, deterministic offline/CI builds) */
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: "SF Pro Display", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-landing-headline: "SF Pro Display", "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-landing-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-landing-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
 
   /* Motion */
   --animate-pulse-glow: pulse-glow 2s ease-in-out infinite;
-  --animate-float: float 6s ease-in-out infinite;
-  --animate-mesh: mesh 18s ease-in-out infinite;
-  --animate-fade-up: fade-up 0.5s ease both;
-  --animate-page-enter: page-enter 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
-  --animate-gradient-pan: gradient-pan 6s ease infinite;
-  --animate-rise-in: rise-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-fade-up: fade-up 0.35s ease both;
+  --animate-page-enter: page-enter 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* ---------- Light Liquid Glass Tokens ---------- */
+:root {
+  --lg-bg-a: rgba(255, 255, 255, 0.78);
+  --lg-bg-b: rgba(255, 255, 255, 0.56);
+  --lg-border: rgba(15, 23, 42, 0.08);
+  --lg-spec: rgba(255, 255, 255, 0.96);
+  --lg-inner-rim: rgba(255, 255, 255, 0.45);
+  --lg-shadow: 0 18px 42px -22px rgba(15, 23, 42, 0.16), 0 2px 6px -2px rgba(15, 23, 42, 0.05);
+  --lg-nav-bg: rgba(255, 255, 255, 0.72);
+  --lg-nav-border: rgba(15, 23, 42, 0.08);
+  --lg-nav-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.12), 0 1px 3px rgba(15, 23, 42, 0.05);
+  --lg-inner-bg: rgba(255, 255, 255, 0.72);
+  --lg-inner-border: rgba(15, 23, 42, 0.07);
+  --lg-tile-bg: rgba(241, 247, 254, 0.72);
+  --lg-tile-border: rgba(15, 23, 42, 0.07);
+  --lg-glow: rgba(13, 148, 136, 0.09);
+}
+
+/* ---------- Executive Obsidian Dark Tokens ---------- */
+html.dark {
+  color-scheme: dark;
+
+  --color-base: #090b10;
+  --color-surface: #111620;
+  --color-surface-2: #171d29;
+
+  --color-primary: #14b8a6;
+  --color-primary-hover: #2dd4bf;
+  --color-primary-glow: rgba(20, 184, 166, 0.16);
+  --color-emergency: #f43f5e;
+  --color-warning: #fbbf24;
+  --color-info: #60a5fa;
+  --color-success: #34d399;
+  --color-family: #a78bfa;
+
+  --color-text: #f8fafc;
+  --color-muted: #94a3b8;
+  --color-border: rgba(255, 255, 255, 0.09);
+
+  --lg-bg-a: rgba(22, 27, 38, 0.78);
+  --lg-bg-b: rgba(15, 19, 28, 0.64);
+  --lg-border: rgba(255, 255, 255, 0.09);
+  --lg-spec: rgba(255, 255, 255, 0.11);
+  --lg-inner-rim: rgba(255, 255, 255, 0.03);
+  --lg-shadow: 0 24px 52px -24px rgba(0, 0, 0, 0.85), 0 2px 8px -2px rgba(0, 0, 0, 0.45);
+  --lg-nav-bg: rgba(15, 19, 27, 0.74);
+  --lg-nav-border: rgba(255, 255, 255, 0.1);
+  --lg-nav-shadow: 0 16px 40px -14px rgba(0, 0, 0, 0.8), 0 1px 3px rgba(0, 0, 0, 0.4);
+  --lg-inner-bg: rgba(12, 16, 24, 0.72);
+  --lg-inner-border: rgba(255, 255, 255, 0.08);
+  --lg-tile-bg: rgba(255, 255, 255, 0.04);
+  --lg-tile-border: rgba(255, 255, 255, 0.08);
+  --lg-glow: rgba(255, 255, 255, 0.06);
+}
+
+/* ---------- Keyframes ---------- */
 @keyframes pulse-glow {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.5), 0 6px 18px rgba(225, 29, 72, 0.35);
+    box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.4), 0 6px 16px rgba(225, 29, 72, 0.28);
     transform: scale(1);
   }
   50% {
-    box-shadow: 0 0 0 12px rgba(225, 29, 72, 0), 0 8px 24px rgba(225, 29, 72, 0.25);
-    transform: scale(1.04);
+    box-shadow: 0 0 0 10px rgba(225, 29, 72, 0), 0 8px 20px rgba(225, 29, 72, 0.2);
+    transform: scale(1.02);
   }
 }
 
-@keyframes float {
-  0%,
-  100% { transform: translateY(0); }
-  50% { transform: translateY(-8px); }
-}
-
-@keyframes mesh {
-  0%,
-  100% { transform: translate(0, 0) scale(1); }
-  33% { transform: translate(4%, -3%) scale(1.08); }
-  66% { transform: translate(-3%, 4%) scale(0.96); }
-}
-
 @keyframes fade-up {
-  from { opacity: 0; transform: translateY(12px); }
+  from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* Route-change entrance — applied by app/template.js on every navigation. */
 @keyframes page-enter {
-  from { opacity: 0; transform: translateY(10px); }
+  from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* Card entrance with a touch of scale, for staggered dashboard reveals. */
-@keyframes rise-in {
-  from { opacity: 0; transform: translateY(16px) scale(0.98); }
+@keyframes fade-slide-up {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes tab-enter {
+  from { opacity: 0; transform: translateY(8px) scale(0.99); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-/* Animated gradient sweep for headline text. */
-@keyframes gradient-pan {
-  0%, 100% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
+@keyframes pulse-ring-teal {
+  0% { box-shadow: 0 0 0 0 rgba(20, 184, 166, 0.42); }
+  70% { box-shadow: 0 0 0 8px rgba(20, 184, 166, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(20, 184, 166, 0); }
 }
+
+@keyframes pulse-ring-crimson {
+  0% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.42); }
+  70% { box-shadow: 0 0 0 9px rgba(244, 63, 94, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0); }
+}
+
+@keyframes theme-wave {
+  0% { transform: translate(-50%, -50%) scale(0); opacity: 0.95; }
+  60% { opacity: 0.65; }
+  100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
+}
+
+/* ---------- Theme switch: circular wave reveal (View Transitions) ---------- */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(root) { z-index: 1; }
+::view-transition-new(root) { z-index: 2; }
+
+::view-transition-group(theme-wave) { animation: none; }
+::view-transition-old(theme-wave) { display: none; }
+::view-transition-new(theme-wave) { animation: none; mix-blend-mode: normal; }
+
+.theme-wave {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  overflow: hidden;
+  pointer-events: none;
+  view-transition-name: theme-wave;
+}
+.theme-wave[data-to="dark"] {
+  --wave-color: rgba(148, 163, 184, 0.65);
+  --wave-glow: rgba(20, 184, 166, 0.22);
+}
+.theme-wave[data-to="light"] {
+  --wave-color: rgba(13, 148, 136, 0.55);
+  --wave-glow: rgba(147, 197, 253, 0.35);
+}
+.theme-wave-ring {
+  position: absolute;
+  border-radius: 9999px;
+  border: 2px solid var(--wave-color);
+  box-shadow: 0 0 28px 4px var(--wave-glow), inset 0 0 28px 4px var(--wave-glow);
+  transform: translate(-50%, -50%) scale(0);
+  animation: theme-wave var(--wave-dur, 680ms) cubic-bezier(0.22, 1, 0.36, 1) var(--wave-delay, 0ms) both;
+  animation-play-state: paused;
+}
+.theme-wave.is-running .theme-wave-ring { animation-play-state: running; }
 
 /* ---------- Base ---------- */
 html {
@@ -96,7 +196,7 @@ html {
 }
 
 body {
-  background: var(--color-base);
+  background: transparent;
   color: var(--color-text);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -104,7 +204,7 @@ body {
 }
 
 h1, h2, h3 {
-  letter-spacing: -0.015em;
+  letter-spacing: -0.025em;
 }
 
 ::selection {
@@ -112,83 +212,273 @@ h1, h2, h3 {
   color: var(--color-text);
 }
 
-/* Refined light scrollbar */
-::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: var(--color-base); }
 ::-webkit-scrollbar-thumb {
   background: #cbd5e1;
   border-radius: 8px;
-  border: 3px solid var(--color-base);
+  border: 2px solid var(--color-base);
 }
+html.dark ::-webkit-scrollbar-thumb { background: #262e3d; }
 ::-webkit-scrollbar-thumb:hover { background: var(--color-muted); }
 
-/* Accessible focus ring for keyboard users */
 :focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: 6px;
 }
 
-/* ---------- Reusable utilities ---------- */
+/* ---------- Ambient Canvas ---------- */
+.app-canvas {
+  background: linear-gradient(135deg, #fbfdff 0%, #eff6ff 48%, #effaf5 100%);
+}
+.app-canvas-wash {
+  background:
+    radial-gradient(58% 46% at 14% 8%, rgba(147, 197, 253, 0.22), transparent 70%),
+    radial-gradient(55% 45% at 86% 12%, rgba(167, 243, 208, 0.22), transparent 70%),
+    radial-gradient(60% 45% at 50% 94%, rgba(186, 230, 253, 0.16), transparent 72%);
+}
+html.dark .app-canvas {
+  background: linear-gradient(160deg, #090b10 0%, #0d1118 55%, #0a0e14 100%);
+}
+html.dark .app-canvas-wash {
+  background:
+    radial-gradient(60% 45% at 22% 0%, rgba(20, 184, 166, 0.08), transparent 70%),
+    radial-gradient(52% 40% at 82% 8%, rgba(148, 163, 184, 0.05), transparent 72%);
+}
+
+/* ---------- Formal Liquid Glass Surfaces ---------- */
 @layer components {
-  /* Card surface with a soft, formal shadow */
+  /* Floating Navbar Glass (never apply transform on its sticky wrapper) */
+  .nav-glass {
+    background: var(--lg-nav-bg);
+    backdrop-filter: blur(28px) saturate(185%);
+    -webkit-backdrop-filter: blur(28px) saturate(185%);
+    border: 1px solid var(--lg-nav-border);
+    box-shadow:
+      inset 0 1px 0 var(--lg-spec),
+      var(--lg-nav-shadow);
+  }
+
+  /* Primary elevated Liquid Glass surface */
+  .lg-surface,
   .glass {
-    background: rgba(255, 255, 255, 0.9);
-    border: 1px solid var(--color-border);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.03);
+    position: relative;
+    isolation: isolate;
+    background: linear-gradient(145deg, var(--lg-bg-a) 0%, var(--lg-bg-b) 100%);
+    backdrop-filter: blur(26px) saturate(175%);
+    -webkit-backdrop-filter: blur(26px) saturate(175%);
+    border: 1px solid var(--lg-border);
+    box-shadow:
+      inset 0 1px 0 var(--lg-spec),
+      inset 0 0 24px var(--lg-inner-rim),
+      var(--lg-shadow);
   }
 
-  .glass-hover {
-    transition: border-color 0.22s ease, transform 0.22s ease, box-shadow 0.22s ease;
-  }
-  .glass-hover:hover {
-    border-color: color-mix(in srgb, var(--color-primary) 45%, transparent);
-    transform: translateY(-2px);
-    box-shadow: 0 12px 28px -14px rgba(15, 23, 42, 0.22);
-  }
-
-  /* Gradient text — teal → blue, readable on white */
-  .text-gradient {
-    background: linear-gradient(120deg, var(--color-primary), #2563eb 85%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-
-  /* Living gradient — teal → blue → violet, gently panning. */
-  .text-gradient-animated {
-    background: linear-gradient(120deg, var(--color-primary), #2563eb, #7c3aed, var(--color-primary));
-    background-size: 220% 220%;
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    animation: var(--animate-gradient-pan);
-  }
-
-  /* Card lift on hover with a stronger, colored shadow. */
-  .card-rise {
-    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease, border-color 0.28s ease;
-  }
-  .card-rise:hover {
-    transform: translateY(-4px);
-    border-color: color-mix(in srgb, var(--color-primary) 40%, transparent);
-    box-shadow: 0 18px 40px -18px rgba(13, 148, 136, 0.45);
-  }
-
-  /* Soft mesh backdrop blob (kept subtle for the light theme) */
-  .mesh-blob {
+  .lg-surface::after {
+    content: "";
     position: absolute;
-    border-radius: 9999px;
-    filter: blur(90px);
-    opacity: 0.22;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
     pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.35s ease;
+    background: radial-gradient(280px circle at var(--mx, 50%) var(--my, 0%), var(--lg-glow), transparent 65%);
   }
+  .lg-glow:hover::after,
+  .lg-interactive:hover::after {
+    opacity: 1;
+  }
+
+  .lg-interactive,
+  .glass-hover {
+    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+  .lg-interactive:hover,
+  .glass-hover:hover {
+    transform: translateY(-3px);
+    border-color: rgba(13, 148, 136, 0.3);
+  }
+  html.dark .lg-interactive:hover,
+  html.dark .glass-hover:hover {
+    border-color: rgba(255, 255, 255, 0.16);
+  }
+
+  /* Nested panels & tiles (no extra nested backdrop-filter) */
+  .lg-inner {
+    background: var(--lg-inner-bg);
+    border: 1px solid var(--lg-inner-border);
+    box-shadow: inset 0 1px 0 var(--lg-spec);
+  }
+
+  .lg-tile,
+  .glass-subtle {
+    background: var(--lg-tile-bg);
+    border: 1px solid var(--lg-tile-border);
+  }
+
+  .glass-nav {
+    background: var(--lg-nav-bg);
+    backdrop-filter: blur(28px) saturate(185%);
+    -webkit-backdrop-filter: blur(28px) saturate(185%);
+    border: 1px solid var(--lg-nav-border);
+    box-shadow: inset 0 1px 0 var(--lg-spec), var(--lg-nav-shadow);
+  }
+
+  .glass-chip {
+    background: rgba(255, 255, 255, 0.68);
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+  }
+  .glass-chip:hover { background: rgba(255, 255, 255, 0.94); }
+  html.dark .glass-chip {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.1);
+  }
+  html.dark .glass-chip:hover { background: rgba(255, 255, 255, 0.12); }
+
+  .glass-sidebar {
+    background: rgba(255, 255, 255, 0.68);
+    border-right: 1px solid rgba(15, 23, 42, 0.08);
+    backdrop-filter: blur(28px) saturate(175%);
+    -webkit-backdrop-filter: blur(28px) saturate(175%);
+    box-shadow: 4px 0 24px -14px rgba(15, 23, 42, 0.08);
+  }
+  html.dark .glass-sidebar {
+    background: rgba(13, 17, 24, 0.78);
+    border-right-color: rgba(255, 255, 255, 0.08);
+    box-shadow: 4px 0 28px -14px rgba(0, 0, 0, 0.75);
+  }
+
+  .glass-footer {
+    background: rgba(255, 255, 255, 0.52);
+    border-top: 1px solid rgba(15, 23, 42, 0.07);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+  html.dark .glass-footer {
+    background: rgba(12, 16, 23, 0.68);
+    border-top-color: rgba(255, 255, 255, 0.07);
+  }
+
+  /* Formal Liquid Glass Buttons */
+  .lg-btn {
+    position: relative;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition:
+      transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.25s ease,
+      background-color 0.2s ease,
+      border-color 0.2s ease;
+  }
+  .lg-btn:hover { transform: translateY(-1px); }
+  .lg-btn:active { transform: scale(0.98); }
+
+  .lg-btn-primary {
+    color: #ffffff;
+    background: linear-gradient(180deg, #0d9488 0%, #0f766e 100%);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.28),
+      0 8px 20px -10px rgba(13, 148, 136, 0.55);
+  }
+  .lg-btn-primary:hover {
+    background: linear-gradient(180deg, #14b8a6 0%, #0d9488 100%);
+  }
+
+  .lg-btn-danger {
+    color: #ffffff;
+    background: linear-gradient(180deg, #e11d48 0%, #be123c 100%);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.24),
+      0 8px 20px -10px rgba(225, 29, 72, 0.5);
+  }
+  .lg-btn-danger:hover {
+    background: linear-gradient(180deg, #f43f5e 0%, #e11d48 100%);
+  }
+
+  .lg-btn-glass {
+    background: var(--lg-bg-a);
+    border: 1px solid var(--lg-border);
+    box-shadow: inset 0 1px 0 var(--lg-spec), 0 4px 12px -6px rgba(15, 23, 42, 0.12);
+  }
+
+  /* Theme toggle button */
+  .theme-toggle {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    height: 2.25rem;
+    width: 2.25rem;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    cursor: pointer;
+    overflow: hidden;
+    background: var(--lg-tile-bg);
+    border: 1px solid var(--lg-border);
+    box-shadow: inset 0 1px 0 var(--lg-spec);
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease;
+  }
+  .theme-toggle:hover {
+    transform: scale(1.06);
+    border-color: rgba(13, 148, 136, 0.35);
+  }
+  .theme-toggle:active { transform: scale(0.94); }
+  .theme-icon {
+    position: absolute;
+    height: 1.05rem;
+    width: 1.05rem;
+    transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.28s ease;
+  }
+  .theme-icon-sun { color: #d97706; }
+  .theme-icon-moon { color: #cbd5e1; opacity: 0; transform: rotate(-90deg) scale(0.4); }
+  html.dark .theme-icon-sun { opacity: 0; transform: rotate(90deg) scale(0.4); }
+  html.dark .theme-icon-moon { opacity: 1; transform: rotate(0deg) scale(1); }
+
+  .text-gradient,
+  .text-gradient-animated {
+    background: linear-gradient(135deg, var(--color-primary), var(--color-primary-hover));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .tabular-nums { font-variant-numeric: tabular-nums; }
+
+  /* Subtle, formal entrances */
+  .animate-enter { animation: fade-slide-up 420ms cubic-bezier(0.2, 0, 0, 1) both; }
+  .animate-enter-delay-1 { animation: fade-slide-up 420ms cubic-bezier(0.2, 0, 0, 1) 90ms both; }
+  .animate-enter-delay-2 { animation: fade-slide-up 420ms cubic-bezier(0.2, 0, 0, 1) 180ms both; }
+  .animate-tab-enter { animation: tab-enter 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .animate-pulse-teal { animation: pulse-ring-teal 2.2s ease-out infinite; }
+  .animate-pulse-crimson { animation: pulse-ring-crimson 2s ease-out infinite; }
+
+  .font-landing-headline { font-family: var(--font-landing-headline); }
+  .font-landing-body { font-family: var(--font-landing-body); }
+  .font-landing-mono { font-family: var(--font-landing-mono); }
 }
 
-/* ---------- Print: isolate the Health Card ---------- */
+/* ---------- Print: isolate the Health Card (always light) ---------- */
 @media print {
+  html.dark {
+    --color-base: #f8fafc;
+    --color-surface: #ffffff;
+    --color-surface-2: #f1f5f9;
+    --color-text: #0f172a;
+    --color-muted: #64748b;
+    --color-border: #e2e8f0;
+    --color-primary: #0d9488;
+    --color-emergency: #e11d48;
+  }
   body * { visibility: hidden; }
   #health-card,
   #health-card * { visibility: visible; }
@@ -203,7 +493,6 @@ h1, h2, h3 {
   .no-print { display: none !important; }
 }
 
-/* Respect reduced-motion preferences */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

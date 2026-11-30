@@ -4,8 +4,8 @@
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import { requireAuth } from "../auth.js";
-import { validate, aiChatSchema } from "../validation.js";
-import { chatComplete, aiEnabled } from "../ai.js";
+import { validate, aiChatSchema, safetyCheckSchema, rxScanSchema } from "../validation.js";
+import { chatComplete, aiEnabled, checkClinicalSafety, scanPrescription } from "../ai.js";
 import { config } from "../config.js";
 
 export const aiRouter = Router();
@@ -34,5 +34,25 @@ aiRouter.post("/chat", aiLimiter, requireAuth, validate(aiChatSchema), async (re
     }
     console.error("[ai] chat failed:", err?.message || err);
     res.status(502).json({ error: "AI service is temporarily unavailable. Please try again." });
+  }
+});
+
+// Deterministic + offline-safe medication safety & interaction check.
+aiRouter.post("/check-safety", requireAuth, validate(safetyCheckSchema), (req, res) => {
+  const result = checkClinicalSafety(req.valid);
+  res.json(result);
+});
+
+// Structured prescription extractor (photo via vision AI, or pasted text via AI/parser).
+aiRouter.post("/scan-prescription", aiLimiter, requireAuth, validate(rxScanSchema), async (req, res) => {
+  try {
+    const prescription = await scanPrescription(req.valid);
+    res.json({ prescription });
+  } catch (err) {
+    if (err.code === "AI_DISABLED") {
+      return res.status(503).json({ error: err.message });
+    }
+    console.error("[ai] scan-prescription failed:", err?.message || err);
+    res.status(502).json({ error: "Prescription scan failed. Try pasting the prescription text instead." });
   }
 });

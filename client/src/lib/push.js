@@ -1,7 +1,7 @@
 "use client";
 
 // Web Push registration — subscribes this browser so the user gets alerts even
-// with the site closed. Free: uses the browser's push service + a service worker.
+// with the site closed.
 import { pushApi } from "@/lib/api";
 
 function urlBase64ToUint8Array(base64String) {
@@ -41,5 +41,19 @@ export async function registerPush() {
     console.warn("[push] registration failed:", err?.message || err);
   } finally {
     registering = false;
+  }
+}
+
+/** Detach this browser's push endpoint from the signing-out user (best-effort). */
+export async function unregisterPush() {
+  if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = await reg?.pushManager?.getSubscription();
+    if (sub?.endpoint) {
+      await pushApi.unsubscribe(sub.endpoint).catch(() => {});
+    }
+  } catch {
+    /* ignore */
   }
 }

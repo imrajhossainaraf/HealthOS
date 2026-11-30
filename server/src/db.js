@@ -1,4 +1,5 @@
 // MongoDB persistence layer.
+import { randomBytes } from "node:crypto";
 import { MongoClient, ObjectId } from "mongodb";
 import { config } from "./config.js";
 
@@ -8,6 +9,22 @@ const client = new MongoClient(config.mongoUri, {
 
 let database = null;
 
+export const DEFAULT_CARD_PRIVACY = {
+  enabled: true,
+  showName: true,
+  showBloodGroup: true,
+  showAllergies: true,
+  showConditions: false,
+  showMedications: false,
+  showContacts: true,
+  showGuardianPhone: true,
+  notifyOnScan: true,
+};
+
+export function newRandomToken() {
+  return randomBytes(24).toString("base64url");
+}
+
 /** Connect once and ensure indexes. Call before the server starts listening. */
 export async function connectDb() {
   if (database) return database;
@@ -16,33 +33,39 @@ export async function connectDb() {
 
   await Promise.all([
     database.collection("users").createIndex({ email: 1 }, { unique: true }),
-    // Phone is optional but unique when present (sparse) — powers /api/users/by-phone.
     database.collection("users").createIndex({ phone: 1 }, { unique: true, sparse: true }),
-    // Last known coordinates per user (GeoJSON Point) — powers $near "nearby
-    // member" lookups for SOS email notices. Sparse: only set once a user shares
-    // a location via SOS or volunteer presence.
+    database.collection("users").createIndex({ publicCardToken: 1 }, { unique: true, sparse: true }),
+    database.collection("users").createIndex({ panicToken: 1 }, { unique: true, sparse: true }),
     database.collection("users").createIndex({ lastLocation: "2dsphere" }, { sparse: true }),
     database.collection("documents").createIndex({ userId: 1, key: 1 }, { unique: true }),
     database.collection("donors").createIndex({ blood_group: 1 }),
     database.collection("donors").createIndex({ createdAt: -1 }),
-    database.collection("herbs").createIndex({ createdAt: -1 }),
-    database.collection("outbreaks").createIndex({ createdAt: -1 }),
-    // Alerts auto-expire 24h after creation (TTL needs a real Date field).
+    database.collection("donors").createIndex({ userId: 1 }),
     database.collection("alerts").createIndex({ createdAt: 1 }, { expireAfterSeconds: 86400 }),
-    // Pending email-verification codes auto-expire 15 min after creation.
+    database.collection("alerts").createIndex({ userId: 1, status: 1 }),
     database.collection("otps").createIndex({ createdAt: 1 }, { expireAfterSeconds: 900 }),
-    database.collection("otps").createIndex({ email: 1 }),
-    // One reputation tally per user; leaderboard sorts by points descending.
-    database.collection("reputation").createIndex({ userId: 1 }, { unique: true }),
-    database.collection("reputation").createIndex({ points: -1 }),
-    // Web Push subscriptions — one per browser endpoint, looked up by user.
+    database.collection("otps").createIndex({ email: 1, purpose: 1 }),
+    database.collection("oauthCodes").createIndex({ createdAt: 1 }, { expireAfterSeconds: 60 }),
+    database.collection("oauthCodes").createIndex({ codeHash: 1 }, { unique: true }),
     database.collection("pushSubscriptions").createIndex({ endpoint: 1 }, { unique: true }),
     database.collection("pushSubscriptions").createIndex({ userId: 1 }),
+    database.collection("auditLogs").createIndex({ userId: 1, createdAt: -1 }),
+    database.collection("auditLogs").createIndex({ createdAt: -1 }),
+    database.collection("partnerWaitlist").createIndex({ email: 1 }, { unique: true }),
+    database.collection("vitals").createIndex({ userId: 1, recordedAt: -1 }),
+    database.collection("doseLogs").createIndex({ userId: 1, dateKey: 1 }),
+    database.collection("careInvites").createIndex({ token: 1 }, { unique: true }),
+    database.collection("careInvites").createIndex({ ownerUserId: 1, createdAt: -1 }),
+    database.collection("careMemberships").createIndex({ ownerUserId: 1, memberUserId: 1 }, { unique: true }),
+    database.collection("careMemberships").createIndex({ memberUserId: 1 }),
+    database.collection("doctorSummaries").createIndex({ token: 1 }, { unique: true }),
+    database.collection("doctorSummaries").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+    database.collection("bloodRequests").createIndex({ status: 1, createdAt: -1 }),
+    database.collection("bloodRequests").createIndex({ userId: 1, createdAt: -1 }),
+    database.collection("organizations").createIndex({ slug: 1 }, { unique: true }),
   ]);
 
-  // Self-heal: legacy accounts saved phone:"" which collides on the unique
-  // sparse phone index and blocked all later sign-ups. Drop the empty value so
-  // the index ignores those rows. Idempotent — safe to run on every boot.
+  // Self-heal: drop empty phone strings so sparse unique index ignores them.
   await database.collection("users").updateMany(
     { phone: "" },
     { $unset: { phone: "" } }
@@ -61,15 +84,38 @@ export const collections = {
   users: () => database.collection("users"),
   documents: () => database.collection("documents"),
   donors: () => database.collection("donors"),
-  herbs: () => database.collection("herbs"),
-  outbreaks: () => database.collection("outbreaks"),
   alerts: () => database.collection("alerts"),
   otps: () => database.collection("otps"),
-  reputation: () => database.collection("reputation"),
+  oauthCodes: () => database.collection("oauthCodes"),
   pushSubs: () => database.collection("pushSubscriptions"),
+  auditLogs: () => database.collection("auditLogs"),
+  partnerWaitlist: () => database.collection("partnerWaitlist"),
+  vitals: () => database.collection("vitals"),
+  doseLogs: () => database.collection("doseLogs"),
+  careInvites: () => database.collection("careInvites"),
+  careMemberships: () => database.collection("careMemberships"),
+  doctorSummaries: () => database.collection("doctorSummaries"),
+  bloodRequests: () => database.collection("bloodRequests"),
+  organizations: () => database.collection("organizations"),
 };
 
-/** Shape a user document for API responses (never leak the password hash). */
+/** Ensure legacy accounts have publicCardToken, panicToken, and cardPrivacy. */
+export async function ensureUserTokens(userDoc) {
+  if (!userDoc?._id) return userDoc;
+  const patch = {};
+  if (!userDoc.publicCardToken) patch.publicCardToken = newRandomToken();
+  if (!userDoc.panicToken) patch.panicToken = newRandomToken();
+  if (!userDoc.cardPrivacy) patch.cardPrivacy = { ...DEFAULT_CARD_PRIVACY };
+  if (typeof userDoc.tokenVersion !== "number") patch.tokenVersion = 0;
+
+  if (Object.keys(patch).length > 0) {
+    await collections.users().updateOne({ _id: userDoc._id }, { $set: patch });
+    return { ...userDoc, ...patch };
+  }
+  return userDoc;
+}
+
+/** Shape a user document for API responses (never leak passwordHash or internal tokens). */
 export function publicUser(doc) {
   if (!doc) return null;
   return {
@@ -79,6 +125,7 @@ export function publicUser(doc) {
     phone: doc.phone || "",
     verified: Boolean(doc.verified),
     authProvider: doc.authProvider || "password",
+    hasPassword: Boolean(doc.passwordHash),
     created_at: doc.created_at,
   };
 }

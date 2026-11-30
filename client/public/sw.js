@@ -1,5 +1,13 @@
-/* HealthOS service worker — shows push notifications even when the site is
-   fully closed. The browser's push service wakes this worker on a push. */
+/* HealthOS service worker — PWA lifecycle + Web Push notifications even
+   when the site is closed. The browser's push service wakes this worker on a push. */
+
+self.addEventListener("install", () => {
+  self.skipWaiting();
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(self.clients.claim());
+});
 
 self.addEventListener("push", (event) => {
   let data = {};

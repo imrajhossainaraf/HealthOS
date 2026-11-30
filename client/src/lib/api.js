@@ -13,7 +13,7 @@ export class ApiError extends Error {
     super(message);
     this.status = status;
     this.details = details;
-    this.data = data; // full response body (e.g. needsVerification, devCode, email)
+    this.data = data;
   }
 }
 
@@ -26,7 +26,6 @@ export function setToken(token) {
   if (typeof window === "undefined") return;
   if (token) window.localStorage.setItem(TOKEN_KEY, token);
   else window.localStorage.removeItem(TOKEN_KEY);
-  // Notify auth-aware listeners (sync bridge, useToken) without a storage write.
   window.dispatchEvent(new CustomEvent("healthos:auth"));
 }
 
@@ -73,21 +72,28 @@ function safeJson(text) {
 /* ---------------- Resource helpers ---------------- */
 
 export const authApi = {
-  // Register now starts an email-verification step → { pendingVerification, devCode? }.
   register: (payload) => apiFetch("/api/auth/register", { method: "POST", body: payload, auth: false }),
   verifyOtp: (payload) => apiFetch("/api/auth/verify-otp", { method: "POST", body: payload, auth: false }),
   resendOtp: (email) => apiFetch("/api/auth/resend-otp", { method: "POST", body: { email }, auth: false }),
   login: (payload) => apiFetch("/api/auth/login", { method: "POST", body: payload, auth: false }),
+  forgotPassword: (email) => apiFetch("/api/auth/forgot-password", { method: "POST", body: { email }, auth: false }),
+  resetPassword: (payload) => apiFetch("/api/auth/reset-password", { method: "POST", body: payload, auth: false }),
+  changePassword: (payload) => apiFetch("/api/auth/change-password", { method: "POST", body: payload }),
+  deleteAccount: (payload) => apiFetch("/api/auth/account", { method: "DELETE", body: payload }),
+  exchangeOAuthCode: (code) => apiFetch("/api/auth/oauth/exchange", { method: "POST", body: { code }, auth: false }),
   me: () => apiFetch("/api/auth/me"),
   googleStatus: () => apiFetch("/api/auth/google/status", { auth: false }),
   googleUrl: () => `${API_URL}/api/auth/google`,
 };
 
-// Public emergency-card lookup (powers the QR code).
+// Public emergency-card lookup + self-service privacy/token controls.
 export const userApi = {
-  byId: (id) => apiFetch(`/api/users/${encodeURIComponent(id)}`, { auth: false }),
-  byPhone: (phone) => apiFetch(`/api/users/by-phone/${encodeURIComponent(phone)}`, { auth: false }),
-  // Persist the signed-in user's coordinates so SOS alerts can find them nearby.
+  byCardToken: (token) => apiFetch(`/api/users/card/${encodeURIComponent(token)}`, { auth: false }),
+  cardMeta: () => apiFetch("/api/users/me/card-meta"),
+  cardScans: () => apiFetch("/api/users/me/card-scans"),
+  entitlements: () => apiFetch("/api/users/me/entitlements"),
+  updateCardPrivacy: (cardPrivacy) => apiFetch("/api/users/me/card-privacy", { method: "PUT", body: cardPrivacy }),
+  rotateTokens: (target = "both") => apiFetch("/api/users/me/rotate-tokens", { method: "POST", body: { target } }),
   updateLocation: ({ lat, lng }) => apiFetch("/api/users/location", { method: "POST", body: { lat, lng } }),
 };
 
@@ -98,41 +104,55 @@ export const storeApi = {
 };
 
 export const donorApi = {
-  list: ({ group, area } = {}) => {
+  list: ({ group, area, availableOnly } = {}) => {
     const qs = new URLSearchParams();
     if (group && group !== "All") qs.set("group", group);
     if (area) qs.set("area", area);
+    if (availableOnly) qs.set("availableOnly", "true");
     const q = qs.toString();
-    return apiFetch(`/api/donors${q ? `?${q}` : ""}`, { auth: false });
+    return apiFetch(`/api/donors${q ? `?${q}` : ""}`);
   },
   create: (payload) => apiFetch("/api/donors", { method: "POST", body: payload }),
+  updateAvailability: (id, available) =>
+    apiFetch(`/api/donors/${encodeURIComponent(id)}`, { method: "PATCH", body: { available } }),
+  remove: (id) =>
+    apiFetch(`/api/donors/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  logDonation: (id) =>
+    apiFetch(`/api/donors/${encodeURIComponent(id)}/log-donation`, { method: "POST" }),
+  revealContact: (id) => apiFetch(`/api/donors/${encodeURIComponent(id)}/contact`, { method: "POST" }),
 };
 
-// Shared, cross-user herbal knowledge base.
-export const herbApi = {
-  list: () => apiFetch("/api/herbs", { auth: false }),
-  create: (payload) => apiFetch("/api/herbs", { method: "POST", body: payload }),
+// Real-time Healthcare Places (Google Places API New / live OSM fallback).
+export const placesApi = {
+  status: () => apiFetch("/api/places/status", { auth: false }),
+  nearby: ({ lat, lng, type = "all", radius = 8000, limit = 20, q = "", openNow = false }) => {
+    const qs = new URLSearchParams({
+      lat: String(lat),
+      lng: String(lng),
+      type,
+      radius: String(radius),
+      limit: String(limit),
+    });
+    if (q) qs.set("q", q);
+    if (openNow) qs.set("openNow", "true");
+    return apiFetch(`/api/places/nearby?${qs.toString()}`, { auth: false });
+  },
+  geocode: (q) => apiFetch(`/api/places/geocode?q=${encodeURIComponent(q)}`, { auth: false }),
 };
 
-// Shared, anonymous community symptom / outbreak reports.
-export const outbreakApi = {
-  list: () => apiFetch("/api/outbreaks", { auth: false }),
-  create: (payload) => apiFetch("/api/outbreaks", { method: "POST", body: payload, auth: false }),
-};
-
-// Recent broadcast emergency alerts (last few hours).
+// Broadcast emergency alerts + confirmation-gated panic links.
 export const alertApi = {
-  list: () => apiFetch("/api/alerts", { auth: false }),
-  // Trigger an emergency alert for a registered phone number — notifies that
-  // person's guardian + emergency contacts by email and realtime toast.
-  trigger: (number) =>
-    apiFetch(`/api/alert/${encodeURIComponent(number)}`, { method: "POST", auth: false }),
+  list: () => apiFetch("/api/alerts"),
+  previewPanic: (token) => apiFetch(`/api/alert/p/${encodeURIComponent(token)}`, { auth: false }),
+  triggerPanic: (token, payload) =>
+    apiFetch(`/api/alert/p/${encodeURIComponent(token)}`, { method: "POST", body: payload, auth: false }),
 };
 
 // Web Push subscription.
 export const pushApi = {
   key: () => apiFetch("/api/push/key", { auth: false }),
   subscribe: (subscription) => apiFetch("/api/push/subscribe", { method: "POST", body: { subscription } }),
+  unsubscribe: (endpoint) => apiFetch("/api/push/unsubscribe", { method: "POST", body: { endpoint } }),
 };
 
 // Prescriptions — records sync via the store; this only emails a schedule.
@@ -141,17 +161,66 @@ export const prescriptionApi = {
     apiFetch("/api/prescriptions/email", { method: "POST", body: { prescription, to } }),
 };
 
-// AI Health Copilot (OpenRouter-backed). `chat` requires auth.
+// AI Health Copilot (OpenRouter-backed + offline safety checker).
 export const aiApi = {
   status: () => apiFetch("/api/ai/status", { auth: false }),
-  chat: ({ copilot, messages, profile }) =>
+  chat: ({ copilot = "assistant", messages, profile }) =>
     apiFetch("/api/ai/chat", { method: "POST", body: { copilot, messages, profile } }),
+  checkSafety: ({ medicines, allergies, conditions }) =>
+    apiFetch("/api/ai/check-safety", { method: "POST", body: { medicines, allergies, conditions } }),
+  scanPrescription: ({ imageDataUrl, rawText }) =>
+    apiFetch("/api/ai/scan-prescription", { method: "POST", body: { imageDataUrl, rawText } }),
 };
 
-// Real, cross-user contribution leaderboard.
-export const reputationApi = {
-  leaderboard: () => apiFetch("/api/reputation/leaderboard", { auth: false }),
-  me: () => apiFetch("/api/reputation/me"),
-  award: (points, reason) =>
-    apiFetch("/api/reputation/award", { method: "POST", body: { points, reason } }),
+// Vitals & medication adherence checklist.
+export const vitalsApi = {
+  list: ({ type, limit = 60 } = {}) => {
+    const qs = new URLSearchParams({ limit: String(limit) });
+    if (type) qs.set("type", type);
+    return apiFetch(`/api/vitals?${qs.toString()}`);
+  },
+  create: (payload) => apiFetch("/api/vitals", { method: "POST", body: payload }),
+  remove: (id) => apiFetch(`/api/vitals/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  listDoses: (dateKey) =>
+    apiFetch(`/api/vitals/doses${dateKey ? `?date=${encodeURIComponent(dateKey)}` : ""}`),
+  logDose: (payload) => apiFetch("/api/vitals/doses", { method: "POST", body: payload }),
+};
+
+// 24-hour shareable doctor visit summaries.
+export const summaryApi = {
+  create: (payload) => apiFetch("/api/summaries", { method: "POST", body: payload }),
+  getByToken: (token) => apiFetch(`/api/summaries/${encodeURIComponent(token)}`, { auth: false }),
+};
+
+// Family Care Circle invites, memberships & daily check-ins.
+export const careCircleApi = {
+  get: () => apiFetch("/api/care-circle"),
+  createInvite: (payload) => apiFetch("/api/care-circle/invite", { method: "POST", body: payload }),
+  previewInvite: (token) =>
+    apiFetch(`/api/care-circle/invite/${encodeURIComponent(token)}`, { auth: false }),
+  acceptInvite: (token) =>
+    apiFetch(`/api/care-circle/invite/${encodeURIComponent(token)}/accept`, { method: "POST" }),
+  checkIn: (payload) => apiFetch("/api/care-circle/checkin", { method: "POST", body: payload }),
+  removeMember: (id) =>
+    apiFetch(`/api/care-circle/members/${encodeURIComponent(id)}`, { method: "DELETE" }),
+};
+
+// Urgent Blood Requests + 1-click pledges.
+export const bloodRequestApi = {
+  list: ({ status = "open", group } = {}) => {
+    const qs = new URLSearchParams({ status });
+    if (group && group !== "All") qs.set("group", group);
+    return apiFetch(`/api/blood-requests?${qs.toString()}`);
+  },
+  create: (payload) => apiFetch("/api/blood-requests", { method: "POST", body: payload }),
+  getPublic: (id) => apiFetch(`/api/blood-requests/${encodeURIComponent(id)}`, { auth: false }),
+  pledge: (id, payload = {}) =>
+    apiFetch(`/api/blood-requests/${encodeURIComponent(id)}/pledge`, { method: "POST", body: payload }),
+  setStatus: (id, status) =>
+    apiFetch(`/api/blood-requests/${encodeURIComponent(id)}/status`, { method: "PATCH", body: { status } }),
+};
+
+// Organization early-access waitlist.
+export const waitlistApi = {
+  join: (payload) => apiFetch("/api/waitlist", { method: "POST", body: payload, auth: false }),
 };

@@ -4,18 +4,36 @@ import { collections, toObjectId } from "./db.js";
 import { alertToClient } from "./routes/alerts.routes.js";
 import { sendSosEmail } from "./email.js";
 import { sendPushToUser, sendPushToUsers } from "./push.js";
+import { normalizePhone } from "./phone.js";
 import { config } from "./config.js";
 
-// In-memory presence of opted-in volunteers: socketId -> { user, email, lat, lng }.
+// In-memory presence of authenticated opted-in volunteers:
+// socketId -> { userId, name, email, lat, lng }.
 const volunteers = new Map();
 
-// Module-level Socket.IO server reference so other modules (e.g. the alert-link
-// route) can push realtime events to a specific user's room.
+// Active server-side escalation timers: alertId -> Timeout[]
+const escalationTimers = new Map();
+
 let ioRef = null;
 
 /** Emit an event to a specific user's personal room (no-op if offline). */
 export function emitToUser(userId, event, payload) {
   if (ioRef && userId) ioRef.to(`user:${userId}`).emit(event, payload);
+}
+
+/** Cancel pending escalation timers for a given alert id. */
+export function clearEscalation(alertId) {
+  const key = String(alertId || "");
+  const timers = escalationTimers.get(key);
+  if (timers) {
+    for (const t of timers) clearTimeout(t);
+    escalationTimers.delete(key);
+  }
+}
+
+/** Clear all escalation timers (used on server shutdown and test teardown). */
+export function clearAllEscalations() {
+  for (const id of [...escalationTimers.keys()]) clearEscalation(id);
 }
 
 function distanceKm(a, b) {
@@ -30,19 +48,10 @@ function distanceKm(a, b) {
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-// Don't blast an entire city — cap how many members we email per SOS.
 const NEARBY_MEMBER_LIMIT = 80;
-// Ignore location fixes older than this when deciding who's "nearby" — a month-old
-// position is not where someone is during an emergency.
 const LOCATION_FRESHNESS_MS = 30 * 24 * 3600_000;
+const SOS_COOLDOWN_MS = 2 * 60_000;
 
-/**
- * Remember a user's most recent coordinates as a GeoJSON Point so future SOS
- * notices can find who's genuinely nearby (via a 2dsphere $near query). Called
- * whenever a user shares a location — firing an SOS or going volunteer-online.
- * Best-effort; never throws.
- */
 async function rememberUserLocation(userId, lat, lng) {
   if (!userId || typeof lat !== "number" || typeof lng !== "number") return;
   const oid = toObjectId(userId);
@@ -57,7 +66,6 @@ async function rememberUserLocation(userId, lat, lng) {
   }
 }
 
-/** Geo path: verified members whose last known fix is within `radiusKm`. */
 async function nearbyByGeo(lat, lng, radiusKm, victimOid, out) {
   const query = {
     verified: true,
@@ -65,7 +73,7 @@ async function nearbyByGeo(lat, lng, radiusKm, victimOid, out) {
     lastLocation: {
       $near: {
         $geometry: { type: "Point", coordinates: [lng, lat] },
-        $maxDistance: Math.max(1, radiusKm) * 1000, // km -> metres
+        $maxDistance: Math.max(1, radiusKm) * 1000,
       },
     },
   };
@@ -82,9 +90,7 @@ async function nearbyByGeo(lat, lng, radiusKm, victimOid, out) {
   }
 }
 
-/** Fallback path: free-text locality match for members without stored coords. */
 async function nearbyByArea(area, victimUserId, out) {
-  // Significant locality tokens (e.g. "Dhanmondi, Dhaka" -> ["dhanmondi","dhaka"]).
   const tokens = String(area || "")
     .split(/[^\p{L}\p{N}]+/u)
     .map((t) => t.trim())
@@ -119,12 +125,6 @@ async function nearbyByArea(area, victimUserId, out) {
   }
 }
 
-/**
- * Find verified members near the alert to notify even while they're offline.
- * Prefers precise geo-distance (stored last-known coordinates); also folds in a
- * free-text area match so members who haven't shared GPS yet are still reached.
- * Returns a Map of lowercased email -> relationship, excluding the victim.
- */
 async function findNearbyMembers({ lat, lng, area }, victimUserId, radiusKm = 5) {
   const out = new Map();
   const victimOid = victimUserId ? toObjectId(victimUserId) : null;
@@ -140,76 +140,136 @@ async function findNearbyMembers({ lat, lng, area }, victimUserId, radiusKm = 5)
 }
 
 /**
- * Email the people who should know about an SOS: the victim's saved emergency
- * contacts and guardian (read from their stored profile), opted-in volunteers
- * currently within the alert radius, plus registered members whose saved area is
- * near the alert (even if offline). De-duplicated; best-effort.
+ * Send email, realtime socket notice, and Web Push to a Map(email -> relation)
+ * plus optional phone list for matched HealthOS user accounts.
  */
-async function notifyByEmail(userId, payload, volunteerEmails = [], radiusKm = 5) {
-  const recipients = new Map(); // email -> relationship
-
-  for (const email of volunteerEmails) {
-    if (EMAIL_RE.test(email)) recipients.set(email.toLowerCase(), "nearby responder");
-  }
-
-  // Registered members near the alert (precise geo + area fallback), offline-capable.
-  const nearby = await findNearbyMembers(payload, userId, radiusKm);
-  for (const [email, relationship] of nearby) {
-    if (!recipients.has(email)) recipients.set(email, relationship);
-  }
-
-  if (userId) {
-    const [profileDoc, contactsDoc, familyDoc] = await Promise.all([
-      collections.documents().findOne({ userId, key: "healthos:profile" }),
-      collections.documents().findOne({ userId, key: "healthos:emergencyContacts" }),
-      collections.documents().findOne({ userId, key: "healthos:family" }),
-    ]);
-    const profile = profileDoc?.value || {};
-    const contacts = Array.isArray(contactsDoc?.value) ? contactsDoc.value : [];
-    const family = Array.isArray(familyDoc?.value) ? familyDoc.value : [];
-
-    if (EMAIL_RE.test(profile.guardianEmail || "")) {
-      recipients.set(profile.guardianEmail.toLowerCase(), profile.guardianName ? `guardian (${profile.guardianName})` : "guardian");
-    }
-    for (const c of contacts) {
-      if (EMAIL_RE.test(c.email || "")) {
-        recipients.set(c.email.toLowerCase(), c.relation ? `emergency contact (${c.relation})` : "emergency contact");
-      }
-    }
-    // Family Guardian Mode members who have an email on file.
-    for (const m of family) {
-      if (EMAIL_RE.test(m.email || "")) {
-        recipients.set(m.email.toLowerCase(), m.relation ? `family (${m.relation})` : "family member");
-      }
-    }
-  }
+async function dispatchAlertRecipients(victimUserId, payload, emailMap, phoneSet = new Set()) {
+  if (emailMap.size === 0 && phoneSet.size === 0) return 0;
 
   await Promise.all(
-    [...recipients].map(([email, relationship]) =>
+    [...emailMap].map(([email, relationship]) =>
       sendSosEmail(email, payload, { relationship })
     )
-  );
-  if (recipients.size) console.log(`[sos email] notified ${recipients.size} recipient(s) for ${payload.victim}`);
+  ).catch((err) => console.error("[sos email] send failed:", err?.message || err));
 
-  // Web Push to any recipients who are HealthOS users — reaches them even with
-  // the app closed.
-  if (recipients.size) {
+  const queryOr = [];
+  if (emailMap.size > 0) queryOr.push({ email: { $in: [...emailMap.keys()] } });
+  if (phoneSet.size > 0) queryOr.push({ phone: { $in: [...phoneSet] } });
+
+  const matchedIds = new Set();
+  if (queryOr.length > 0) {
     try {
       const matched = await collections
         .users()
-        .find({ email: { $in: [...recipients.keys()] } })
+        .find({ verified: true, $or: queryOr })
         .project({ _id: 1 })
         .toArray();
-      const ids = matched.map((u) => u._id.toString()).filter((id) => id !== userId);
-      sendPushToUsers(ids, {
-        title: "🚨 Emergency SOS nearby",
-        body: `${payload.victim} needs help${payload.area ? ` · ${payload.area}` : ""}.`,
-        url: "/emergency",
-      }).catch(() => {});
+      for (const u of matched) {
+        const id = u._id.toString();
+        if (id !== victimUserId) matchedIds.add(id);
+      }
     } catch (err) {
-      console.error("[push] sos notify failed:", err?.message || err);
+      console.error("[sos] recipient match failed:", err?.message || err);
     }
   }
+
+  const noticeBody = `${payload.victim} needs help — ${payload.reason}${payload.area ? ` · ${payload.area}` : ""}.`;
+  for (const id of matchedIds) {
+    emitToUser(id, "alert:incoming", { title: "🚨 Emergency SOS", body: noticeBody });
+  }
+  if (matchedIds.size > 0) {
+    sendPushToUsers([...matchedIds], {
+      title: "🚨 Emergency SOS",
+      body: noticeBody,
+      url: "/emergency",
+    }).catch(() => {});
+  }
+
+  return Math.max(emailMap.size, matchedIds.size);
+}
+
+/** Stage 1 (t=0s): Guardian + Family Circle members. */
+async function runStage1(userId, payload) {
+  const [profileDoc, familyDoc] = await Promise.all([
+    collections.documents().findOne({ userId, key: "healthos:profile" }),
+    collections.documents().findOne({ userId, key: "healthos:family" }),
+  ]);
+  const profile = profileDoc?.value || {};
+  const family = Array.isArray(familyDoc?.value) ? familyDoc.value : [];
+
+  const emails = new Map();
+  const phones = new Set();
+
+  if (EMAIL_RE.test(profile.guardianEmail || "")) {
+    emails.set(
+      profile.guardianEmail.toLowerCase(),
+      profile.guardianName ? `guardian (${profile.guardianName})` : "guardian"
+    );
+  }
+  if (profile.guardianPhone) {
+    const p = normalizePhone(profile.guardianPhone);
+    if (p) phones.add(p);
+  }
+  for (const m of family) {
+    if (EMAIL_RE.test(m.email || "")) {
+      emails.set(m.email.toLowerCase(), m.relation ? `family (${m.relation})` : "family member");
+    }
+  }
+
+  return dispatchAlertRecipients(userId, payload, emails, phones);
+}
+
+/** Stage 2 (t=15s): Saved Emergency Contacts. */
+async function runStage2(userId, payload) {
+  const contactsDoc = await collections
+    .documents()
+    .findOne({ userId, key: "healthos:emergencyContacts" });
+  const contacts = Array.isArray(contactsDoc?.value) ? contactsDoc.value : [];
+
+  const emails = new Map();
+  const phones = new Set();
+  for (const c of contacts) {
+    if (EMAIL_RE.test(c.email || "")) {
+      emails.set(
+        c.email.toLowerCase(),
+        c.relation ? `emergency contact (${c.relation})` : "emergency contact"
+      );
+    }
+    if (c.phone) {
+      const p = normalizePhone(c.phone);
+      if (p) phones.add(p);
+    }
+  }
+
+  return dispatchAlertRecipients(userId, payload, emails, phones);
+}
+
+/** Stage 3 (t=35s): Nearby volunteers & verified nearby network members. */
+async function runStage3(userId, senderSocketId, payload, radiusKm) {
+  const emails = new Map();
+  let onlineReached = 0;
+
+  for (const [sid, v] of volunteers) {
+    if (sid === senderSocketId || v.userId === userId) continue;
+    if (
+      typeof payload.lat === "number" &&
+      typeof payload.lng === "number" &&
+      distanceKm({ lat: payload.lat, lng: payload.lng }, v) <= radiusKm
+    ) {
+      onlineReached += 1;
+      if (EMAIL_RE.test(v.email || "")) {
+        emails.set(v.email.toLowerCase(), "nearby responder");
+      }
+    }
+  }
+
+  const nearby = await findNearbyMembers(payload, userId, radiusKm);
+  for (const [email, relationship] of nearby) {
+    if (!emails.has(email)) emails.set(email, relationship);
+  }
+
+  const offlineCount = await dispatchAlertRecipients(userId, payload, emails);
+  return { onlineReached, offlineCount };
 }
 
 export function initRealtime(httpServer) {
@@ -218,151 +278,214 @@ export function initRealtime(httpServer) {
   });
   ioRef = io;
 
-  // Tell every client who's currently online & opted-in as a volunteer, so the
-  // "Live Location & Responders" map can plot real nearby users (not a sim).
   function volunteerList() {
+    // Round coordinates to 3 decimals (~110m) for responder display privacy.
     return [...volunteers.entries()].map(([id, v]) => ({
       id,
-      name: v.user,
-      lat: v.lat,
-      lng: v.lng,
+      userId: v.userId,
+      name: v.name,
+      lat: Math.round(v.lat * 1000) / 1000,
+      lng: Math.round(v.lng * 1000) / 1000,
     }));
   }
+
   function broadcastVolunteers() {
-    io.emit("volunteers:update", volunteerList());
+    io.to("authed").emit("volunteers:update", volunteerList());
   }
 
   io.on("connection", async (socket) => {
     const user = await authenticateSocket(socket.handshake.auth?.token);
 
-    // Join a personal room so we can push direct notices to this user (e.g. tell
-    // an SOS victim that a volunteer is responding) regardless of which page
-    // they're on or how many tabs they have open.
-    if (user?.id) socket.join(`user:${user.id}`);
+    if (user?.id) {
+      socket.join("authed");
+      socket.join(`user:${user.id}`);
+      socket.emit("volunteers:update", volunteerList());
+    }
 
-    // Sync the newly connected client with who's already online.
-    socket.emit("volunteers:update", volunteerList());
-
-    // Volunteer toggles availability and shares coarse location.
     socket.on("volunteer:online", ({ lat, lng } = {}) => {
+      if (!user?.id) return;
       if (typeof lat === "number" && typeof lng === "number") {
-        volunteers.set(socket.id, { user: user?.name || "Volunteer", email: user?.email || "", lat, lng });
-        // Persist as the user's last-known fix for future nearby lookups.
-        rememberUserLocation(user?.id, lat, lng);
+        volunteers.set(socket.id, {
+          userId: user.id,
+          name: user.name || "Volunteer",
+          email: user.email || "",
+          lat,
+          lng,
+        });
+        rememberUserLocation(user.id, lat, lng);
         broadcastVolunteers();
       }
     });
+
     socket.on("volunteer:offline", () => {
       if (volunteers.delete(socket.id)) broadcastVolunteers();
     });
 
-    // An SOS fires: persist it, then broadcast to EVERY connected client so the
-    // whole network sees the alert (not just nearby volunteers). Each client
-    // computes its own distance from the victim's coordinates.
+    // Staged SOS escalation (authenticated only).
     socket.on("sos:activate", async ({ lat, lng, reason, area, radiusKm = 5 } = {}) => {
+      if (!user?.id) {
+        socket.emit("sos:error", {
+          error: "Sign in to broadcast a live SOS beacon. For immediate help call 999.",
+        });
+        return;
+      }
+
+      // Enforce max 1 active alert within the cooldown window per user.
+      const cutoff = new Date(Date.now() - SOS_COOLDOWN_MS);
+      const existing = await collections
+        .alerts()
+        .findOne({ userId: user.id, status: "active", createdAt: { $gte: cutoff } });
+      if (existing) {
+        const existingPayload = alertToClient(existing);
+        socket.emit("sos:ack", {
+          reachedCount: 0,
+          alert: existingPayload,
+          stage: existing.stage || 1,
+          alreadyActive: true,
+        });
+        return;
+      }
+
       const hasLoc = typeof lat === "number" && typeof lng === "number";
       const record = {
-        userId: user?.id || null,
-        victim: user?.name || "Someone nearby",
-        reason: reason || "Emergency",
-        area: (area || "").toString().slice(0, 80),
+        userId: user.id,
+        victim: user.name || "Someone nearby",
+        reason: String(reason || "Emergency").slice(0, 120),
+        area: String(area || "").slice(0, 80),
         lat: hasLoc ? lat : null,
         lng: hasLoc ? lng : null,
+        stage: 1,
+        status: "active",
+        responders: [],
         createdAt: new Date(),
       };
 
-      let saved = record;
-      try {
-        const result = await collections.alerts().insertOne(record);
-        saved = { ...record, _id: result.insertedId };
-      } catch (err) {
-        console.error("[alerts] persist failed:", err?.message || err);
-      }
+      const result = await collections.alerts().insertOne(record);
+      const saved = { ...record, _id: result.insertedId };
+      const alertId = saved._id.toString();
 
-      // Remember where the victim is so the next SOS can locate who's near them.
-      if (hasLoc) rememberUserLocation(user?.id, lat, lng);
+      if (hasLoc) rememberUserLocation(user.id, lat, lng);
 
       const payload = alertToClient(saved);
-      // Broadcast to everyone except the sender.
-      socket.broadcast.emit("sos:alert", payload);
 
-      // Ack the sender with how many opted-in volunteers are within radius,
-      // and collect their emails so responders nearby also get notified.
-      let reached = 0;
-      const volunteerEmails = [];
-      for (const [sid, v] of volunteers) {
-        if (sid === socket.id) continue;
-        if (hasLoc && distanceKm({ lat, lng }, v) <= radiusKm) {
-          reached++;
-          if (v.email) volunteerEmails.push(v.email);
+      // Stage 1 immediately
+      const stage1Count = await runStage1(user.id, payload).catch(() => 0);
+      socket.emit("sos:ack", { reachedCount: stage1Count, alert: payload, stage: 1 });
+      io.to(`user:${user.id}`).emit("sos:stage", {
+        id: alertId,
+        stage: 1,
+        label: "Family & Guardian",
+        notifiedCount: stage1Count,
+      });
+
+      // Stage 2 timer
+      const t2 = setTimeout(async () => {
+        try {
+          const activeDoc = await collections
+            .alerts()
+            .findOne({ _id: saved._id, status: "active" });
+          if (!activeDoc) return;
+          await collections.alerts().updateOne({ _id: saved._id }, { $set: { stage: 2 } });
+          const stage2Count = await runStage2(user.id, { ...payload, stage: 2 });
+          io.to(`user:${user.id}`).emit("sos:stage", {
+            id: alertId,
+            stage: 2,
+            label: "Emergency Contacts",
+            notifiedCount: stage2Count,
+          });
+        } catch (err) {
+          console.error("[sos] stage 2 failed:", err?.message || err);
         }
-      }
-      socket.emit("sos:ack", { reachedCount: reached, alert: payload });
+      }, config.sosStage2Ms);
 
-      // Fire-and-forget email notifications (contacts, guardian, nearby responders).
-      notifyByEmail(user?.id, payload, volunteerEmails, radiusKm).catch((err) =>
-        console.error("[sos email] failed:", err?.message || err)
-      );
+      // Stage 3 timer
+      const t3 = setTimeout(async () => {
+        try {
+          const activeDoc = await collections
+            .alerts()
+            .findOne({ _id: saved._id, status: "active" });
+          if (!activeDoc) return;
+          await collections.alerts().updateOne({ _id: saved._id }, { $set: { stage: 3 } });
+          const stage3Payload = { ...payload, stage: 3 };
+          // Broadcast to authenticated network members except the sender.
+          socket.to("authed").emit("sos:alert", stage3Payload);
+          const { onlineReached } = await runStage3(
+            user.id,
+            socket.id,
+            stage3Payload,
+            radiusKm
+          );
+          io.to(`user:${user.id}`).emit("sos:stage", {
+            id: alertId,
+            stage: 3,
+            label: "Nearby Responders",
+            reachedCount: onlineReached,
+          });
+        } catch (err) {
+          console.error("[sos] stage 3 failed:", err?.message || err);
+        } finally {
+          escalationTimers.delete(alertId);
+        }
+      }, config.sosStage3Ms);
+
+      escalationTimers.set(alertId, [t2, t3]);
     });
 
-    // The victim cancels their beacon: erase it from the DB so it no longer
-    // surfaces in alert lists, and tell EVERY client to drop it from their UI.
-    // Safety-critical — a stale/false SOS must disappear everywhere immediately.
+    // Strict ownership check on cancellation + cancel all escalation timers.
     socket.on("sos:cancel", async ({ id } = {}) => {
+      if (!user?.id) return;
       const oid = toObjectId(id);
       if (!oid) return;
 
-      // Only the originating user may cancel their own alert. Anonymous alerts
-      // (no userId) can be cancelled by id, which only the sender holds anyway.
-      const filter = { _id: oid };
-      if (user?.id) filter.userId = user.id;
-
       try {
-        const result = await collections.alerts().deleteOne(filter);
-        if (result.deletedCount === 0) return; // not found or not the owner
+        const result = await collections
+          .alerts()
+          .deleteOne({ _id: oid, userId: user.id });
+        if (result.deletedCount === 0) return;
       } catch (err) {
         console.error("[alerts] cancel failed:", err?.message || err);
         return;
       }
 
-      // Broadcast to all (including the sender's other tabs); idempotent on clients.
-      io.emit("sos:cancel", { id });
+      clearEscalation(id);
+      io.to("authed").emit("sos:cancel", { id });
     });
 
-    // A network member taps "Respond" on an SOS card. Record them on the alert
-    // and broadcast to EVERYONE so every client turns that card green and shows
-    // the responder instantly. Requires an authenticated identity (for the email).
+    // Responder accepts an alert — authenticated only, never exposes responder email.
     socket.on("sos:respond", async ({ id } = {}) => {
+      if (!user?.id) return;
       const oid = toObjectId(id);
       if (!oid) return;
-      const email = (user?.email || "").toLowerCase();
-      const name = user?.name || "A responder";
-      if (!email) return; // need an identity to show on the card
-      const responder = { email, name, at: new Date() };
+
+      const name = user.name || "A responder";
+      const at = new Date();
+      const dbResponder = { userId: user.id, name, at };
+      const publicResponder = { userId: user.id, name, at: at.toISOString() };
+
       let isNew = false;
       try {
-        // Push only if this responder isn't already recorded (idempotent).
         const result = await collections.alerts().updateOne(
-          { _id: oid, "responders.email": { $ne: email } },
-          { $push: { responders: responder } }
+          { _id: oid, "responders.userId": { $ne: user.id } },
+          { $push: { responders: dbResponder } }
         );
         isNew = result.modifiedCount > 0;
       } catch (err) {
         console.error("[alerts] respond failed:", err?.message || err);
         return;
       }
-      // Update every client's card (green + responder list).
-      io.emit("sos:responded", { id, responder });
 
-      // Tell the SOS victim directly that a volunteer is on the way — only the
-      // first time this person responds, so they aren't re-toasted on re-clicks.
+      io.to("authed").emit("sos:responded", { id, responder: publicResponder });
+
       if (isNew) {
         try {
           const alert = await collections
             .alerts()
             .findOne({ _id: oid }, { projection: { userId: 1, victim: 1 } });
           if (alert?.userId) {
-            io.to(`user:${alert.userId}`).emit("sos:responder-incoming", { id, responder });
+            io.to(`user:${alert.userId}`).emit("sos:responder-incoming", {
+              id,
+              responder: publicResponder,
+            });
             sendPushToUser(alert.userId, {
               title: "🚑 Help is on the way",
               body: `${name} is responding to your SOS and is incoming.`,

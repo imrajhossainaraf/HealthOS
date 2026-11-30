@@ -1,12 +1,26 @@
-// Normalize phone numbers to a canonical Bangladesh international form so
-// lookups (by-phone search, alert links) match regardless of how the number
-// was originally typed/stored — "01730-324865", "+880 1730 324865", and
-// "8801730324865" all normalize to "+8801730324865".
+// Normalize phone numbers to E.164 international format while preserving
+// Bangladesh local defaults (e.g. "01730-324865" -> "+8801730324865") and
+// keeping foreign numbers intact (e.g. "+1 (415) 555-0199" -> "+14155550199").
 export function normalizePhone(input) {
-  const digits = String(input || "").replace(/\D/g, "");
+  const raw = String(input || "").trim();
+  if (!raw) return "";
+
+  if (raw.startsWith("+")) {
+    const digits = raw.replace(/\D/g, "");
+    return digits.length >= 7 && digits.length <= 15 ? `+${digits}` : "";
+  }
+
+  if (raw.startsWith("00")) {
+    const digits = raw.slice(2).replace(/\D/g, "");
+    return digits.length >= 7 && digits.length <= 15 ? `+${digits}` : "";
+  }
+
+  const digits = raw.replace(/\D/g, "");
   if (!digits) return "";
-  let local = digits;
-  if (local.startsWith("880")) local = local.slice(3);
-  else if (local.startsWith("0")) local = local.slice(1);
-  return `+880${local}`;
+
+  if (/^8801[3-9]\d{8}$/.test(digits)) return `+${digits}`;
+  if (/^01[3-9]\d{8}$/.test(digits)) return `+880${digits.slice(1)}`;
+  if (/^1[3-9]\d{8}$/.test(digits)) return `+880${digits}`;
+
+  return digits.length >= 7 && digits.length <= 15 ? `+${digits}` : "";
 }

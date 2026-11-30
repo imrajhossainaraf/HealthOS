@@ -1,0 +1,10 @@
+{
+  "name": "HealthOS — Family Care & Emergency Response",
+  "short_name": "HealthOS",
+  "description": "Family health vault, vitals monitoring, emergency SOS beacon, lock-screen Health ID, and blood donor network.",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0d9488",
+  "orientation": "portrait-primary"
+}

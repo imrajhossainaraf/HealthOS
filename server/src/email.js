@@ -167,12 +167,29 @@ export async function sendOtpEmail(to, code) {
     <div style="text-align:center;margin:0 0 20px;">
       <span style="display:inline-block;background:#eef2f7;border:1px solid #e2e8f0;border-radius:12px;padding:14px 28px;font-size:30px;font-weight:700;letter-spacing:8px;color:#0d9488;">${esc(code)}</span>
     </div>
-    <p style="margin:0;font-size:13px;line-height:1.6;color:#64748b;">This code expires in 10 minutes. If you didn't request it, you can safely ignore this email.</p>`;
+    <p style="margin:0;font-size:13px;line-height:1.6;color:#64748b;">This code expires in 15 minutes. If you didn't request it, you can safely ignore this email.</p>`;
   return sendMail({
     to,
     subject: "Your HealthOS verification code",
-    text: `Your HealthOS verification code is ${code}. It expires in 10 minutes. If you didn't request this, ignore this email.`,
+    text: `Your HealthOS verification code is ${code}. It expires in 15 minutes. If you didn't request this, ignore this email.`,
     html: renderEmailLayout({ accent: "#0d9488", preheader: `Your code is ${code}`, body }),
+  });
+}
+
+/** One-time passcode for password reset. */
+export async function sendPasswordResetEmail(to, code) {
+  const body = `
+    <h1 style="margin:0 0 6px;font-size:20px;font-weight:700;">Reset your password</h1>
+    <p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#475569;">Use this 6-digit code in HealthOS to choose a new password.</p>
+    <div style="text-align:center;margin:0 0 20px;">
+      <span style="display:inline-block;background:#eef2f7;border:1px solid #e2e8f0;border-radius:12px;padding:14px 28px;font-size:30px;font-weight:700;letter-spacing:8px;color:#0d9488;">${esc(code)}</span>
+    </div>
+    <p style="margin:0;font-size:13px;line-height:1.6;color:#64748b;">This code expires in 15 minutes. If you didn't request a password reset, you can safely ignore this email.</p>`;
+  return sendMail({
+    to,
+    subject: "Reset your HealthOS password",
+    text: `Your HealthOS password reset code is ${code}. It expires in 15 minutes. If you didn't request this, ignore this email.`,
+    html: renderEmailLayout({ accent: "#0d9488", preheader: `Your reset code is ${code}`, body }),
   });
 }
 

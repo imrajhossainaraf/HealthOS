@@ -1,12 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { ClipboardList, Download, Lock, Phone, Siren } from "lucide-react";
 import { KEYS, useLocalState } from "@/lib/storage";
 
 const TYPE_META = {
-  "SOS Activated": { icon: "🚨", color: "text-emergency" },
-  "First Aid Accessed": { icon: "📋", color: "text-info" },
-  "Emergency Contact Called": { icon: "📞", color: "text-primary" },
+  "SOS Activated": { Icon: Siren, color: "text-emergency" },
+  "First Aid Accessed": { Icon: ClipboardList, color: "text-info" },
+  "Emergency Contact Called": { Icon: Phone, color: "text-primary" },
 };
 const OUTCOMES = ["Resolved", "Hospital Visit", "Ongoing", "False Alarm"];
 
@@ -93,9 +94,9 @@ export default function EmergencyHistoryPage() {
           type="button"
           onClick={exportJSON}
           disabled={history.length === 0}
-          className="ml-auto rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm font-medium disabled:opacity-40"
+          className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm font-medium disabled:opacity-40"
         >
-          ⬇ Export JSON
+          <Download className="h-4 w-4 text-primary" /> Export JSON
         </button>
       </div>
 
@@ -108,11 +109,12 @@ export default function EmergencyHistoryPage() {
       ) : (
         <ol className="mt-6 space-y-3 border-l border-border pl-5">
           {filtered.map((e) => {
-            const meta = TYPE_META[e.type] || { icon: "•", color: "text-muted" };
+            const meta = TYPE_META[e.type];
+            const Icon = meta?.Icon || ClipboardList;
             return (
               <li key={e.id} className="relative">
-                <span className={`absolute left-[-1.65rem] top-1 text-lg ${meta.color}`}>
-                  {meta.icon}
+                <span className={`absolute left-[-1.65rem] top-2 grid h-5 w-5 place-items-center rounded-full bg-surface ${meta?.color || "text-muted"}`}>
+                  <Icon className="h-3.5 w-3.5" />
                 </span>
                 <button
                   type="button"
@@ -134,7 +136,9 @@ export default function EmergencyHistoryPage() {
         </ol>
       )}
 
-      <p className="mt-6 text-xs text-muted">🔒 All data stored locally on your device.</p>
+      <p className="mt-6 flex items-center gap-1.5 text-xs text-muted">
+        <Lock className="h-3.5 w-3.5 text-primary" /> All timeline logs are stored in your account vault.
+      </p>
 
       {/* Detail modal */}
       {selected && (

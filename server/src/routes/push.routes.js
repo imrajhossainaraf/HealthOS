@@ -23,10 +23,10 @@ pushRouter.post("/subscribe", requireAuth, async (req, res, next) => {
   }
 });
 
-// Remove a subscription (e.g. on logout).
+// Remove a subscription (e.g. on logout) — scoped to the signed-in user.
 pushRouter.post("/unsubscribe", requireAuth, async (req, res, next) => {
   try {
-    await removeSubscription(req.body?.endpoint);
+    await removeSubscription(req.user.id, req.body?.endpoint);
     res.json({ ok: true });
   } catch (err) {
     next(err);

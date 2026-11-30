@@ -1,5 +1,6 @@
 "use client";
 
+import { Bell } from "lucide-react";
 import NetworkAlerts from "@/components/NetworkAlerts";
 import MapView from "@/components/MapView";
 import { useBeaconContext } from "@/lib/beacon";
@@ -20,14 +21,19 @@ export default function AlertsPage() {
     lng: a.lng,
     size: 11,
     color: a.responders?.length ? "#059669" : "emergency",
-    popup: `🚨 ${a.victim} — ${a.reason}`,
+    popup: `SOS: ${a.victim} — ${a.reason}`,
   }));
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h1 className="font-display text-3xl font-bold">🚨 Active Alerts</h1>
+          <h1 className="flex items-center gap-2.5 font-display text-3xl font-bold">
+            <span className="grid h-9 w-9 place-items-center rounded-xl bg-emergency/10 text-emergency">
+              <Bell className="h-5 w-5" />
+            </span>
+            Active Alerts
+          </h1>
           <p className="mt-1 text-muted">
             Live emergencies across the network. Tap <b>Respond</b> to let them know help is coming.
           </p>
