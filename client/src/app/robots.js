@@ -5,7 +5,7 @@ export default function robots() {
     rules: [
       {
         userAgent: "*",
-        allow: ["/", "/emergency"],
+        allow: ["/", "/emergency", "/privacy", "/terms"],
         disallow: [
           // Auth-gated workspace routes
           "/account",

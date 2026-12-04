@@ -326,6 +326,12 @@ export default function Landing() {
             <Link href="/emergency" className="whitespace-nowrap text-rose-700 transition-colors hover:underline dark:text-rose-400">
               Emergency 999
             </Link>
+            <Link href="/privacy" className={`${SUB} whitespace-nowrap transition-colors hover:text-slate-950 dark:hover:text-white`}>
+              Privacy
+            </Link>
+            <Link href="/terms" className={`${SUB} whitespace-nowrap transition-colors hover:text-slate-950 dark:hover:text-white`}>
+              Terms
+            </Link>
             <Link href="/login" className={`${INK} whitespace-nowrap transition-colors hover:underline`}>
               Log in
             </Link>

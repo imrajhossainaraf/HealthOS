@@ -214,11 +214,44 @@ function Prescriptions({ profile, prescriptions, setPrescriptions, onAddToHistor
     }
   };
 
-  const handleImagePick = (e) => {
+  const handleImagePick = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 3.5 * 1024 * 1024) {
-      push({ variant: "emergency", title: "Image too large", body: "Please upload an image under 3.5 MB." });
+    if (file.size > 15 * 1024 * 1024) {
+      push({ variant: "emergency", title: "Image too large", body: "Please choose an image under 15 MB." });
+      return;
+    }
+
+    // Resize & JPEG-compress client-side (max 1600px, quality 0.82) so uploads
+    // stay fast on mobile networks and safely under Vercel's 4.5 MB body limit.
+    try {
+      const bitmap = await createImageBitmap(file);
+      const maxDim = 1600;
+      const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+      const width = Math.max(1, Math.round(bitmap.width * scale));
+      const height = Math.max(1, Math.round(bitmap.height * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(bitmap, 0, 0, width, height);
+        const compressed = canvas.toDataURL("image/jpeg", 0.82);
+        bitmap.close?.();
+        if (compressed.length <= 3_800_000) {
+          setScanImage(compressed);
+          return;
+        }
+      }
+      bitmap.close?.();
+    } catch {
+      /* fall through to FileReader fallback for older browsers */
+    }
+
+    if (file.size > 2.8 * 1024 * 1024) {
+      push({ variant: "emergency", title: "Image too large", body: "Please upload an image under 2.8 MB." });
       return;
     }
     const reader = new FileReader();

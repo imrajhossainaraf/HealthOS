@@ -1,0 +1,493 @@
+import "server-only";
+// Durable 3-stage SOS orchestration (Upstash QStash delayed signed callbacks in prod,
+// tracked local timers in dev/test when QSTASH_TOKEN is unset).
+import { Client as QStashClient, Receiver as QStashReceiver } from "@upstash/qstash";
+import { timingSafeEqual } from "node:crypto";
+import { getConfig } from "./config.js";
+import { getCollections, toObjectId } from "./db.js";
+import { sendSosEmail } from "./email.js";
+import { sendPushToUsers } from "./push.js";
+import { normalizePhone } from "./phone.js";
+import { emitToAuthed, emitToUser, listRawVolunteers } from "./realtime.js";
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const NEARBY_MEMBER_LIMIT = 80;
+const LOCATION_FRESHNESS_MS = 30 * 24 * 3600_000;
+export const SOS_COOLDOWN_MS = 2 * 60_000;
+
+const globalSos =
+  globalThis.__healthosSos ||
+  (globalThis.__healthosSos = { localTimers: new Map(), qstash: null, qstashToken: "" });
+
+function getQStash() {
+  const { qstash } = getConfig();
+  if (!qstash.enabled) return null;
+  const sig = `${qstash.url}|${qstash.token}`;
+  if (!globalSos.qstash || globalSos.qstashToken !== sig) {
+    globalSos.qstash = new QStashClient({
+      token: qstash.token,
+      ...(qstash.url ? { baseUrl: qstash.url } : {}),
+    });
+    globalSos.qstashToken = sig;
+  }
+  return globalSos.qstash;
+}
+
+function isPublicCallbackUrl(url) {
+  try {
+    const u = new URL(url);
+    return (
+      (u.protocol === "https:" || u.protocol === "http:") &&
+      u.hostname !== "localhost" &&
+      u.hostname !== "127.0.0.1" &&
+      u.hostname !== "::1"
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function alertToClient(row) {
+  const created =
+    row.createdAt instanceof Date ? row.createdAt.toISOString() : row.createdAt;
+  return {
+    id: row._id?.toString(),
+    victim: row.victim || "Someone",
+    reason: row.reason || "Emergency",
+    area: row.area || "",
+    lat: row.lat ?? null,
+    lng: row.lng ?? null,
+    stage: row.stage || 1,
+    status: row.status || "active",
+    createdAt: created,
+    // Expose only userId, display name, and timestamp — never leak responder emails.
+    responders: Array.isArray(row.responders)
+      ? row.responders.map((r) => ({
+          userId: r.userId || null,
+          name: r.name || "Responder",
+          at: r.at instanceof Date ? r.at.toISOString() : r.at,
+        }))
+      : [],
+  };
+}
+
+function distanceKm(a, b) {
+  const toRad = (d) => (d * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+export async function rememberUserLocation(userId, lat, lng) {
+  if (!userId || typeof lat !== "number" || typeof lng !== "number") return;
+  const oid = toObjectId(userId);
+  if (!oid) return;
+  try {
+    const { users } = await getCollections();
+    await users.updateOne(
+      { _id: oid },
+      {
+        $set: {
+          lastLocation: { type: "Point", coordinates: [lng, lat] },
+          lastLocationAt: new Date(),
+        },
+      }
+    );
+  } catch (err) {
+    console.error("[location] remember failed:", err?.message || err);
+  }
+}
+
+async function nearbyByGeo(lat, lng, radiusKm, victimOid, out) {
+  const { users } = await getCollections();
+  const query = {
+    verified: true,
+    lastLocationAt: { $gte: new Date(Date.now() - LOCATION_FRESHNESS_MS) },
+    lastLocation: {
+      $near: {
+        $geometry: { type: "Point", coordinates: [lng, lat] },
+        $maxDistance: Math.max(1, radiusKm) * 1000,
+      },
+    },
+  };
+  if (victimOid) query._id = { $ne: victimOid };
+
+  const matched = await users
+    .find(query)
+    .limit(NEARBY_MEMBER_LIMIT)
+    .project({ email: 1 })
+    .toArray();
+  for (const u of matched) {
+    if (EMAIL_RE.test(u.email || "")) {
+      out.set(u.email.toLowerCase(), "nearby HealthOS member");
+    }
+  }
+}
+
+async function nearbyByArea(area, victimUserId, out) {
+  const tokens = String(area || "")
+    .split(/[^\p{L}\p{N}]+/u)
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 3);
+  if (!tokens.length) return;
+
+  const escaped = tokens.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const areaRe = new RegExp(escaped.join("|"), "i");
+
+  const { documents, users } = await getCollections();
+  const profiles = await documents
+    .find({ key: "healthos:profile", "value.area": { $regex: areaRe } })
+    .limit(NEARBY_MEMBER_LIMIT)
+    .toArray();
+
+  const userIds = profiles
+    .map((p) => p.userId)
+    .filter((id) => id && id !== victimUserId)
+    .map((id) => toObjectId(id))
+    .filter(Boolean);
+  if (!userIds.length) return;
+
+  const matched = await users
+    .find({ _id: { $in: userIds }, verified: true })
+    .project({ email: 1 })
+    .toArray();
+  for (const u of matched) {
+    if (EMAIL_RE.test(u.email || "") && !out.has(u.email.toLowerCase())) {
+      out.set(u.email.toLowerCase(), "nearby HealthOS member");
+    }
+  }
+}
+
+async function findNearbyMembers({ lat, lng, area }, victimUserId, radiusKm = 5) {
+  const out = new Map();
+  const victimOid = victimUserId ? toObjectId(victimUserId) : null;
+  try {
+    if (typeof lat === "number" && typeof lng === "number") {
+      await nearbyByGeo(lat, lng, radiusKm, victimOid, out);
+    }
+    await nearbyByArea(area, victimUserId, out);
+  } catch (err) {
+    console.error("[sos] nearby member lookup failed:", err?.message || err);
+  }
+  return out;
+}
+
+async function dispatchAlertRecipients(victimUserId, payload, emailMap, phoneSet = new Set()) {
+  if (emailMap.size === 0 && phoneSet.size === 0) return 0;
+
+  await Promise.all(
+    [...emailMap].map(([email, relationship]) =>
+      sendSosEmail(email, payload, { relationship })
+    )
+  ).catch((err) => console.error("[sos email] send failed:", err?.message || err));
+
+  const queryOr = [];
+  if (emailMap.size > 0) queryOr.push({ email: { $in: [...emailMap.keys()] } });
+  if (phoneSet.size > 0) queryOr.push({ phone: { $in: [...phoneSet] } });
+
+  const matchedIds = new Set();
+  if (queryOr.length > 0) {
+    try {
+      const { users } = await getCollections();
+      const matched = await users
+        .find({ verified: true, $or: queryOr })
+        .project({ _id: 1 })
+        .toArray();
+      for (const u of matched) {
+        const id = u._id.toString();
+        if (id !== victimUserId) matchedIds.add(id);
+      }
+    } catch (err) {
+      console.error("[sos] recipient match failed:", err?.message || err);
+    }
+  }
+
+  const noticeBody = `${payload.victim} needs help — ${payload.reason}${payload.area ? ` · ${payload.area}` : ""}.`;
+  await Promise.all([
+    ...[...matchedIds].map((id) =>
+      emitToUser(id, "alert:incoming", { title: "🚨 Emergency SOS", body: noticeBody })
+    ),
+    matchedIds.size > 0
+      ? sendPushToUsers([...matchedIds], {
+          title: "🚨 Emergency SOS",
+          body: noticeBody,
+          url: "/emergency",
+        }).catch(() => {})
+      : Promise.resolve(),
+  ]);
+
+  return Math.max(emailMap.size, matchedIds.size);
+}
+
+/** Stage 1 (t=0s): Guardian + Family Circle members. */
+export async function runStage1(userId, payload) {
+  const { documents } = await getCollections();
+  const [profileDoc, familyDoc] = await Promise.all([
+    documents.findOne({ userId, key: "healthos:profile" }),
+    documents.findOne({ userId, key: "healthos:family" }),
+  ]);
+  const profile = profileDoc?.value || {};
+  const family = Array.isArray(familyDoc?.value) ? familyDoc.value : [];
+
+  const emails = new Map();
+  const phones = new Set();
+
+  if (EMAIL_RE.test(profile.guardianEmail || "")) {
+    emails.set(
+      profile.guardianEmail.toLowerCase(),
+      profile.guardianName ? `guardian (${profile.guardianName})` : "guardian"
+    );
+  }
+  if (profile.guardianPhone) {
+    const p = normalizePhone(profile.guardianPhone);
+    if (p) phones.add(p);
+  }
+  for (const m of family) {
+    if (EMAIL_RE.test(m.email || "")) {
+      emails.set(
+        m.email.toLowerCase(),
+        m.relation ? `family (${m.relation})` : "family member"
+      );
+    }
+  }
+
+  return dispatchAlertRecipients(userId, payload, emails, phones);
+}
+
+/** Stage 2 (t=15s): Saved Emergency Contacts. */
+export async function runStage2(userId, payload) {
+  const { documents } = await getCollections();
+  const contactsDoc = await documents.findOne({ userId, key: "healthos:emergencyContacts" });
+  const contacts = Array.isArray(contactsDoc?.value) ? contactsDoc.value : [];
+
+  const emails = new Map();
+  const phones = new Set();
+  for (const c of contacts) {
+    if (EMAIL_RE.test(c.email || "")) {
+      emails.set(
+        c.email.toLowerCase(),
+        c.relation ? `emergency contact (${c.relation})` : "emergency contact"
+      );
+    }
+    if (c.phone) {
+      const p = normalizePhone(c.phone);
+      if (p) phones.add(p);
+    }
+  }
+
+  return dispatchAlertRecipients(userId, payload, emails, phones);
+}
+
+/** Stage 3 (t=35s): Nearby online volunteers & verified nearby network members. */
+export async function runStage3(userId, payload, radiusKm = 5) {
+  const emails = new Map();
+  let onlineReached = 0;
+
+  const volunteers = await listRawVolunteers();
+  for (const v of volunteers) {
+    if (v.userId === userId) continue;
+    if (
+      typeof payload.lat === "number" &&
+      typeof payload.lng === "number" &&
+      distanceKm({ lat: payload.lat, lng: payload.lng }, v) <= radiusKm
+    ) {
+      onlineReached += 1;
+      if (EMAIL_RE.test(v.email || "")) {
+        emails.set(v.email.toLowerCase(), "nearby responder");
+      }
+    }
+  }
+
+  const nearby = await findNearbyMembers(payload, userId, radiusKm);
+  for (const [email, relationship] of nearby) {
+    if (!emails.has(email)) emails.set(email, relationship);
+  }
+
+  const offlineCount = await dispatchAlertRecipients(userId, payload, emails);
+  return { onlineReached, offlineCount };
+}
+
+/**
+ * Atomically advance an active alert to Stage 2 or Stage 3 and execute its notifications.
+ * Fully idempotent: returns `{ skipped: true }` if alert was cancelled, deleted, or
+ * already reached/passed `targetStage`.
+ */
+export async function executeEscalationStage(
+  alertId,
+  targetStage,
+  { radiusKm = 5, excludeSocketId } = {}
+) {
+  const oid = toObjectId(alertId);
+  if (!oid || (targetStage !== 2 && targetStage !== 3)) {
+    return { skipped: true, reason: "invalid_args" };
+  }
+
+  const { alerts } = await getCollections();
+  const updated = await alerts.findOneAndUpdate(
+    { _id: oid, status: "active", stage: { $lt: targetStage } },
+    { $set: { stage: targetStage, updatedAt: new Date() } },
+    { returnDocument: "after" }
+  );
+  const doc = updated?.value ?? updated;
+  if (!doc) {
+    return { skipped: true, reason: "inactive_or_already_escalated" };
+  }
+
+  const payload = alertToClient(doc);
+
+  if (targetStage === 2) {
+    const stage2Count = await runStage2(doc.userId, payload);
+    await emitToUser(doc.userId, "sos:stage", {
+      id: alertId,
+      stage: 2,
+      label: "Emergency Contacts",
+      notifiedCount: stage2Count,
+    });
+    return { skipped: false, stage: 2, notifiedCount: stage2Count };
+  }
+
+  await emitToAuthed("sos:alert", payload, { excludeSocketId });
+  const { onlineReached, offlineCount } = await runStage3(doc.userId, payload, radiusKm);
+  await emitToUser(doc.userId, "sos:stage", {
+    id: alertId,
+    stage: 3,
+    label: "Nearby Responders",
+    reachedCount: onlineReached,
+  });
+  return { skipped: false, stage: 3, onlineReached, offlineCount };
+}
+
+/** Schedule Stage 2 (15s) and Stage 3 (35s) escalations via QStash (prod) or local timers (dev/test). */
+export async function scheduleSosEscalations({ alertId, radiusKm = 5, origin, excludeSocketId }) {
+  const cfg = getConfig();
+  const qstash = getQStash();
+  const baseUrl = (origin || cfg.siteUrl).replace(/\/+$/, "");
+  const targetUrl = `${baseUrl}/api/internal/sos/escalate`;
+
+  if (qstash && isPublicCallbackUrl(targetUrl)) {
+    const delay2 = Math.max(1, Math.ceil(cfg.sosStage2Ms / 1000));
+    const delay3 = Math.max(delay2 + 1, Math.ceil(cfg.sosStage3Ms / 1000));
+
+    try {
+      const [m2, m3] = await Promise.all([
+        qstash.publishJSON({
+          url: targetUrl,
+          body: { alertId, stage: 2, radiusKm },
+          delay: delay2,
+          retries: 2,
+        }),
+        qstash.publishJSON({
+          url: targetUrl,
+          body: { alertId, stage: 3, radiusKm, excludeSocketId },
+          delay: delay3,
+          retries: 2,
+        }),
+      ]);
+      const messageIds = [m2?.messageId, m3?.messageId].filter(Boolean);
+      if (messageIds.length > 0) {
+        const oid = toObjectId(alertId);
+        if (oid) {
+          const { alerts } = await getCollections();
+          await alerts.updateOne({ _id: oid }, { $set: { qstashMessageIds: messageIds } });
+        }
+      }
+      return { mode: "qstash", messageIds };
+    } catch (err) {
+      console.error("[sos] QStash scheduling failed:", err?.message || err);
+    }
+  }
+
+  // Local dev/test timer fallback (unconfigured QStash).
+  clearLocalTimers(alertId);
+  const t2 = setTimeout(() => {
+    executeEscalationStage(alertId, 2, { radiusKm }).catch((err) =>
+      console.error("[sos] stage 2 failed:", err?.message || err)
+    );
+  }, cfg.sosStage2Ms);
+  const t3 = setTimeout(() => {
+    executeEscalationStage(alertId, 3, { radiusKm, excludeSocketId })
+      .catch((err) => console.error("[sos] stage 3 failed:", err?.message || err))
+      .finally(() => globalSos.localTimers.delete(String(alertId)));
+  }, cfg.sosStage3Ms);
+
+  // Allow test/CLI processes to exit cleanly if unref is available.
+  t2.unref?.();
+  t3.unref?.();
+  globalSos.localTimers.set(String(alertId), [t2, t3]);
+  return { mode: "local", messageIds: [] };
+}
+
+export function clearLocalTimers(alertId) {
+  const key = String(alertId || "");
+  const timers = globalSos.localTimers.get(key);
+  if (timers) {
+    for (const t of timers) clearTimeout(t);
+    globalSos.localTimers.delete(key);
+  }
+}
+
+export function clearAllLocalTimers() {
+  for (const id of [...globalSos.localTimers.keys()]) clearLocalTimers(id);
+}
+
+/** Cancel any pending QStash messages and local timers for an alert. */
+export async function cancelSosEscalations(alertDoc) {
+  const alertId = alertDoc?._id?.toString?.() || String(alertDoc || "");
+  clearLocalTimers(alertId);
+
+  const qstash = getQStash();
+  const ids = Array.isArray(alertDoc?.qstashMessageIds) ? alertDoc.qstashMessageIds : [];
+  if (qstash && ids.length > 0) {
+    await Promise.all(
+      ids.map((msgId) => qstash.messages.delete(msgId).catch(() => {}))
+    );
+  }
+}
+
+function safeEqualStr(a, b) {
+  if (!a || !b) return false;
+  const ba = Buffer.from(a);
+  const bb = Buffer.from(b);
+  if (ba.length !== bb.length) return false;
+  return timingSafeEqual(ba, bb);
+}
+
+/** Verify an incoming request to `/api/internal/sos/escalate` (QStash signature or internal secret). */
+export async function verifyEscalationRequest(request, rawBody) {
+  const cfg = getConfig();
+
+  const signature = request.headers.get("upstash-signature");
+  if (signature && cfg.qstash.currentSigningKey) {
+    try {
+      const receiver = new QStashReceiver({
+        currentSigningKey: cfg.qstash.currentSigningKey,
+        nextSigningKey: cfg.qstash.nextSigningKey || cfg.qstash.currentSigningKey,
+        devMode: false,
+      });
+      const expectedUrl = isPublicCallbackUrl(cfg.siteUrl)
+        ? `${cfg.siteUrl.replace(/\/+$/, "")}/api/internal/sos/escalate`
+        : request.url;
+      const valid = await receiver.verify({
+        signature,
+        body: rawBody,
+        url: expectedUrl,
+        upstashRegion: request.headers.get("upstash-region") || undefined,
+      });
+      if (valid) return true;
+    } catch (err) {
+      console.error("[sos] QStash signature verify failed:", err?.message || err);
+      return false;
+    }
+  }
+
+  const providedSecret = request.headers.get("x-internal-secret") || "";
+  if (cfg.internalSecret && safeEqualStr(providedSecret, cfg.internalSecret)) {
+    return true;
+  }
+
+  return false;
+}

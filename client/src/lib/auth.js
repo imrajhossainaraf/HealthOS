@@ -154,6 +154,7 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(() => {
     unregisterPush().catch(() => {});
+    authApi.logout().catch(() => {});
     setToken(null);
     setUser(null);
     setStatus("guest");

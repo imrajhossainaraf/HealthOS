@@ -16,6 +16,8 @@ function isPublicPath(pathname) {
     pathname === "/" ||
     pathname === "/login" ||
     pathname === "/emergency" ||
+    pathname === "/privacy" ||
+    pathname === "/terms" ||
     pathname.startsWith("/u/") ||
     pathname.startsWith("/p/") ||
     pathname.startsWith("/summary/") ||

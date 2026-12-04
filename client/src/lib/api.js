@@ -1,10 +1,9 @@
 "use client";
 
-// Thin API client for the HealthOS backend. Token lives in localStorage and is
-// attached as a Bearer header. All calls return parsed JSON or throw ApiError.
+// Thin API client for the unified Next.js HealthOS backend (same-origin /api/*).
+// Sends both the HttpOnly session cookie (same-origin) and Bearer token when present.
 
-export const API_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/+$/, "");
 
 const TOKEN_KEY = "healthos:token";
 
@@ -41,6 +40,7 @@ export async function apiFetch(path, { method = "GET", body, auth = true } = {})
     res = await fetch(`${API_URL}${path}`, {
       method,
       headers,
+      credentials: API_URL ? "include" : "same-origin",
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
@@ -76,6 +76,7 @@ export const authApi = {
   verifyOtp: (payload) => apiFetch("/api/auth/verify-otp", { method: "POST", body: payload, auth: false }),
   resendOtp: (email) => apiFetch("/api/auth/resend-otp", { method: "POST", body: { email }, auth: false }),
   login: (payload) => apiFetch("/api/auth/login", { method: "POST", body: payload, auth: false }),
+  logout: () => apiFetch("/api/auth/logout", { method: "POST" }),
   forgotPassword: (email) => apiFetch("/api/auth/forgot-password", { method: "POST", body: { email }, auth: false }),
   resetPassword: (payload) => apiFetch("/api/auth/reset-password", { method: "POST", body: payload, auth: false }),
   changePassword: (payload) => apiFetch("/api/auth/change-password", { method: "POST", body: payload }),
@@ -223,4 +224,17 @@ export const bloodRequestApi = {
 // Organization early-access waitlist.
 export const waitlistApi = {
   join: (payload) => apiFetch("/api/waitlist", { method: "POST", body: payload, auth: false }),
+};
+
+// Serverless staged SOS & responder coordination.
+export const sosApi = {
+  activate: (payload) => apiFetch("/api/alerts/sos", { method: "POST", body: payload }),
+  cancel: (id) => apiFetch(`/api/alerts/sos/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  respond: (id) => apiFetch(`/api/alerts/sos/${encodeURIComponent(id)}/respond`, { method: "POST" }),
+};
+
+// Serverless realtime volunteer presence.
+export const realtimeApi = {
+  setVolunteerPresence: (payload) => apiFetch("/api/realtime/volunteer", { method: "POST", body: payload }),
+  listVolunteers: () => apiFetch("/api/realtime/volunteers"),
 };

@@ -63,6 +63,8 @@ function isShellHidden(pathname, status) {
   return (
     pathname === "/" ||
     pathname === "/login" ||
+    pathname === "/privacy" ||
+    pathname === "/terms" ||
     pathname.startsWith("/u/") ||
     pathname.startsWith("/p/") ||
     pathname.startsWith("/summary/") ||

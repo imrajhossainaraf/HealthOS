@@ -1,0 +1,247 @@
+import { z } from "zod";
+
+// Phone: optional empty string, or digits, spaces, +, -, parentheses; 7-20 chars.
+const phoneField = z
+  .union([
+    z.literal(""),
+    z.string().trim().regex(/^[+\d][\d\s().-]{6,19}$/u, "Enter a valid phone number"),
+  ])
+  .optional()
+  .default("");
+
+export const registerSchema = z.object({
+  email: z.string().email().max(254),
+  password: z.string().min(8, "Password must be at least 8 characters").max(200),
+  name: z.string().trim().max(80).optional().default(""),
+  phone: phoneField,
+});
+
+export const loginSchema = z.object({
+  email: z.string().email().max(254),
+  password: z.string().min(1).max(200),
+});
+
+export const otpVerifySchema = z.object({
+  email: z.string().email().max(254),
+  code: z.string().trim().regex(/^\d{6}$/u, "Enter the 6-digit code"),
+});
+
+export const otpResendSchema = z.object({
+  email: z.string().email().max(254),
+});
+
+export const forgotPasswordSchema = z.object({
+  email: z.string().email().max(254),
+});
+
+export const resetPasswordSchema = z.object({
+  email: z.string().email().max(254),
+  code: z.string().trim().regex(/^\d{6}$/u, "Enter the 6-digit code"),
+  newPassword: z.string().min(8, "Password must be at least 8 characters").max(200),
+});
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().max(200).optional().default(""),
+  newPassword: z.string().min(8, "Password must be at least 8 characters").max(200),
+});
+
+export const deleteAccountSchema = z.object({
+  password: z.string().max(200).optional().default(""),
+  confirmText: z.literal("DELETE", { message: "Type DELETE to confirm account deletion" }),
+});
+
+export const oauthExchangeSchema = z.object({
+  code: z.string().trim().min(16).max(256),
+});
+
+export const cardPrivacySchema = z.object({
+  enabled: z.boolean().optional(),
+  showName: z.boolean().optional(),
+  showBloodGroup: z.boolean().optional(),
+  showAllergies: z.boolean().optional(),
+  showConditions: z.boolean().optional(),
+  showMedications: z.boolean().optional(),
+  showContacts: z.boolean().optional(),
+  showGuardianPhone: z.boolean().optional(),
+  notifyOnScan: z.boolean().optional(),
+});
+
+export const rotateTokensSchema = z.object({
+  target: z.enum(["card", "panic", "both"]).default("both"),
+});
+
+export const panicConfirmSchema = z.object({
+  confirm: z.literal(true, { message: "Explicit confirmation required" }),
+  lat: z.number().min(-90).max(90).optional(),
+  lng: z.number().min(-180).max(180).optional(),
+  note: z.string().trim().max(200).optional().default(""),
+});
+
+// Document store: arbitrary JSON value, capped to keep one user from blowing up storage.
+export const docSchema = z.object({
+  value: z.any().refine((v) => JSON.stringify(v ?? null).length <= 256 * 1024, {
+    message: "Document too large (max 256KB)",
+  }),
+});
+
+export const donorSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  blood_group: z.enum(["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]),
+  area: z.string().trim().min(1).max(80),
+  phone: z.string().trim().max(40).optional().default(""),
+  lat: z.number().min(-90).max(90).optional(),
+  lng: z.number().min(-180).max(180).optional(),
+});
+
+export const donorAvailabilitySchema = z.object({
+  available: z.boolean(),
+});
+
+export const waitlistSchema = z.object({
+  email: z.string().email().max(254),
+  organization: z.string().trim().min(2, "Enter organization name").max(120),
+  orgType: z.enum(["clinic", "hospital", "campus", "workplace", "community", "other"]).default("clinic"),
+});
+
+export const vitalSchema = z
+  .object({
+    type: z.enum(["bp", "sugar", "temp", "spo2", "hr", "weight"]),
+    systolic: z.number().min(40).max(280).optional(),
+    diastolic: z.number().min(20).max(180).optional(),
+    value: z.number().min(0).max(1500).optional(),
+    unit: z.string().trim().max(20).optional().default(""),
+    context: z.enum(["fasting", "post_meal", "resting", "active", "other"]).default("resting"),
+    note: z.string().trim().max(240).optional().default(""),
+    recordedAt: z.string().trim().max(40).optional(),
+  })
+  .refine(
+    (d) =>
+      d.type === "bp"
+        ? typeof d.systolic === "number" && typeof d.diastolic === "number"
+        : typeof d.value === "number",
+    { message: "Provide systolic & diastolic for BP, or a numeric value for other vitals" }
+  );
+
+export const doseLogSchema = z.object({
+  dateKey: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u, "Use YYYY-MM-DD format"),
+  medicineKey: z.string().trim().min(1).max(200),
+  medicineName: z.string().trim().min(1).max(120),
+  dose: z.string().trim().max(80).optional().default(""),
+  taken: z.boolean().default(true),
+});
+
+export const safetyCheckSchema = z.object({
+  medicines: z.array(z.string().trim().min(1).max(160)).min(1).max(40),
+  allergies: z.union([z.string().max(1000), z.array(z.string().max(120)).max(30)]).optional().default(""),
+  conditions: z.union([z.string().max(1000), z.array(z.string().max(120)).max(30)]).optional().default(""),
+});
+
+// Capped below Vercel's 4.5 MB serverless body limit (client compresses to JPEG <= ~400 KB).
+export const rxScanSchema = z
+  .object({
+    imageDataUrl: z
+      .string()
+      .max(3_800_000, "Image too large (max ~2.8MB compressed)")
+      .refine((v) => v.startsWith("data:image/"), { message: "Must be a data:image/* base64 URL" })
+      .optional(),
+    rawText: z.string().trim().max(8000).optional(),
+  })
+  .refine((d) => Boolean(d.imageDataUrl || (d.rawText && d.rawText.length >= 2)), {
+    message: "Provide a prescription image or text to scan",
+  });
+
+export const summaryCreateSchema = z.object({
+  profile: z.record(z.string(), z.any()),
+  prescriptions: z.array(z.any()).max(40).optional().default([]),
+  includeVitals: z.boolean().optional().default(true),
+  memberName: z.string().trim().max(80).optional().default(""),
+});
+
+export const careInviteSchema = z.object({
+  relation: z.enum(["parent", "spouse", "child", "sibling", "caregiver", "other"]).default("caregiver"),
+  role: z.enum(["viewer", "caregiver"]).default("caregiver"),
+  label: z.string().trim().max(80).optional().default(""),
+});
+
+export const checkInSchema = z.object({
+  status: z.enum(["ok", "need_help", "unwell"]).default("ok"),
+  note: z.string().trim().max(240).optional().default(""),
+});
+
+export const bloodRequestSchema = z.object({
+  patientName: z.string().trim().min(1, "Enter patient or case label").max(80),
+  bloodGroup: z.enum(["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]),
+  unitsNeeded: z.number().int().min(1).max(10).default(1),
+  hospitalName: z.string().trim().min(2, "Enter hospital name").max(120),
+  area: z.string().trim().min(2, "Enter city or area").max(80),
+  contactPhone: z.string().trim().min(6, "Enter valid contact phone").max(30),
+  urgency: z.enum(["critical", "urgent", "scheduled"]).default("urgent"),
+  notes: z.string().trim().max(500).optional().default(""),
+  lat: z.number().min(-90).max(90).optional(),
+  lng: z.number().min(-180).max(180).optional(),
+});
+
+export const bloodRequestStatusSchema = z.object({
+  status: z.enum(["open", "fulfilled", "cancelled"]),
+});
+
+export const bloodPledgeSchema = z.object({
+  phone: phoneField,
+  note: z.string().trim().max(240).optional().default(""),
+});
+
+export const aiChatSchema = z.object({
+  copilot: z.enum(["assistant"]).default("assistant"),
+  messages: z
+    .array(
+      z.object({
+        role: z.enum(["user", "bot", "assistant"]),
+        text: z.string().trim().min(1).max(2000),
+      })
+    )
+    .min(1)
+    .max(24),
+  profile: z.record(z.string(), z.any()).optional(),
+});
+
+export const prescriptionEmailSchema = z.object({
+  to: z.string().email().max(254).optional(),
+  prescription: z.object({
+    title: z.string().trim().max(120).optional().default(""),
+    date: z.string().trim().max(40).optional().default(""),
+    notes: z.string().trim().max(2000).optional().default(""),
+    medicines: z
+      .array(
+        z.object({
+          name: z.string().trim().min(1).max(120),
+          dose: z.string().trim().max(80).optional().default(""),
+          when: z.string().trim().max(80).optional().default(""),
+          meal: z.string().trim().max(40).optional().default(""),
+          time: z.string().trim().max(20).optional().default(""),
+        })
+      )
+      .max(50)
+      .optional()
+      .default([]),
+  }),
+});
+
+export const sosActivateSchema = z.object({
+  lat: z.number().min(-90).max(90).nullable().optional(),
+  lng: z.number().min(-180).max(180).nullable().optional(),
+  reason: z.string().trim().max(120).optional().default("Emergency"),
+  area: z.string().trim().max(80).optional().default(""),
+  radiusKm: z.number().min(1).max(50).optional().default(5),
+  socketId: z.string().trim().max(128).optional(),
+});
+
+export const volunteerPresenceSchema = z
+  .object({
+    online: z.boolean(),
+    lat: z.number().min(-90).max(90).optional(),
+    lng: z.number().min(-180).max(180).optional(),
+  })
+  .refine(
+    (d) => !d.online || (typeof d.lat === "number" && typeof d.lng === "number"),
+    { message: "Valid GPS coordinates (lat, lng) are required when going online" }
+  );
