@@ -193,7 +193,7 @@ export default function BentoShowcase() {
                   alt="Adult daughter reviewing daily medication schedules with her elderly father"
                   width={960}
                   height={540}
-                  loading="eager"
+                  sizes="(max-width: 768px) 100vw, (max-width: 1160px) 48vw, 480px"
                   className="h-60 w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-[1.03] md:h-[268px]"
                 />
                 <div className="absolute inset-x-3 bottom-3 flex items-center justify-between gap-2 rounded-xl border border-white/20 bg-slate-950/65 px-3 py-2 text-white backdrop-blur-md">
@@ -291,7 +291,7 @@ export default function BentoShowcase() {
                   <button
                     type="button"
                     onClick={() => setQrView("responder")}
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+                    className={`rounded-full px-3 py-1.5 text-[11.5px] font-medium transition-colors ${
                       qrView === "responder"
                         ? "bg-white text-slate-950 shadow-xs dark:bg-white/[0.12] dark:text-white"
                         : SUB
@@ -302,7 +302,7 @@ export default function BentoShowcase() {
                   <button
                     type="button"
                     onClick={() => setQrView("private")}
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+                    className={`rounded-full px-3 py-1.5 text-[11.5px] font-medium transition-colors ${
                       qrView === "private"
                         ? "bg-white text-slate-950 shadow-xs dark:bg-white/[0.12] dark:text-white"
                         : SUB
@@ -464,7 +464,7 @@ export default function BentoShowcase() {
                   alt="Modern bright medical clinic and 24-hour pharmacy reception"
                   width={960}
                   height={540}
-                  loading="eager"
+                  sizes="(max-width: 1024px) 100vw, 480px"
                   className="h-64 w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-[1.03] lg:h-[290px]"
                 />
                 <div className="absolute bottom-3 left-3 rounded-full border border-white/20 bg-slate-950/65 px-3.5 py-1 text-[12px] font-medium text-white backdrop-blur-md">

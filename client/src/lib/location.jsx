@@ -51,10 +51,24 @@ export function LocationProvider({ children }) {
     );
   }, []);
 
+  // Silently refresh GPS only if the user previously granted permission.
+  // Never prompt for geolocation on initial page load; explicit buttons call `request()`.
   useEffect(() => {
     if (requestedRef.current) return;
     requestedRef.current = true;
-    queueMicrotask(request);
+    if (typeof navigator === "undefined" || !navigator.permissions?.query) return;
+    let cancelled = false;
+    navigator.permissions
+      .query({ name: "geolocation" })
+      .then((perm) => {
+        if (!cancelled && perm.state === "granted") {
+          request();
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [request]);
 
   // Persist ONLY real GPS coordinates to the server for nearby SOS alerts.

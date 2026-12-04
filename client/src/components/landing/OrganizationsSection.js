@@ -79,7 +79,7 @@ export default function OrganizationsSection() {
                   alt="Campus safety coordinator monitoring live SOS incidents on an interactive map"
                   width={960}
                   height={540}
-                  loading="eager"
+                  sizes="(max-width: 1024px) 100vw, 560px"
                   className="h-56 w-full object-cover sm:h-64"
                 />
                 <div className="absolute right-3 bottom-3 left-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/18 bg-slate-950/65 px-3.5 py-2 text-white backdrop-blur-md">

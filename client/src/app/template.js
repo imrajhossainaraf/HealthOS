@@ -1,6 +1,17 @@
-// A template re-mounts on every navigation (unlike layout), so this wrapper
-// replays its entrance animation on each route change — giving the whole app a
-// smooth page-transition feel without any client-side router library.
+"use client";
+
+import { useEffect, useState } from "react";
+
+// Skip the opacity-0 entrance animation on the very first SSR load so above-the-fold
+// FCP and LCP paint immediately; replay the subtle transition on client route changes.
+let hasHydratedOnce = false;
+
 export default function Template({ children }) {
-  return <div className="animate-page-enter">{children}</div>;
+  const [animate] = useState(() => hasHydratedOnce);
+
+  useEffect(() => {
+    hasHydratedOnce = true;
+  }, []);
+
+  return <div className={animate ? "animate-page-enter" : undefined}>{children}</div>;
 }

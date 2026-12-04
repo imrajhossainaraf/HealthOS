@@ -2,7 +2,6 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import gsap from "gsap";
 import BrandLogo from "@/components/BrandLogo";
 import {
   BadgeCheck,
@@ -41,7 +40,7 @@ export default function FloatingHeroStage() {
   const stageRef = useRef(null);
   const frameRef = useRef(null);
 
-  // Subtle Linear/Apple pointer 3D tilt (zero per-frame React state updates)
+  // Subtle Linear/Apple pointer 3D tilt (desktop fine-pointer only, lazy-loads GSAP)
   useEffect(() => {
     const stage = stageRef.current;
     const frame = frameRef.current;
@@ -51,27 +50,40 @@ export default function FloatingHeroStage() {
     const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
     if (reduceMotion || !finePointer) return;
 
-    const rotX = gsap.quickTo(frame, "rotateX", { duration: 0.75, ease: "power3.out" });
-    const rotY = gsap.quickTo(frame, "rotateY", { duration: 0.75, ease: "power3.out" });
+    let cancelled = false;
+    let cleanup = null;
 
-    const onMove = (e) => {
-      const rect = stage.getBoundingClientRect();
-      const nx = (e.clientX - rect.left) / rect.width - 0.5;
-      const ny = (e.clientY - rect.top) / rect.height - 0.5;
-      rotY(nx * 5.5);
-      rotX(-ny * 4.5);
-    };
+    import("gsap")
+      .then(({ default: gsap }) => {
+        if (cancelled) return;
+        const rotX = gsap.quickTo(frame, "rotateX", { duration: 0.75, ease: "power3.out" });
+        const rotY = gsap.quickTo(frame, "rotateY", { duration: 0.75, ease: "power3.out" });
 
-    const onLeave = () => {
-      rotX(0);
-      rotY(0);
-    };
+        const onMove = (e) => {
+          const rect = stage.getBoundingClientRect();
+          const nx = (e.clientX - rect.left) / rect.width - 0.5;
+          const ny = (e.clientY - rect.top) / rect.height - 0.5;
+          rotY(nx * 5.5);
+          rotX(-ny * 4.5);
+        };
 
-    stage.addEventListener("pointermove", onMove);
-    stage.addEventListener("pointerleave", onLeave);
+        const onLeave = () => {
+          rotX(0);
+          rotY(0);
+        };
+
+        stage.addEventListener("pointermove", onMove);
+        stage.addEventListener("pointerleave", onLeave);
+        cleanup = () => {
+          stage.removeEventListener("pointermove", onMove);
+          stage.removeEventListener("pointerleave", onLeave);
+        };
+      })
+      .catch(() => {});
+
     return () => {
-      stage.removeEventListener("pointermove", onMove);
-      stage.removeEventListener("pointerleave", onLeave);
+      cancelled = true;
+      cleanup?.();
     };
   }, []);
 
@@ -165,7 +177,7 @@ export default function FloatingHeroStage() {
                       alt="Rahim Chowdhury"
                       width={34}
                       height={34}
-                      priority
+                      sizes="34px"
                       className="h-8.5 w-8.5 rounded-full object-cover"
                     />
                     <div className="min-w-0">
@@ -270,7 +282,7 @@ export default function FloatingHeroStage() {
                   alt="Family care circle check-in"
                   width={72}
                   height={72}
-                  loading="eager"
+                  sizes="36px"
                   className="h-full w-full object-cover"
                 />
               </div>
@@ -344,13 +356,13 @@ function MedicalIdView() {
             alt="Rahim Chowdhury portrait"
             width={52}
             height={52}
-            loading="eager"
+            sizes="52px"
             className="h-13 w-13 shrink-0 rounded-2xl border border-slate-900/10 object-cover dark:border-white/12"
           />
           <div className="min-w-0">
-            <h3 className={`truncate font-landing-headline text-[18px] font-semibold ${INK}`}>
+            <p className={`truncate font-landing-headline text-[18px] font-semibold ${INK}`}>
               Rahim Chowdhury
-            </h3>
+            </p>
             <p className={`mt-0.5 flex items-center gap-1 text-[12.5px] ${SUB}`}>
               <MapPin className="h-3.5 w-3.5 shrink-0" />
               Dhanmondi, Dhaka
@@ -388,6 +400,7 @@ function MedicalIdView() {
           </span>
         </div>
         <div
+          role="img"
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-900/10 bg-white p-1"
           aria-label="Opaque QR code"
         >

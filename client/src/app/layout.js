@@ -1,4 +1,6 @@
 import "./globals.css";
+import { preload } from "react-dom";
+import Script from "next/script";
 import AuthGate from "@/components/AuthGate";
 import AppBackground from "@/components/AppBackground";
 import AppShell from "@/components/AppShell";
@@ -89,14 +91,22 @@ export const viewport = {
 const THEME_BOOTSTRAP = `(function(){try{var k='healthos:theme';var t=localStorage.getItem(k);if(t!=='dark'&&t!=='light'){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}var r=document.documentElement;r.dataset.theme=t;r.classList.toggle('dark',t==='dark');r.style.colorScheme=t}catch(e){}})();`;
 
 export default function RootLayout({ children }) {
+  preload("/fonts/schibsted-grotesk-latin.woff2", {
+    as: "font",
+    type: "font/woff2",
+    crossOrigin: "anonymous",
+  });
+
   return (
     <html lang="en" suppressHydrationWarning className="h-full">
       <head>
-        <script async src={GOOGLE_TAG_SCRIPT_SRC} />
-        <script dangerouslySetInnerHTML={{ __html: GOOGLE_TAG_INIT }} />
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP }} />
       </head>
       <body className="min-h-full flex flex-col text-text antialiased">
+        <Script id="gtm-init" strategy="afterInteractive">
+          {GOOGLE_TAG_INIT}
+        </Script>
+        <Script id="gtm-loader" src={GOOGLE_TAG_SCRIPT_SRC} strategy="lazyOnload" />
         <AppBackground />
         <AuthProvider>
           <ToastProvider>

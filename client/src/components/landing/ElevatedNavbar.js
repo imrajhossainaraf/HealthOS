@@ -23,15 +23,20 @@ export default function ElevatedNavbar() {
     let rafId = 0;
 
     const updateScroll = () => {
+      // Perform all DOM geometry reads before any style writes to prevent forced reflows.
       const y = window.scrollY;
-      setScrolled(y > 20);
+      if (y === 0) {
+        if (progressRef.current) {
+          progressRef.current.style.transform = "scaleX(0)";
+        }
+        setScrolled(false);
+        setActiveId("");
+        return;
+      }
 
       const docHeight =
         document.documentElement.scrollHeight - window.innerHeight;
       const ratio = docHeight > 0 ? Math.min(1, Math.max(0, y / docHeight)) : 0;
-      if (progressRef.current) {
-        progressRef.current.style.transform = `scaleX(${ratio})`;
-      }
 
       let current = "";
       for (const item of NAV_LINKS) {
@@ -42,6 +47,11 @@ export default function ElevatedNavbar() {
           current = item.id;
         }
       }
+
+      if (progressRef.current) {
+        progressRef.current.style.transform = `scaleX(${ratio})`;
+      }
+      setScrolled(y > 20);
       setActiveId(current);
     };
 
@@ -53,7 +63,9 @@ export default function ElevatedNavbar() {
       });
     };
 
-    updateScroll();
+    if (window.scrollY > 0) {
+      updateScroll();
+    }
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       window.removeEventListener("scroll", onScroll);

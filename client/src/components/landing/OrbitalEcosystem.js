@@ -545,7 +545,7 @@ export default function OrbitalEcosystem() {
 
           {/* Minimal Bottom Control Bar */}
           <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-slate-900/[0.07] pt-5 dark:border-white/[0.07]">
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center">
               {MODULES.map((mod, idx) => (
                 <button
                   key={mod.id}
@@ -553,13 +553,18 @@ export default function OrbitalEcosystem() {
                   onClick={() => setActive(idx)}
                   aria-label={`Select ${mod.title}`}
                   aria-current={idx === active ? "true" : undefined}
-                  style={idx === active ? { backgroundColor: mod.dotColor } : undefined}
-                  className={`h-1.5 rounded-full transition-[width,background-color] duration-300 ${
-                    idx === active
-                      ? "w-8"
-                      : "w-1.5 bg-slate-300 hover:bg-slate-500 dark:bg-white/20 dark:hover:bg-white/40"
-                  }`}
-                />
+                  className="group inline-flex h-8 min-w-8 cursor-pointer items-center justify-center rounded-full px-1.5"
+                >
+                  <span
+                    aria-hidden="true"
+                    style={idx === active ? { backgroundColor: mod.dotColor } : undefined}
+                    className={`block h-1.5 rounded-full transition-[width,background-color] duration-300 ${
+                      idx === active
+                        ? "w-8"
+                        : "w-1.5 bg-slate-300 group-hover:bg-slate-500 dark:bg-white/20 dark:group-hover:bg-white/40"
+                    }`}
+                  />
+                </button>
               ))}
             </div>
 

@@ -1,8 +1,8 @@
 import Image from "next/image";
 
 export const BRAND_LOGO_SRC = "/images/healthore-logo.png";
-export const BRAND_LOGO_WIDTH = 256;
-export const BRAND_LOGO_HEIGHT = 234;
+export const BRAND_LOGO_WIDTH = 64;
+export const BRAND_LOGO_HEIGHT = 59;
 
 export default function BrandLogo({
   alt = "",
@@ -15,8 +15,8 @@ export default function BrandLogo({
       alt={alt}
       width={BRAND_LOGO_WIDTH}
       height={BRAND_LOGO_HEIGHT}
+      sizes="64px"
       preload={preload}
-      loading={preload ? undefined : "eager"}
       className={className}
     />
   );

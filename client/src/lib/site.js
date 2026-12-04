@@ -43,6 +43,7 @@ export const GOOGLE_TAG_ID = getGoogleTagId();
 export const GOOGLE_TAG_SCRIPT_SRC = `https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(GOOGLE_TAG_ID)}`;
 export const GOOGLE_TAG_INIT = [
   "window.dataLayer = window.dataLayer || [];",
+  "window.dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });",
   "function gtag(){dataLayer.push(arguments);}",
   "gtag('js', new Date());",
 ].join("\n");

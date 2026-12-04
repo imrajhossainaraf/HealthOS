@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -29,9 +30,12 @@ import { useBeaconContext } from "@/lib/beacon";
 import { useActiveMember } from "@/lib/activeMember";
 import { useCopilot } from "@/lib/copilot";
 import { useI18n } from "@/lib/i18n";
-import CopilotDrawer from "@/components/CopilotDrawer";
 import ThemeToggle from "@/components/ThemeToggle";
 import { BrandWordmark, SpecularTopLine } from "@/components/ui/WorkspacePrimitives";
+
+const CopilotDrawer = dynamic(() => import("@/components/CopilotDrawer"), {
+  ssr: false,
+});
 
 const PRIMARY_NAV = [
   { href: "/dashboard", key: "nav.today", label: "Today", Icon: LayoutDashboard },

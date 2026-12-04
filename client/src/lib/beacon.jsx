@@ -1,6 +1,5 @@
 "use client";
 
-import Pusher from "pusher-js";
 import {
   createContext,
   useCallback,
@@ -154,176 +153,187 @@ export function BeaconProvider({ children }) {
       };
     }
 
-    const token = getToken();
-    const pusherOpts = {
-      cluster: PUSHER_CLUSTER,
-      channelAuthorization: {
-        endpoint: `${API_URL}/api/realtime/auth`,
-        transport: "ajax",
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      },
-    };
-    if (PUSHER_HOST) {
-      pusherOpts.wsHost = PUSHER_HOST;
-      if (PUSHER_PORT) {
-        pusherOpts.wsPort = PUSHER_PORT;
-        pusherOpts.wssPort = PUSHER_PORT;
-      }
-      pusherOpts.forceTLS = process.env.NEXT_PUBLIC_PUSHER_USE_TLS !== "false";
-      pusherOpts.enabledTransports = ["ws", "wss"];
-    }
+    let activePusher = null;
 
-    const pusher = new Pusher(PUSHER_KEY, pusherOpts);
-    pusherRef.current = pusher;
+    import("pusher-js")
+      .then(({ default: Pusher }) => {
+        if (cancelled) return;
 
-    pusher.connection.bind("connected", () => {
-      socketIdRef.current = pusher.connection.socket_id || null;
-      if (!cancelled) setConnected(true);
-    });
-    pusher.connection.bind("disconnected", () => {
-      socketIdRef.current = null;
-      if (!cancelled) setConnected(false);
-    });
-    pusher.connection.bind("unavailable", () => {
-      socketIdRef.current = null;
-      if (!cancelled) setConnected(false);
-    });
+        const token = getToken();
+        const pusherOpts = {
+          cluster: PUSHER_CLUSTER,
+          channelAuthorization: {
+            endpoint: `${API_URL}/api/realtime/auth`,
+            transport: "ajax",
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+          },
+        };
+        if (PUSHER_HOST) {
+          pusherOpts.wsHost = PUSHER_HOST;
+          if (PUSHER_PORT) {
+            pusherOpts.wsPort = PUSHER_PORT;
+            pusherOpts.wssPort = PUSHER_PORT;
+          }
+          pusherOpts.forceTLS = process.env.NEXT_PUBLIC_PUSHER_USE_TLS !== "false";
+          pusherOpts.enabledTransports = ["ws", "wss"];
+        }
 
-    const authedCh = pusher.subscribe("private-authed");
-    const userCh = pusher.subscribe(`private-user-${user.id}`);
+        const pusher = new Pusher(PUSHER_KEY, pusherOpts);
+        activePusher = pusher;
+        pusherRef.current = pusher;
 
-    authedCh.bind("volunteers:update", (list) => {
-      setOnlineVolunteers(
-        (Array.isArray(list) ? list : []).filter((v) => v.userId !== user.id)
-      );
-    });
-    authedCh.bind("sos:alert", (alert) => {
-      const where = describe(alert);
-      setIncomingAlert({ ...alert, where, receivedAt: Date.now() });
-      setRecentAlerts((list) =>
-        [alert, ...list.filter((a) => a.id !== alert.id)].slice(0, 50)
-      );
-      push({
-        variant: "emergency",
-        title: "🚨 Emergency alert",
-        body: `${alert.victim} needs help — ${alert.reason} · ${where}.`,
-        href: "/emergency#live-map",
-        actionLabel: "Respond",
-      });
-      if (optedInRef.current) {
-        playSiren();
-        showAlertNotification(
-          "🚨 Emergency alert",
-          `${alert.victim} needs help — ${alert.reason} · ${where}.`
-        );
-      }
-    });
-    authedCh.bind("sos:responded", ({ id, responder } = {}) => {
-      if (!id || !responder) return;
-      setRecentAlerts((list) =>
-        list.map((a) => (a.id === id ? withResponder(a, responder) : a))
-      );
-      setIncomingAlert((cur) =>
-        cur && cur.id === id ? withResponder(cur, responder) : cur
-      );
-    });
-    authedCh.bind("sos:cancel", ({ id } = {}) => {
-      if (!id) return;
-      setRecentAlerts((list) => list.filter((a) => a.id !== id));
-      setIncomingAlert((cur) => (cur && cur.id === id ? null : cur));
-    });
+        pusher.connection.bind("connected", () => {
+          socketIdRef.current = pusher.connection.socket_id || null;
+          if (!cancelled) setConnected(true);
+        });
+        pusher.connection.bind("disconnected", () => {
+          socketIdRef.current = null;
+          if (!cancelled) setConnected(false);
+        });
+        pusher.connection.bind("unavailable", () => {
+          socketIdRef.current = null;
+          if (!cancelled) setConnected(false);
+        });
 
-    userCh.bind("sos:stage", (info) => {
-      if (info) setSosStage(info);
-    });
-    userCh.bind("sos:responder-incoming", ({ responder } = {}) => {
-      push({
-        variant: "success",
-        title: "🚑 Help is on the way",
-        body: `${responder?.name || "A volunteer"} is responding to your SOS and is incoming.`,
-      });
-    });
-    userCh.bind("alert:incoming", ({ title, body } = {}) => {
-      push({
-        variant: "emergency",
-        title: title || "🚨 Emergency alert",
-        body: body || "An emergency alert was triggered.",
-        href: "/emergency",
-        actionLabel: "Open",
-      });
-      playSiren();
-      showAlertNotification(
-        title || "🚨 Emergency alert",
-        body || "An emergency alert was triggered."
-      );
-    });
-    userCh.bind("card:scanned", () => {
-      push({
-        variant: "info",
-        title: "Health ID Scanned",
-        body: "Someone just viewed your public emergency Health ID QR card.",
-        href: "/profile",
-        actionLabel: "View",
-      });
-    });
-    userCh.bind("vital:alert", ({ vital, memberName } = {}) => {
-      push({
-        variant: "emergency",
-        title: memberName ? `Urgent Vital: ${memberName}` : "High-Risk Vital Logged",
-        body: vital?.riskReason || "Please review and contact your family member.",
-        href: "/family",
-        actionLabel: "Open",
-      });
-    });
-    userCh.bind("care:joined", ({ memberName, relation } = {}) => {
-      push({
-        variant: "success",
-        title: "Care Circle Joined",
-        body: `${memberName || "A family member"} joined your Care Circle${relation ? ` (${relation})` : ""}.`,
-        href: "/family",
-        actionLabel: "Open",
-      });
-    });
-    userCh.bind("care:checkin", ({ name, checkIn } = {}) => {
-      const urgent = checkIn?.status && checkIn.status !== "ok";
-      push({
-        variant: urgent ? "emergency" : "success",
-        title: `Care Circle · ${name || "Member"}`,
-        body:
-          checkIn?.status === "need_help"
-            ? `Requested help${checkIn.note ? `: ${checkIn.note}` : ""}`
-            : checkIn?.status === "unwell"
-            ? `Feeling unwell${checkIn.note ? `: ${checkIn.note}` : ""}`
-            : `Checked in: I'm Okay`,
-        href: "/family",
-        actionLabel: "Open",
-      });
-    });
-    userCh.bind("blood:urgent", ({ request } = {}) => {
-      if (!request) return;
-      push({
-        variant: "emergency",
-        title: `Urgent ${request.bloodGroup} Blood Needed`,
-        body: `${request.unitsNeeded || 1} unit(s) at ${request.hospitalName} (${request.area})`,
-        href: `/blood/${request.id}`,
-        actionLabel: "Respond",
-      });
-    });
-    userCh.bind("blood:pledged", ({ requestId, donorName, bloodGroup } = {}) => {
-      push({
-        variant: "success",
-        title: `Blood Donor Pledged (${bloodGroup || ""})`,
-        body: `${donorName || "A volunteer"} pledged to donate for your request.`,
-        href: requestId ? `/blood/${requestId}` : "/community",
-        actionLabel: "View",
-      });
-    });
+        const authedCh = pusher.subscribe("private-authed");
+        const userCh = pusher.subscribe(`private-user-${user.id}`);
+
+        authedCh.bind("volunteers:update", (list) => {
+          setOnlineVolunteers(
+            (Array.isArray(list) ? list : []).filter((v) => v.userId !== user.id)
+          );
+        });
+        authedCh.bind("sos:alert", (alert) => {
+          const where = describe(alert);
+          setIncomingAlert({ ...alert, where, receivedAt: Date.now() });
+          setRecentAlerts((list) =>
+            [alert, ...list.filter((a) => a.id !== alert.id)].slice(0, 50)
+          );
+          push({
+            variant: "emergency",
+            title: "🚨 Emergency alert",
+            body: `${alert.victim} needs help — ${alert.reason} · ${where}.`,
+            href: "/emergency#live-map",
+            actionLabel: "Respond",
+          });
+          if (optedInRef.current) {
+            playSiren();
+            showAlertNotification(
+              "🚨 Emergency alert",
+              `${alert.victim} needs help — ${alert.reason} · ${where}.`
+            );
+          }
+        });
+        authedCh.bind("sos:responded", ({ id, responder } = {}) => {
+          if (!id || !responder) return;
+          setRecentAlerts((list) =>
+            list.map((a) => (a.id === id ? withResponder(a, responder) : a))
+          );
+          setIncomingAlert((cur) =>
+            cur && cur.id === id ? withResponder(cur, responder) : cur
+          );
+        });
+        authedCh.bind("sos:cancel", ({ id } = {}) => {
+          if (!id) return;
+          setRecentAlerts((list) => list.filter((a) => a.id !== id));
+          setIncomingAlert((cur) => (cur && cur.id === id ? null : cur));
+        });
+
+        userCh.bind("sos:stage", (info) => {
+          if (info) setSosStage(info);
+        });
+        userCh.bind("sos:responder-incoming", ({ responder } = {}) => {
+          push({
+            variant: "success",
+            title: "🚑 Help is on the way",
+            body: `${responder?.name || "A volunteer"} is responding to your SOS and is incoming.`,
+          });
+        });
+        userCh.bind("alert:incoming", ({ title, body } = {}) => {
+          push({
+            variant: "emergency",
+            title: title || "🚨 Emergency alert",
+            body: body || "An emergency alert was triggered.",
+            href: "/emergency",
+            actionLabel: "Open",
+          });
+          playSiren();
+          showAlertNotification(
+            title || "🚨 Emergency alert",
+            body || "An emergency alert was triggered."
+          );
+        });
+        userCh.bind("card:scanned", () => {
+          push({
+            variant: "info",
+            title: "Health ID Scanned",
+            body: "Someone just viewed your public emergency Health ID QR card.",
+            href: "/profile",
+            actionLabel: "View",
+          });
+        });
+        userCh.bind("vital:alert", ({ vital, memberName } = {}) => {
+          push({
+            variant: "emergency",
+            title: memberName ? `Urgent Vital: ${memberName}` : "High-Risk Vital Logged",
+            body: vital?.riskReason || "Please review and contact your family member.",
+            href: "/family",
+            actionLabel: "Open",
+          });
+        });
+        userCh.bind("care:joined", ({ memberName, relation } = {}) => {
+          push({
+            variant: "success",
+            title: "Care Circle Joined",
+            body: `${memberName || "A family member"} joined your Care Circle${relation ? ` (${relation})` : ""}.`,
+            href: "/family",
+            actionLabel: "Open",
+          });
+        });
+        userCh.bind("care:checkin", ({ name, checkIn } = {}) => {
+          const urgent = checkIn?.status && checkIn.status !== "ok";
+          push({
+            variant: urgent ? "emergency" : "success",
+            title: `Care Circle · ${name || "Member"}`,
+            body:
+              checkIn?.status === "need_help"
+                ? `Requested help${checkIn.note ? `: ${checkIn.note}` : ""}`
+                : checkIn?.status === "unwell"
+                ? `Feeling unwell${checkIn.note ? `: ${checkIn.note}` : ""}`
+                : `Checked in: I'm Okay`,
+            href: "/family",
+            actionLabel: "Open",
+          });
+        });
+        userCh.bind("blood:urgent", ({ request } = {}) => {
+          if (!request) return;
+          push({
+            variant: "emergency",
+            title: `Urgent ${request.bloodGroup} Blood Needed`,
+            body: `${request.unitsNeeded || 1} unit(s) at ${request.hospitalName} (${request.area})`,
+            href: `/blood/${request.id}`,
+            actionLabel: "Respond",
+          });
+        });
+        userCh.bind("blood:pledged", ({ requestId, donorName, bloodGroup } = {}) => {
+          push({
+            variant: "success",
+            title: `Blood Donor Pledged (${bloodGroup || ""})`,
+            body: `${donorName || "A volunteer"} pledged to donate for your request.`,
+            href: requestId ? `/blood/${requestId}` : "/community",
+            actionLabel: "View",
+          });
+        });
+      })
+      .catch(() => {});
 
     return () => {
       cancelled = true;
-      pusher.unsubscribe("private-authed");
-      pusher.unsubscribe(`private-user-${user.id}`);
-      pusher.disconnect();
+      if (activePusher) {
+        activePusher.unsubscribe("private-authed");
+        activePusher.unsubscribe(`private-user-${user.id}`);
+        activePusher.disconnect();
+      }
       pusherRef.current = null;
       socketIdRef.current = null;
     };

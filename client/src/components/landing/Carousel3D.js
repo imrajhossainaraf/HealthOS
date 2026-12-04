@@ -183,9 +183,7 @@ export default function Carousel3D() {
                     src={scene.src}
                     alt={scene.alt}
                     fill
-                    sizes="(max-width: 640px) 90vw, 650px"
-                    loading="eager"
-                    priority={idx === 0}
+                    sizes="(max-width: 640px) 88vw, 650px"
                     className="object-cover"
                     draggable={false}
                   />
@@ -241,7 +239,7 @@ export default function Carousel3D() {
 
         {/* Minimal Centered Bottom Controls */}
         <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-slate-900/[0.07] pt-5 dark:border-white/[0.07]">
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center">
             {SCENES.map((scene, idx) => {
               const isCurrent = idx === active;
               return (
@@ -251,12 +249,17 @@ export default function Carousel3D() {
                   onClick={() => setActive(idx)}
                   aria-label={`View ${scene.title}`}
                   aria-current={isCurrent ? "true" : undefined}
-                  className={`h-1.5 rounded-full transition-[width,background-color] duration-300 ${
-                    isCurrent
-                      ? "w-8 bg-slate-950 dark:bg-teal-400"
-                      : "w-1.5 bg-slate-300 hover:bg-slate-500 dark:bg-white/20 dark:hover:bg-white/40"
-                  }`}
-                />
+                  className="group inline-flex h-8 min-w-8 cursor-pointer items-center justify-center rounded-full px-1.5"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`block h-1.5 rounded-full transition-[width,background-color] duration-300 ${
+                      isCurrent
+                        ? "w-8 bg-slate-950 dark:bg-teal-400"
+                        : "w-1.5 bg-slate-300 group-hover:bg-slate-500 dark:bg-white/20 dark:group-hover:bg-white/40"
+                    }`}
+                  />
+                </button>
               );
             })}
           </div>
