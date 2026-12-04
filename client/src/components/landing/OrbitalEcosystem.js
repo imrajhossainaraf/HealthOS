@@ -355,7 +355,7 @@ export default function OrbitalEcosystem() {
               {/* Dynamic Gradient 1px Horizontal Connector Line from Active Orbital Hub to Focal Card */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 left-[248px] -right-6 z-10 flex -translate-y-1/2 items-center"
+                className="pointer-events-none absolute top-1/2 left-[248px] -right-7 z-30 flex -translate-y-1/2 items-center"
               >
                 <div
                   className="h-[1.5px] w-full transition-[background] duration-500"
@@ -371,7 +371,7 @@ export default function OrbitalEcosystem() {
             {/* ===== Right: Tall 3D Vertical Depth-Blurred Card Deck ===== */}
             <div className="relative flex items-center justify-center lg:col-span-7">
               <div
-                className="relative h-[540px] w-full max-w-[590px] sm:h-[580px] lg:h-[620px]"
+                className="relative h-[540px] w-full max-w-[640px] sm:h-[580px] lg:h-[620px]"
                 style={{
                   perspective: "1300px",
                   maskImage:
@@ -386,15 +386,16 @@ export default function OrbitalEcosystem() {
                   const isCenter = offset === 0;
                   const isAdjacent = abs === 1;
 
-                  // Tall vertical separation so BOTH background blurred cards are generously visible!
+                  // Keep center card at Z=0 so perspective never magnifies it past the mask bounds;
+                  // push background cards deep into negative Z for true 3D depth with intact rounded corners.
                   const translateY = isCenter
                     ? 0
                     : isAdjacent
                     ? offset * 212
                     : offset * 340;
-                  const translateZ = isCenter ? 48 : isAdjacent ? -36 : -120;
+                  const translateZ = isCenter ? 0 : isAdjacent ? -75 : -170;
                   const rotateX = isCenter ? 0 : isAdjacent ? offset * -9 : offset * -16;
-                  const scale = isCenter ? 1 : isAdjacent ? 0.91 : 0.82;
+                  const scale = isCenter ? 1 : isAdjacent ? 0.93 : 0.84;
                   const opacity = isCenter ? 1 : isAdjacent ? 0.68 : 0;
                   const blurPx = isCenter ? 0 : isAdjacent ? 2.2 : 6;
                   const zIndex = isCenter ? 30 : isAdjacent ? 20 : 5;
@@ -414,10 +415,10 @@ export default function OrbitalEcosystem() {
                         pointerEvents: isCenter || isAdjacent ? "auto" : "none",
                         borderColor: isCenter ? mod.borderColor : undefined,
                       }}
-                      className={`absolute inset-x-0 top-1/2 -translate-y-1/2 overflow-hidden rounded-[26px] border transition-[transform,opacity,filter,border-color] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      className={`absolute inset-x-4 top-1/2 -translate-y-1/2 overflow-hidden rounded-[26px] border transition-[transform,opacity,filter,border-color] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] sm:inset-x-7 ${
                         isCenter
-                          ? "text-white shadow-[0_36px_90px_-24px_rgba(7,8,12,0.65)]"
-                          : "cursor-pointer border-slate-900/[0.09] text-slate-900 shadow-[0_18px_42px_-20px_rgba(10,13,20,0.16)] dark:border-white/[0.1] dark:text-slate-100"
+                          ? "text-white shadow-[0_28px_60px_-24px_rgba(7,8,12,0.55)]"
+                          : "cursor-pointer border-slate-900/[0.09] text-slate-900 shadow-[0_14px_34px_-18px_rgba(10,13,20,0.14)] dark:border-white/[0.1] dark:text-slate-100"
                       }`}
                     >
                       {/* Multi-tone layered gradient background (distinct per clinical system!) */}
