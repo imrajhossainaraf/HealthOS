@@ -6,6 +6,7 @@ import { Copy, Droplet, HeartHandshake, MapPin, Phone, ShieldAlert } from "lucid
 import { bloodRequestApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useToast } from "@/lib/toast";
+import BrandLogo from "@/components/BrandLogo";
 
 export default function BloodShareCardPage({ params }) {
   const { id } = use(params);
@@ -69,6 +70,14 @@ export default function BloodShareCardPage({ params }) {
 
   return (
     <div className="mx-auto max-w-lg px-4 py-12">
+      <div className="mb-5 flex items-center justify-center">
+        <Link href="/" className="inline-flex items-center gap-2 font-display text-base font-bold text-text">
+          <BrandLogo className="h-6 w-auto shrink-0 object-contain" />
+          <span>
+            Health<span className="text-primary">ORE</span>
+          </span>
+        </Link>
+      </div>
       <div className="rounded-2xl border border-emergency/30 bg-surface p-6">
         <div className="flex items-start justify-between gap-4 border-b border-border pb-4">
           <div>

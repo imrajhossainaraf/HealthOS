@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
+import BrandLogo from "@/components/BrandLogo";
 
 export default function Error({ error, reset }) {
   useEffect(() => {
@@ -11,6 +12,12 @@ export default function Error({ error, reset }) {
 
   return (
     <div className="mx-auto flex max-w-md flex-col items-center px-4 py-24 text-center">
+      <Link href="/" className="mb-8 inline-flex items-center gap-2 font-display text-base font-bold text-text">
+        <BrandLogo className="h-6.5 w-auto shrink-0 object-contain" />
+        <span>
+          Health<span className="text-primary">ORE</span>
+        </span>
+      </Link>
       <span className="grid h-12 w-12 place-items-center rounded-2xl bg-warning/10 text-warning">
         <AlertTriangle className="h-6 w-6" />
       </span>

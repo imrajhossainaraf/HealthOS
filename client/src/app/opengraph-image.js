@@ -2,7 +2,7 @@ import { ImageResponse } from "next/og";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-export const alt = "HealthOS — Family Care & Emergency Response OS";
+export const alt = "HealthORE — Family Care & Emergency Response OS";
 export const size = {
   width: 1200,
   height: 630,
@@ -18,7 +18,7 @@ const PILLS = [
 
 export default async function OpenGraphImage() {
   const logoData = await readFile(
-    join(process.cwd(), "public/images/healthos-logo.png"),
+    join(process.cwd(), "public/images/healthore-logo.png"),
     "base64"
   );
   const logoSrc = `data:image/png;base64,${logoData}`;
@@ -51,9 +51,9 @@ export default async function OpenGraphImage() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={logoSrc}
-              width={64}
-              height={48}
-              alt="HealthOS logo"
+              width={59}
+              height={54}
+              alt="HealthORE logo"
               style={{ objectFit: "contain" }}
             />
             <div
@@ -66,7 +66,7 @@ export default async function OpenGraphImage() {
               }}
             >
               <span>Health</span>
-              <span style={{ color: "#2dd4bf" }}>OS</span>
+              <span style={{ color: "#2dd4bf" }}>ORE</span>
             </div>
           </div>
 

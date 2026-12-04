@@ -144,7 +144,7 @@ export default function BentoShowcase() {
         <SectionHeading
           accentLine="Precision Platform"
           mainLine="Built for daily care, engineered for crisis"
-          description="Every tile below is an interactive slice of the real HealthOS workspace — test the countdown, toggle QR privacy, reveal an audited donor contact, or filter live nearby care."
+          description="Every tile below is an interactive slice of the real HealthORE workspace — test the countdown, toggle QR privacy, reveal an audited donor contact, or filter live nearby care."
         />
 
         {/* Formal Asymmetric 12-Column Hairline Bento Grid */}

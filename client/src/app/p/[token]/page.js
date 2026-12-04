@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { use, useEffect, useState } from "react";
-import { CheckCircle2, HeartPulse, MapPin, Siren } from "lucide-react";
+import { CheckCircle2, MapPin, Siren } from "lucide-react";
 import { alertApi } from "@/lib/api";
+import BrandLogo from "@/components/BrandLogo";
 
 /**
  * Confirmation-gated panic link (/p/<panicToken>).
@@ -73,8 +75,13 @@ export default function PanicLinkPage({ params }) {
 
   return (
     <div className="mx-auto max-w-md px-4 py-12">
-      <div className="mb-4 flex items-center justify-center gap-1.5 font-display text-sm font-semibold text-primary">
-        <HeartPulse className="h-4 w-4" /> HealthOS
+      <div className="mb-4 flex items-center justify-center">
+        <Link href="/" className="inline-flex items-center gap-2 font-display text-base font-bold text-text">
+          <BrandLogo className="h-6 w-auto shrink-0 object-contain" />
+          <span>
+            Health<span className="text-primary">ORE</span>
+          </span>
+        </Link>
       </div>
 
       {preview.status === "loading" && (

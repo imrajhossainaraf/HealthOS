@@ -1,12 +1,12 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useRef } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { ChevronRight } from "lucide-react";
+import BrandLogo from "@/components/BrandLogo";
 import LandingBackdrop from "@/components/landing/LandingBackdrop";
 import ElevatedNavbar from "@/components/landing/ElevatedNavbar";
 import FloatingHeroStage from "@/components/landing/FloatingHeroStage";
@@ -232,7 +232,7 @@ export default function Landing() {
                 className="hero-pill group inline-flex items-center gap-2 rounded-full border border-slate-900/[0.09] bg-white/80 px-3.5 py-1 text-[12px] font-medium text-slate-600 shadow-xs backdrop-blur-md transition-[border-color,color] duration-150 hover:border-slate-900/20 hover:text-slate-950 dark:border-white/[0.1] dark:bg-white/[0.04] dark:text-slate-300 dark:hover:border-white/20 dark:hover:text-white"
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-teal-500" />
-                <span>HealthOS Early Access · Zero-PII Family OS</span>
+                <span>HealthORE Early Access · Zero-PII Family OS</span>
                 <ChevronRight className="h-3.5 w-3.5 opacity-60 transition-transform duration-150 group-hover:translate-x-0.5" />
               </Link>
 
@@ -303,16 +303,9 @@ export default function Landing() {
       <footer className="border-t border-slate-900/[0.08] py-8 dark:border-white/[0.08]">
         <div className="mx-auto flex max-w-[1160px] flex-col items-center justify-between gap-4 px-4 sm:px-6 lg:flex-row">
           <div className="flex shrink-0 items-center gap-2.5">
-            <Image
-              src="/images/healthos-logo.png"
-              alt=""
-              width={160}
-              height={119}
-              loading="eager"
-              className="h-6 w-auto shrink-0"
-            />
+            <BrandLogo className="h-6.5 w-auto shrink-0 object-contain" />
             <span className={`font-landing-headline text-[14.5px] font-semibold ${INK}`}>
-              HealthOS
+              HealthORE
             </span>
             <span className="hidden text-slate-300 sm:inline dark:text-slate-700">·</span>
             <span className={`hidden text-[12.5px] sm:inline ${SUB}`}>

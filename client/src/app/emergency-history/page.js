@@ -61,7 +61,7 @@ export default function EmergencyHistoryPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `healthos-emergency-timeline-${Date.now()}.json`;
+    a.download = `healthore-emergency-timeline-${Date.now()}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };

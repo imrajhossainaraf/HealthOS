@@ -10,9 +10,9 @@ import {
   PhoneCall,
   ShieldAlert,
   Maximize2,
-  HeartPulse,
   User,
 } from "lucide-react";
+import BrandLogo from "@/components/BrandLogo";
 import { KEYS, useLocalState } from "@/lib/storage";
 import { aiApi } from "@/lib/api";
 import { useActiveMember } from "@/lib/activeMember";
@@ -179,7 +179,7 @@ export default function CopilotDrawer() {
           {messages.length === 0 ? (
             <div className="flex h-full flex-col justify-center">
               <div className="rounded-2xl border border-border bg-base p-4 text-center">
-                <HeartPulse className="mx-auto h-7 w-7 text-primary" strokeWidth={1.75} />
+                <BrandLogo className="mx-auto h-8 w-auto shrink-0 object-contain" />
                 <p className="mt-2 font-display text-sm font-semibold text-text">
                   Context-aware guidance
                 </p>
@@ -208,10 +208,10 @@ export default function CopilotDrawer() {
                 <div key={i} className={`flex items-end gap-2 ${isUser ? "flex-row-reverse" : ""}`}>
                   <span
                     className={`grid h-6 w-6 shrink-0 place-items-center rounded-full ${
-                      isUser ? "bg-surface-2 text-muted" : "bg-primary/10 text-primary"
+                      isUser ? "bg-surface-2 text-muted" : "bg-primary/10"
                     }`}
                   >
-                    {isUser ? <User className="h-3.5 w-3.5" /> : <HeartPulse className="h-3.5 w-3.5" />}
+                    {isUser ? <User className="h-3.5 w-3.5" /> : <BrandLogo className="h-3.5 w-auto shrink-0 object-contain" />}
                   </span>
                   <div
                     className={`max-w-[85%] whitespace-pre-line rounded-2xl px-3 py-2 text-xs leading-relaxed ${
@@ -246,8 +246,8 @@ export default function CopilotDrawer() {
 
           {sending && (
             <div className="flex items-center gap-2 text-xs text-muted">
-              <span className="grid h-6 w-6 place-items-center rounded-full bg-primary/10 text-primary">
-                <HeartPulse className="h-3.5 w-3.5" />
+              <span className="grid h-6 w-6 place-items-center rounded-full bg-primary/10">
+                <BrandLogo className="h-3.5 w-auto shrink-0 object-contain" />
               </span>
               <span>Thinking…</span>
             </div>

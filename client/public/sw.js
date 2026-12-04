@@ -1,4 +1,4 @@
-/* HealthOS service worker — PWA lifecycle + Web Push notifications even
+/* HealthORE service worker — PWA lifecycle + Web Push notifications even
    when the site is closed. The browser's push service wakes this worker on a push. */
 
 self.addEventListener("install", () => {
@@ -16,7 +16,7 @@ self.addEventListener("push", (event) => {
   } catch {
     data = { body: event.data && event.data.text ? event.data.text() : "" };
   }
-  const title = data.title || "HealthOS alert";
+  const title = data.title || "HealthORE alert";
   const options = {
     body: data.body || "",
     tag: "healthos-alert",

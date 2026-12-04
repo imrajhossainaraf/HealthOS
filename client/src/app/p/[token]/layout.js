@@ -1,6 +1,6 @@
 export const metadata = {
   title: "Emergency Panic Link",
-  description: "Confirmation-gated emergency alert trigger on HealthOS.",
+  description: "Confirmation-gated emergency alert trigger on HealthORE.",
   robots: {
     index: false,
     follow: false,

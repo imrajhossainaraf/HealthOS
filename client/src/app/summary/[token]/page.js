@@ -2,8 +2,9 @@
 
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
-import { HeartPulse, Printer, ShieldAlert } from "lucide-react";
+import { Printer, ShieldAlert } from "lucide-react";
 import { summaryApi } from "@/lib/api";
+import BrandLogo from "@/components/BrandLogo";
 
 export default function DoctorSummaryPage({ params }) {
   const { token } = use(params);
@@ -42,7 +43,7 @@ export default function DoctorSummaryPage({ params }) {
           <h1 className="mt-3 font-display text-xl font-bold">Doctor Summary Unavailable</h1>
           <p className="mt-1 text-sm text-muted">{error}</p>
           <Link href="/" className="mt-5 inline-block rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white">
-            Go to HealthOS
+            Go to HealthORE
           </Link>
         </div>
       </div>
@@ -54,9 +55,12 @@ export default function DoctorSummaryPage({ params }) {
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
       <div className="no-print mb-6 flex flex-wrap items-center justify-between gap-3">
-        <span className="inline-flex items-center gap-2 text-sm font-bold text-primary">
-          <HeartPulse className="h-5 w-5" /> HealthOS · 24h Doctor Visit Summary
-        </span>
+        <Link href="/" className="inline-flex items-center gap-2 font-display text-sm font-bold text-text">
+          <BrandLogo className="h-6 w-auto shrink-0 object-contain" />
+          <span>
+            Health<span className="text-primary">ORE</span> · 24h Doctor Visit Summary
+          </span>
+        </Link>
         <button
           type="button"
           onClick={() => window.print()}

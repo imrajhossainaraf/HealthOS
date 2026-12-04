@@ -61,7 +61,7 @@ export default function OrganizationsSection() {
     <section id="organizations" className="scroll-mt-28 py-24 lg:py-32">
       <div className="mx-auto max-w-[1160px] px-4 sm:px-6">
         <SectionHeading
-          accentLine="HealthOS for Organizations"
+          accentLine="HealthORE for Organizations"
           mainLine="Deploy across your campus, clinic, or workplace"
           description="Dedicated workspaces for universities, hospitals, factories, and communities — routing SOS alerts to your internal medical or security team first."
         />

@@ -220,7 +220,7 @@ export default function OrbitalEcosystem() {
         <SectionHeading
           accentLine="One Unified Architecture"
           mainLine="Six clinical systems moving in lockstep"
-          description="Select any pillar on the orbital dial to inspect how HealthOS connects daily family routines with real-time emergency dispatch."
+          description="Select any pillar on the orbital dial to inspect how HealthORE connects daily family routines with real-time emergency dispatch."
         />
 
         {/* ===== Tall Showcase Vessel: Orbital Arc Wheel + Connector + 3D Depth-Blurred Stack ===== */}
@@ -531,7 +531,7 @@ export default function OrbitalEcosystem() {
                               isCenter ? "text-slate-300/80" : "text-slate-500 dark:text-slate-400"
                             }`}
                           >
-                            HealthOS Core Graph
+                            HealthORE Core Graph
                           </span>
                         </div>
                       </div>

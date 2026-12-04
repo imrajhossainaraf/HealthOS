@@ -1,6 +1,6 @@
 export const metadata = {
   title: "Care Circle Invitation",
-  description: "Private family care circle invitation on HealthOS.",
+  description: "Private family care circle invitation on HealthORE.",
   robots: {
     index: false,
     follow: false,

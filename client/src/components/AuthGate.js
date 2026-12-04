@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
+import BrandLogo from "@/components/BrandLogo";
 
 // Routes a signed-out visitor is allowed to see. Everything else requires auth.
 //  /          → landing page
@@ -44,7 +45,12 @@ export default function AuthGate({ children }) {
 
   return (
     <div className="grid min-h-[60vh] place-items-center bg-base text-muted">
-      <span className="animate-pulse font-display text-lg">✚ HealthOS</span>
+      <span className="inline-flex animate-pulse items-center gap-2.5 font-display text-lg font-bold text-text">
+        <BrandLogo className="h-7 w-auto shrink-0 object-contain" />
+        <span>
+          Health<span className="text-primary">ORE</span>
+        </span>
+      </span>
     </div>
   );
 }

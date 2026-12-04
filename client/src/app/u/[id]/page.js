@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { use, useEffect, useState } from "react";
-import { HeartPulse, Phone, ShieldAlert } from "lucide-react";
+import { Phone, ShieldAlert } from "lucide-react";
 import { userApi } from "@/lib/api";
+import BrandLogo from "@/components/BrandLogo";
 
 /**
  * Public emergency info page — destination of the privacy-filtered QR code.
@@ -48,11 +50,11 @@ export default function PublicUserPage({ params }) {
     <Shell>
       <div className="rounded-2xl border border-emergency/40 bg-surface p-5">
         <p className="flex items-center gap-1.5 font-display text-xs uppercase tracking-widest text-emergency">
-          <ShieldAlert className="h-3.5 w-3.5" /> HealthOS · Emergency Info
+          <ShieldAlert className="h-3.5 w-3.5" /> HealthORE · Emergency Info
         </p>
         <div className="mt-2 flex items-start justify-between gap-3 border-b border-border pb-3">
           <div>
-            <h1 className="font-display text-2xl font-bold">{u.name || "HealthOS Member"}</h1>
+            <h1 className="font-display text-2xl font-bold">{u.name || "HealthORE Member"}</h1>
             {u.area && <p className="text-muted">{u.area}</p>}
           </div>
           {u.bloodGroup && (
@@ -114,7 +116,7 @@ export default function PublicUserPage({ params }) {
         </div>
 
         <p className="mt-3 text-[11px] leading-snug text-muted">
-          Self-reported emergency information shared via HealthOS. In an emergency, call local
+          Self-reported emergency information shared via HealthORE. In an emergency, call local
           services (999).
         </p>
       </div>
@@ -125,8 +127,13 @@ export default function PublicUserPage({ params }) {
 function Shell({ children }) {
   return (
     <div className="mx-auto max-w-md px-4 py-12">
-      <div className="mb-4 flex items-center justify-center gap-1.5 font-display text-sm font-semibold text-primary">
-        <HeartPulse className="h-4 w-4" /> HealthOS
+      <div className="mb-4 flex items-center justify-center">
+        <Link href="/" className="inline-flex items-center gap-2 font-display text-base font-bold text-text">
+          <BrandLogo className="h-6 w-auto shrink-0 object-contain" />
+          <span>
+            Health<span className="text-primary">ORE</span>
+          </span>
+        </Link>
       </div>
       {children}
     </div>

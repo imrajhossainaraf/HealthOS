@@ -5,7 +5,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   AlertTriangle,
-  HeartPulse,
   Pill,
   Send,
   ShieldPlus,
@@ -14,6 +13,7 @@ import {
   Thermometer,
   User,
 } from "lucide-react";
+import BrandLogo from "@/components/BrandLogo";
 import { KEYS, useLocalState } from "@/lib/storage";
 import { aiApi } from "@/lib/api";
 
@@ -104,12 +104,12 @@ export default function AIAssistantPage() {
     <div className="mx-auto max-w-3xl px-4 py-6 sm:px-6">
       <div className="glass flex h-[calc(100vh-7rem)] max-h-[820px] min-h-[480px] flex-col overflow-hidden rounded-3xl">
         <div className="flex items-center gap-3 border-b border-border px-4 py-3 sm:px-5">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-primary/15 text-primary ring-1 ring-primary/30">
-            <HeartPulse className="h-5 w-5" />
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-primary/10 ring-1 ring-primary/20">
+            <BrandLogo className="h-6 w-auto shrink-0 object-contain" />
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <h1 className="truncate font-display text-base font-bold sm:text-lg">HealthOS Care Copilot</h1>
+              <h1 className="truncate font-display text-base font-bold sm:text-lg">HealthORE Care Copilot</h1>
               <span
                 className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
                   aiOn ? "bg-success/10 text-success" : "bg-surface-2 text-muted"
@@ -145,8 +145,8 @@ export default function AIAssistantPage() {
         <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto px-4 py-5 sm:px-5">
           {empty ? (
             <div className="flex h-full flex-col items-center justify-center text-center">
-              <span className="grid h-14 w-14 place-items-center rounded-2xl bg-primary/10 text-primary">
-                <HeartPulse className="h-7 w-7" />
+              <span className="grid h-14 w-14 place-items-center rounded-2xl bg-primary/10">
+                <BrandLogo className="h-8 w-auto shrink-0 object-contain" />
               </span>
               <h2 className="mt-3 font-display text-xl font-bold">How can I help you today?</h2>
               <p className="mt-1 max-w-md text-sm text-muted">
@@ -172,8 +172,8 @@ export default function AIAssistantPage() {
 
           {sending && (
             <div className="flex items-end gap-2">
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary/15 text-primary">
-                <HeartPulse className="h-3.5 w-3.5" />
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary/10">
+                <BrandLogo className="h-4 w-auto shrink-0 object-contain" />
               </span>
               <span className="inline-flex items-center gap-1 rounded-2xl rounded-bl-sm border border-border bg-surface px-3 py-3">
                 <span className="h-2 w-2 animate-bounce rounded-full bg-muted [animation-delay:-0.3s]" />
@@ -197,7 +197,7 @@ export default function AIAssistantPage() {
               }}
               rows={1}
               disabled={sending}
-              placeholder={sending ? "Thinking…" : "Message HealthOS Care Copilot…"}
+              placeholder={sending ? "Thinking…" : "Message HealthORE Care Copilot…"}
               className="max-h-32 flex-1 resize-none rounded-2xl border border-border bg-surface px-4 py-2.5 text-sm outline-none focus:border-primary/50 disabled:opacity-60"
             />
             <button
@@ -226,10 +226,10 @@ function Bubble({ role, text, unavailable }) {
     <div className={`flex items-end gap-2 ${isUser ? "flex-row-reverse" : ""}`}>
       <span
         className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs ${
-          isUser ? "bg-surface-2 text-muted" : "bg-primary/15 text-primary"
+          isUser ? "bg-surface-2 text-muted" : "bg-primary/10"
         }`}
       >
-        {isUser ? <User className="h-3.5 w-3.5" /> : <HeartPulse className="h-3.5 w-3.5" />}
+        {isUser ? <User className="h-3.5 w-3.5" /> : <BrandLogo className="h-4 w-auto shrink-0 object-contain" />}
       </span>
       <div
         className={`inline-block max-w-[82%] whitespace-pre-line rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${

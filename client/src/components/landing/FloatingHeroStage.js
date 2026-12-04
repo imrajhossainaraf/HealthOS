@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
+import BrandLogo from "@/components/BrandLogo";
 import {
   BadgeCheck,
   CheckCircle2,
@@ -109,15 +110,8 @@ export default function FloatingHeroStage() {
                 </div>
                 <span className="hidden h-3.5 w-px bg-slate-900/10 sm:block dark:bg-white/10" />
                 <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-slate-600 dark:text-slate-300">
-                  <Image
-                    src="/images/healthos-logo.png"
-                    alt=""
-                    width={160}
-                    height={119}
-                    loading="eager"
-                    className="h-4 w-auto shrink-0"
-                  />
-                  <span>HealthOS Workspace</span>
+                  <BrandLogo className="h-4.5 w-auto shrink-0 object-contain" />
+                  <span>HealthORE Workspace</span>
                 </span>
               </div>
 

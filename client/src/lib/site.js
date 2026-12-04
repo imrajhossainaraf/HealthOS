@@ -1,7 +1,8 @@
 // Centralized site URL, SEO metadata constants, and Google integrations config.
 
 const PLACEHOLDER_RE = /^__.*__$/;
-const GA_ID_RE = /^G-[A-Z0-9]+$/i;
+const GTM_ID_RE = /^(?:GTM|GT)-[A-Z0-9]+$/i;
+const DEFAULT_GOOGLE_TAG_ID = "GTM-PS6SZ92S";
 
 function normalizeOrigin(raw) {
   if (!raw || typeof raw !== "string") return null;
@@ -32,10 +33,19 @@ export function absoluteUrl(path = "/") {
   return clean === "/" ? SITE_URL : `${SITE_URL}${clean}`;
 }
 
-export function getGaMeasurementId() {
-  const raw = (process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID || "").trim();
-  return GA_ID_RE.test(raw) ? raw : "";
+export function getGoogleTagId() {
+  const raw = (process.env.NEXT_PUBLIC_GTM_ID || "").trim();
+  if (!raw || PLACEHOLDER_RE.test(raw)) return DEFAULT_GOOGLE_TAG_ID;
+  return GTM_ID_RE.test(raw) ? raw : DEFAULT_GOOGLE_TAG_ID;
 }
+
+export const GOOGLE_TAG_ID = getGoogleTagId();
+export const GOOGLE_TAG_SCRIPT_SRC = `https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(GOOGLE_TAG_ID)}`;
+export const GOOGLE_TAG_INIT = [
+  "window.dataLayer = window.dataLayer || [];",
+  "function gtag(){dataLayer.push(arguments);}",
+  "gtag('js', new Date());",
+].join("\n");
 
 const DEFAULT_GOOGLE_SITE_VERIFICATION =
   "K61sEPpn49pgjpdS6znuw8D7qaam6bK5VPwZpJ2hAEU";
@@ -46,7 +56,7 @@ export function getGoogleSiteVerification() {
   return raw;
 }
 
-export const SITE_NAME = "HealthOS";
-export const SITE_TITLE = "HealthOS — Family Care & Emergency Response OS";
+export const SITE_NAME = "HealthORE";
+export const SITE_TITLE = "HealthORE — Family Care & Emergency Response OS";
 export const SITE_DESCRIPTION =
   "Connecting families, medical records, and emergency responders when seconds matter. Emergency SOS, blood donor matching, family care, and smart medical IDs in one platform.";

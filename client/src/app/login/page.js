@@ -3,10 +3,11 @@
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { HeartPulse, ArrowLeft, PhoneCall } from "lucide-react";
+import { ArrowLeft, PhoneCall } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { authApi } from "@/lib/api";
 import { normalizePhone } from "@/lib/phone";
+import BrandLogo from "@/components/BrandLogo";
 import ThemeToggle from "@/components/ThemeToggle";
 
 function safeNextPath(raw) {
@@ -176,12 +177,10 @@ function LoginInner() {
   return (
     <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4 py-12">
       <div className="mb-6 flex items-center justify-between">
-        <Link href="/" className="flex items-center gap-2 font-display text-lg font-bold">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-primary/10 text-primary">
-            <HeartPulse className="h-4 w-4" strokeWidth={2.2} />
-          </span>
+        <Link href="/" className="flex items-center gap-2.5 font-display text-lg font-bold">
+          <BrandLogo className="h-8 w-auto shrink-0 object-contain" />
           <span>
-            Health<span className="text-primary">OS</span>
+            Health<span className="text-primary">ORE</span>
           </span>
         </Link>
         <div className="flex items-center gap-3">

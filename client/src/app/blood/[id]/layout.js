@@ -1,6 +1,6 @@
 export const metadata = {
   title: "Urgent Blood Request",
-  description: "View urgent blood donor request details and pledge to donate on HealthOS.",
+  description: "View urgent blood donor request details and pledge to donate on HealthORE.",
   robots: {
     index: false,
     follow: false,

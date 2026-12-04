@@ -81,7 +81,12 @@ export function showAlertNotification(title, body) {
   if (typeof window === "undefined" || !("Notification" in window)) return;
   if (Notification.permission !== "granted") return;
   try {
-    const n = new Notification(title, { body, tag: "healthos-alert", renotify: true });
+    const n = new Notification(title, {
+      body,
+      icon: "/images/icon-192.png",
+      tag: "healthos-alert",
+      renotify: true,
+    });
     n.onclick = () => {
       window.focus();
       n.close();

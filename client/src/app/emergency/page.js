@@ -9,6 +9,7 @@ import { useAuth } from "@/lib/auth";
 import { fetchNearbyPlaces, directionsUrl } from "@/lib/hospitals";
 import { useBeaconContext } from "@/lib/beacon";
 import { useToast } from "@/lib/toast";
+import BrandLogo from "@/components/BrandLogo";
 import HealthCard from "@/components/HealthCard";
 import MapView from "@/components/MapView";
 import NetworkAlerts from "@/components/NetworkAlerts";
@@ -245,8 +246,12 @@ export default function EmergencyPage() {
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
       {!isAuthed && (
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-sm">
-          <Link href="/" className="font-display font-bold text-primary">
-            ← HealthOS Home
+          <Link href="/" className="inline-flex items-center gap-2 font-display font-bold text-text hover:text-primary">
+            <BrandLogo className="h-5.5 w-auto shrink-0 object-contain" />
+            <span>
+              Health<span className="text-primary">ORE</span>
+            </span>
+            <span className="text-xs font-medium text-muted">← Home</span>
           </Link>
           <div className="flex items-center gap-3">
             <span className="text-muted">Guest mode: 999, Hospitals &amp; First Aid ready</span>

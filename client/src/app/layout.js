@@ -2,7 +2,6 @@ import "./globals.css";
 import AuthGate from "@/components/AuthGate";
 import AppBackground from "@/components/AppBackground";
 import AppShell from "@/components/AppShell";
-import GoogleAnalytics from "@/components/GoogleAnalytics";
 import { AuthProvider } from "@/lib/auth";
 import { ToastProvider } from "@/lib/toast";
 import { LocationProvider } from "@/lib/location";
@@ -11,29 +10,29 @@ import { ActiveMemberProvider } from "@/lib/activeMember";
 import { CopilotProvider } from "@/lib/copilot";
 import { I18nProvider } from "@/lib/i18n";
 import {
+  GOOGLE_TAG_INIT,
+  GOOGLE_TAG_SCRIPT_SRC,
   SITE_DESCRIPTION,
   SITE_NAME,
   SITE_TITLE,
   SITE_URL,
-  getGaMeasurementId,
   getGoogleSiteVerification,
 } from "@/lib/site";
 
-const GA_MEASUREMENT_ID = getGaMeasurementId();
 const GOOGLE_SITE_VERIFICATION = getGoogleSiteVerification();
 
 export const metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
     default: SITE_TITLE,
-    template: "%s · HealthOS",
+    template: `%s · ${SITE_NAME}`,
   },
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
   manifest: "/manifest.json",
   category: "health",
   keywords: [
-    "HealthOS",
+    SITE_NAME,
     "emergency SOS",
     "family health vault",
     "medical QR ID",
@@ -93,6 +92,8 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en" suppressHydrationWarning className="h-full">
       <head>
+        <script async src={GOOGLE_TAG_SCRIPT_SRC} />
+        <script dangerouslySetInnerHTML={{ __html: GOOGLE_TAG_INIT }} />
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP }} />
       </head>
       <body className="min-h-full flex flex-col text-text antialiased">
@@ -114,7 +115,6 @@ export default function RootLayout({ children }) {
             </LocationProvider>
           </ToastProvider>
         </AuthProvider>
-        <GoogleAnalytics gaId={GA_MEASUREMENT_ID} />
       </body>
     </html>
   );

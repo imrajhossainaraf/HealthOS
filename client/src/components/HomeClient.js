@@ -1,9 +1,9 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
+import BrandLogo from "@/components/BrandLogo";
 import Landing from "@/components/Landing";
 
 export default function HomeClient() {
@@ -20,15 +20,8 @@ export default function HomeClient() {
     return (
       <div className="grid min-h-screen place-items-center text-primary">
         <span className="inline-flex animate-pulse items-center gap-2.5 font-display text-lg font-bold">
-          <Image
-            src="/images/healthos-logo.png"
-            alt=""
-            width={160}
-            height={119}
-            loading="eager"
-            className="h-7 w-auto shrink-0"
-          />
-          HealthOS
+          <BrandLogo className="h-7 w-auto shrink-0 object-contain" />
+          HealthORE
         </span>
       </div>
     );

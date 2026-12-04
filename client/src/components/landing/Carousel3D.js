@@ -13,7 +13,7 @@ const SCENES = [
   {
     id: "responder-qr",
     src: "/images/carousel-responder-qr.jpg",
-    alt: "Paramedic holding a smartphone showing a HealthOS Medical QR card outside an ambulance bay",
+    alt: "Paramedic holding a smartphone showing a HealthORE Medical QR card outside an ambulance bay",
     category: "Emergency Response",
     title: "Instant Lock-Screen Medical QR",
     description:
@@ -130,14 +130,14 @@ export default function Carousel3D() {
         <SectionHeading
           accentLine="Real-World Scenarios"
           mainLine="At home, on the road, and at 2 AM"
-          description="Drag or click any angled card to explore how HealthOS adapts seamlessly from quiet daily care to critical emergency handoffs."
+          description="Drag or click any angled card to explore how HealthORE adapts seamlessly from quiet daily care to critical emergency handoffs."
         />
 
         {/* ===== 3D Rotating Perspective Card Stage ===== */}
         <div
           role="region"
           aria-roledescription="carousel"
-          aria-label="Real HealthOS clinical scenarios"
+          aria-label="Real HealthORE clinical scenarios"
           tabIndex={0}
           onKeyDown={onKeyDown}
           onMouseEnter={() => setHovering(true)}

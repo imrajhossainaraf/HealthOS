@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
-  HeartPulse,
   LayoutDashboard,
   Siren,
   Hospital,
@@ -26,6 +25,7 @@ import { useBeaconContext } from "@/lib/beacon";
 import { useActiveMember } from "@/lib/activeMember";
 import { useCopilot } from "@/lib/copilot";
 import { useI18n } from "@/lib/i18n";
+import BrandLogo from "@/components/BrandLogo";
 import CopilotDrawer from "@/components/CopilotDrawer";
 import ThemeToggle from "@/components/ThemeToggle";
 
@@ -96,7 +96,7 @@ export default function AppShell({ children }) {
     href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 
   const pageTitle =
-    ROUTE_TITLES.find((r) => pathname.startsWith(r.prefix))?.title || "HealthOS";
+    ROUTE_TITLES.find((r) => pathname.startsWith(r.prefix))?.title || "HealthORE";
 
   const initials = (user?.name || user?.email || "H")
     .trim()
@@ -111,12 +111,10 @@ export default function AppShell({ children }) {
       <aside className="glass-sidebar hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 lg:flex lg:w-64 lg:flex-col">
         {/* Brand */}
         <div className="flex h-14 items-center justify-between border-b border-border px-4">
-          <Link href="/dashboard" className="flex items-center gap-2 font-display text-base font-bold">
-            <span className="grid h-8 w-8 place-items-center rounded-lg bg-primary/10 text-primary">
-              <HeartPulse className="h-4 w-4" strokeWidth={2.2} />
-            </span>
+          <Link href="/dashboard" className="flex items-center gap-2.5 font-display text-base font-bold">
+            <BrandLogo className="h-7 w-auto shrink-0 object-contain" />
             <span>
-              Health<span className="text-primary">OS</span>
+              Health<span className="text-primary">ORE</span>
             </span>
           </Link>
           <span className="rounded-full border border-border bg-base px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted">
@@ -271,10 +269,10 @@ export default function AppShell({ children }) {
             <div className="flex min-w-0 items-center gap-2.5">
               <Link
                 href="/dashboard"
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary lg:hidden"
-                aria-label="HealthOS Home"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg lg:hidden"
+                aria-label="HealthORE Home"
               >
-                <HeartPulse className="h-4 w-4" strokeWidth={2.2} />
+                <BrandLogo className="h-6.5 w-auto shrink-0 object-contain" />
               </Link>
               <span className="truncate font-display text-base font-semibold text-text">
                 {pageTitle}
@@ -325,7 +323,10 @@ export default function AppShell({ children }) {
 
         {/* Minimal Translucent Desktop Footer */}
         <footer className="glass-footer hidden px-6 py-3 text-xs text-muted lg:flex lg:items-center lg:justify-between">
-          <span>HealthOS · Free Community &amp; Family Care Platform</span>
+          <span className="inline-flex items-center gap-2">
+            <BrandLogo className="h-4 w-auto shrink-0 object-contain" />
+            <span>HealthORE · Free Community &amp; Family Care Platform</span>
+          </span>
           <span>Informational only — always consult a qualified physician · Emergency: 999</span>
         </footer>
       </div>
@@ -376,7 +377,10 @@ export default function AppShell({ children }) {
           />
           <div className="relative z-10 rounded-t-3xl border-t border-border bg-surface p-5 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
-              <span className="font-display text-sm font-bold text-text">Workspace Menu</span>
+              <span className="inline-flex items-center gap-2 font-display text-sm font-bold text-text">
+                <BrandLogo className="h-5 w-auto shrink-0 object-contain" />
+                <span>HealthORE Workspace</span>
+              </span>
               <button
                 type="button"
                 onClick={closeMobileMenu}

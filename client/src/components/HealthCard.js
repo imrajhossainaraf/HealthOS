@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { Download, Printer } from "lucide-react";
 import QRCode from "qrcode";
+import BrandLogo, { BRAND_LOGO_SRC } from "@/components/BrandLogo";
 
 /**
  * Printable emergency medical card. Pass `profile`, `contacts`, and
@@ -42,7 +43,7 @@ export default function HealthCard({ profile = {}, contacts = [], publicCardToke
   const qrText =
     publicUrl ||
     [
-      `HealthOS Emergency Card`,
+      `HealthORE Emergency Card`,
       `Name: ${name || "—"}`,
       `Blood: ${bloodGroup || "—"}`,
       allergies.length ? `Allergies: ${allergies.slice(0, 4).join(", ")}` : null,
@@ -71,13 +72,29 @@ export default function HealthCard({ profile = {}, contacts = [], publicCardToke
     ctx.fillRect(0, 0, 1080, 460);
 
     // Top spacer for lock-screen clock
+    let headerTextX = 80;
+    try {
+      const logoImg = await new Promise((resolve, reject) => {
+        const img = new window.Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = BRAND_LOGO_SRC;
+      });
+      const logoH = 44;
+      const logoW = Math.round((logoImg.naturalWidth / logoImg.naturalHeight) * logoH) || 48;
+      ctx.drawImage(logoImg, 80, 255, logoW, logoH);
+      headerTextX = 80 + logoW + 18;
+    } catch {
+      // Fallback to text-only header if logo image fails to load.
+    }
+
     ctx.fillStyle = "#14b8a6";
     ctx.font = "bold 30px sans-serif";
-    ctx.fillText("HEALTHOS · EMERGENCY HEALTH ID", 80, 290);
+    ctx.fillText("HEALTHORE · EMERGENCY HEALTH ID", headerTextX, 290);
 
     ctx.fillStyle = "#ffffff";
     ctx.font = "bold 62px sans-serif";
-    ctx.fillText((name || "HealthOS Member").slice(0, 26), 80, 380);
+    ctx.fillText((name || "HealthORE Member").slice(0, 26), 80, 380);
 
     // Blood group pill
     ctx.fillStyle = "#e11d48";
@@ -158,7 +175,7 @@ export default function HealthCard({ profile = {}, contacts = [], publicCardToke
 
     const a = document.createElement("a");
     a.href = canvas.toDataURL("image/png");
-    a.download = `healthos-lockscreen-${(name || "id").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.png`;
+    a.download = `healthore-lockscreen-${(name || "id").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.png`;
     a.click();
   };
 
@@ -170,8 +187,9 @@ export default function HealthCard({ profile = {}, contacts = [], publicCardToke
       >
         <div className="flex items-start justify-between gap-3 border-b border-border pb-3">
           <div>
-            <p className="font-display text-xs uppercase tracking-widest text-primary">
-              HealthOS · Emergency Medical Card
+            <p className="inline-flex items-center gap-1.5 font-display text-xs uppercase tracking-widest text-primary">
+              <BrandLogo className="h-4 w-auto shrink-0 object-contain" />
+              <span>HealthORE · Emergency Medical Card</span>
             </p>
             <h3 className="mt-1 font-display text-xl font-bold">
               {name || "Unnamed"}

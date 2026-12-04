@@ -1,6 +1,6 @@
 export const metadata = {
   title: "Emergency Health ID",
-  description: "Privacy-filtered emergency medical profile card on HealthOS.",
+  description: "Privacy-filtered emergency medical profile card on HealthORE.",
   robots: {
     index: false,
     follow: false,

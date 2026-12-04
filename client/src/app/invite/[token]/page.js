@@ -7,6 +7,7 @@ import { ShieldAlert, UsersRound } from "lucide-react";
 import { careCircleApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useToast } from "@/lib/toast";
+import BrandLogo from "@/components/BrandLogo";
 
 export default function InviteAcceptPage({ params }) {
   const { token } = use(params);
@@ -70,7 +71,15 @@ export default function InviteAcceptPage({ params }) {
   }
 
   return (
-    <div className="mx-auto max-w-lg px-4 py-16">
+    <div className="mx-auto max-w-lg px-4 py-12">
+      <div className="mb-5 flex items-center justify-center">
+        <Link href="/" className="inline-flex items-center gap-2 font-display text-base font-bold text-text">
+          <BrandLogo className="h-6 w-auto shrink-0 object-contain" />
+          <span>
+            Health<span className="text-primary">ORE</span>
+          </span>
+        </Link>
+      </div>
       <div className="rounded-2xl border border-border bg-surface p-8 text-center">
         <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-family/10 text-family">
           <UsersRound className="h-6 w-6" />
@@ -86,7 +95,7 @@ export default function InviteAcceptPage({ params }) {
           <p className="mt-5 text-sm font-medium text-success">This invitation has already been accepted.</p>
         ) : status !== "authed" ? (
           <div className="mt-6 space-y-3">
-            <p className="text-xs text-muted">Sign in or create a free HealthOS account to connect.</p>
+            <p className="text-xs text-muted">Sign in or create a free HealthORE account to connect.</p>
             <Link
               href={`/login?next=/invite/${encodeURIComponent(token)}`}
               className="inline-block w-full rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white"

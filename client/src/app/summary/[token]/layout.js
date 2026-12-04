@@ -1,6 +1,6 @@
 export const metadata = {
   title: "Doctor Visit Summary",
-  description: "Temporary 24-hour clinical visit summary shared via HealthOS.",
+  description: "Temporary 24-hour clinical visit summary shared via HealthORE.",
   robots: {
     index: false,
     follow: false,

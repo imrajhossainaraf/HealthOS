@@ -96,7 +96,7 @@ export default function AccountPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `healthos-backup-${Date.now()}.json`;
+    a.download = `healthore-backup-${Date.now()}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -121,7 +121,7 @@ export default function AccountPage() {
         setMsg(
           imported > 0
             ? { tone: "success", text: `Imported ${imported} section${imported === 1 ? "" : "s"}.` }
-            : { tone: "warn", text: "No valid HealthOS sections found in that file." }
+            : { tone: "warn", text: "No valid HealthORE sections found in that file." }
         );
       } catch {
         setMsg({ tone: "warn", text: "Could not read that backup file." });
@@ -131,7 +131,7 @@ export default function AccountPage() {
   };
 
   const clearLocalOnly = () => {
-    if (!confirm("Clear HealthOS cache on this browser? Your cloud account data stays safe.")) return;
+    if (!confirm("Clear HealthORE cache on this browser? Your cloud account data stays safe.")) return;
     clearAllHealthStorage();
     setMsg({ tone: "success", text: "Local browser cache cleared (cloud data preserved)." });
   };
@@ -358,7 +358,7 @@ export default function AccountPage() {
           <section className="glass mt-6 rounded-2xl border border-emergency/30 p-5">
             <h2 className="font-display font-semibold text-emergency">Danger zone — Delete account</h2>
             <p className="mt-1 text-xs text-muted">
-              Permanently deletes your HealthOS account, profile, documents, vitals, Care Circle links, donor listing, and push subscriptions.
+              Permanently deletes your HealthORE account, profile, documents, vitals, Care Circle links, donor listing, and push subscriptions.
             </p>
             <form onSubmit={handleDeleteAccount} className="mt-4 space-y-3">
               {user?.hasPassword && (
