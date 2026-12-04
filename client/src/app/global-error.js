@@ -13,6 +13,7 @@ export default function GlobalError({ error, reset }) {
       <body style={{ background: "#f4f6f9", color: "#0f172a", fontFamily: "system-ui, sans-serif" }}>
         <div style={{ maxWidth: 480, margin: "0 auto", padding: "96px 16px", textAlign: "center" }}>
           <div style={{ display: "inline-flex", alignItems: "center", gap: 10, marginBottom: 28, fontWeight: 700, fontSize: 18 }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/images/healthore-logo.png" alt="HealthORE" width={32} height={29} style={{ objectFit: "contain" }} />
             <span>Health<span style={{ color: "#0d9488" }}>ORE</span></span>
           </div>

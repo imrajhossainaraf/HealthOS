@@ -19,6 +19,8 @@ self.addEventListener("push", (event) => {
   const title = data.title || "HealthORE alert";
   const options = {
     body: data.body || "",
+    icon: "/images/icon-192.png",
+    badge: "/images/icon-192.png",
     tag: "healthos-alert",
     renotify: true,
     requireInteraction: true,
