@@ -308,6 +308,7 @@ export default function Landing() {
               alt=""
               width={160}
               height={119}
+              loading="eager"
               className="h-6 w-auto shrink-0"
             />
             <span className={`font-landing-headline text-[14.5px] font-semibold ${INK}`}>

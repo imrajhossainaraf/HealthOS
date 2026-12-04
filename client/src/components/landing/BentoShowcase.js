@@ -193,6 +193,7 @@ export default function BentoShowcase() {
                   alt="Adult daughter reviewing daily medication schedules with her elderly father"
                   width={960}
                   height={540}
+                  loading="eager"
                   className="h-60 w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-[1.03] md:h-[268px]"
                 />
                 <div className="absolute inset-x-3 bottom-3 flex items-center justify-between gap-2 rounded-xl border border-white/20 bg-slate-950/65 px-3 py-2 text-white backdrop-blur-md">
@@ -463,6 +464,7 @@ export default function BentoShowcase() {
                   alt="Modern bright medical clinic and 24-hour pharmacy reception"
                   width={960}
                   height={540}
+                  loading="eager"
                   className="h-64 w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-[1.03] lg:h-[290px]"
                 />
                 <div className="absolute bottom-3 left-3 rounded-full border border-white/20 bg-slate-950/65 px-3.5 py-1 text-[12px] font-medium text-white backdrop-blur-md">

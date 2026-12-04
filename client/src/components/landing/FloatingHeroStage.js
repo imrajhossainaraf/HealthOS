@@ -276,6 +276,7 @@ export default function FloatingHeroStage() {
                   alt="Family care circle check-in"
                   width={72}
                   height={72}
+                  loading="eager"
                   className="h-full w-full object-cover"
                 />
               </div>
@@ -349,6 +350,7 @@ function MedicalIdView() {
             alt="Rahim Chowdhury portrait"
             width={52}
             height={52}
+            loading="eager"
             className="h-13 w-13 shrink-0 rounded-2xl border border-slate-900/10 object-cover dark:border-white/12"
           />
           <div className="min-w-0">

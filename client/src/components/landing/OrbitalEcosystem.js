@@ -31,6 +31,20 @@ const MODULES = [
     href: "/emergency",
     cta: "Open Emergency Hub",
     Icon: Siren,
+    activeBg:
+      "radial-gradient(120% 100% at 0% 0%, rgba(244, 63, 94, 0.34) 0%, transparent 55%), radial-gradient(95% 90% at 100% 100%, rgba(99, 102, 241, 0.32) 0%, transparent 58%), linear-gradient(135deg, #270e1e 0%, #17122a 52%, #0f162a 100%)",
+    ghostBgLight:
+      "linear-gradient(135deg, rgba(255, 241, 244, 0.94) 0%, rgba(238, 240, 255, 0.92) 100%)",
+    ghostBgDark:
+      "linear-gradient(135deg, rgba(46, 18, 34, 0.9) 0%, rgba(22, 20, 44, 0.88) 100%)",
+    hubBg: "linear-gradient(135deg, #e11d48 0%, #7c3aed 100%)",
+    connectorBg: "linear-gradient(90deg, rgba(244, 63, 94, 0.85), rgba(129, 140, 248, 0.85))",
+    ambientGlow:
+      "radial-gradient(circle, rgba(244, 63, 94, 0.28), rgba(99, 102, 241, 0.2) 52%, transparent 74%)",
+    accentText: "text-rose-300",
+    dotColor: "#f43f5e",
+    borderColor: "rgba(251, 113, 133, 0.32)",
+    chipClass: "border-rose-300/20 bg-rose-400/12 text-rose-100",
   },
   {
     id: "medical-id",
@@ -43,6 +57,20 @@ const MODULES = [
     href: "/login",
     cta: "Create Medical ID",
     Icon: QrCode,
+    activeBg:
+      "radial-gradient(120% 100% at 0% 0%, rgba(20, 184, 166, 0.36) 0%, transparent 56%), radial-gradient(95% 90% at 100% 100%, rgba(56, 189, 248, 0.3) 0%, transparent 58%), linear-gradient(135deg, #0a292b 0%, #0d1d34 52%, #13162c 100%)",
+    ghostBgLight:
+      "linear-gradient(135deg, rgba(235, 253, 250, 0.94) 0%, rgba(236, 246, 255, 0.92) 100%)",
+    ghostBgDark:
+      "linear-gradient(135deg, rgba(13, 44, 46, 0.9) 0%, rgba(16, 30, 54, 0.88) 100%)",
+    hubBg: "linear-gradient(135deg, #0d9488 0%, #0284c7 100%)",
+    connectorBg: "linear-gradient(90deg, rgba(20, 184, 166, 0.9), rgba(56, 189, 248, 0.85))",
+    ambientGlow:
+      "radial-gradient(circle, rgba(20, 184, 166, 0.3), rgba(56, 189, 248, 0.2) 52%, transparent 74%)",
+    accentText: "text-teal-300",
+    dotColor: "#14b8a6",
+    borderColor: "rgba(45, 212, 191, 0.32)",
+    chipClass: "border-teal-300/20 bg-teal-400/12 text-teal-100",
   },
   {
     id: "family-circle",
@@ -55,6 +83,20 @@ const MODULES = [
     href: "/login",
     cta: "Set Up Care Circle",
     Icon: UsersRound,
+    activeBg:
+      "radial-gradient(120% 100% at 0% 0%, rgba(129, 140, 248, 0.38) 0%, transparent 56%), radial-gradient(95% 90% at 100% 100%, rgba(20, 184, 166, 0.28) 0%, transparent 58%), linear-gradient(135deg, #1a1642 0%, #20163b 50%, #0e2030 100%)",
+    ghostBgLight:
+      "linear-gradient(135deg, rgba(241, 240, 255, 0.94) 0%, rgba(235, 250, 252, 0.92) 100%)",
+    ghostBgDark:
+      "linear-gradient(135deg, rgba(30, 25, 68, 0.9) 0%, rgba(18, 34, 52, 0.88) 100%)",
+    hubBg: "linear-gradient(135deg, #6366f1 0%, #0d9488 100%)",
+    connectorBg: "linear-gradient(90deg, rgba(129, 140, 248, 0.9), rgba(45, 212, 191, 0.85))",
+    ambientGlow:
+      "radial-gradient(circle, rgba(129, 140, 248, 0.3), rgba(20, 184, 166, 0.2) 52%, transparent 74%)",
+    accentText: "text-indigo-300",
+    dotColor: "#818cf8",
+    borderColor: "rgba(165, 180, 252, 0.32)",
+    chipClass: "border-indigo-300/20 bg-indigo-400/14 text-indigo-100",
   },
   {
     id: "care-finder",
@@ -67,6 +109,20 @@ const MODULES = [
     href: "/login",
     cta: "Explore Care Finder",
     Icon: Hospital,
+    activeBg:
+      "radial-gradient(120% 100% at 0% 0%, rgba(56, 189, 248, 0.36) 0%, transparent 56%), radial-gradient(95% 90% at 100% 100%, rgba(16, 185, 129, 0.28) 0%, transparent 58%), linear-gradient(135deg, #0b2342 0%, #0d2b3a 52%, #0e1828 100%)",
+    ghostBgLight:
+      "linear-gradient(135deg, rgba(235, 247, 255, 0.94) 0%, rgba(236, 253, 246, 0.92) 100%)",
+    ghostBgDark:
+      "linear-gradient(135deg, rgba(14, 38, 66, 0.9) 0%, rgba(14, 44, 52, 0.88) 100%)",
+    hubBg: "linear-gradient(135deg, #0284c7 0%, #10b981 100%)",
+    connectorBg: "linear-gradient(90deg, rgba(56, 189, 248, 0.9), rgba(52, 211, 153, 0.85))",
+    ambientGlow:
+      "radial-gradient(circle, rgba(56, 189, 248, 0.3), rgba(16, 185, 129, 0.18) 52%, transparent 74%)",
+    accentText: "text-sky-300",
+    dotColor: "#38bdf8",
+    borderColor: "rgba(125, 211, 252, 0.32)",
+    chipClass: "border-sky-300/20 bg-sky-400/12 text-sky-100",
   },
   {
     id: "blood-network",
@@ -79,6 +135,20 @@ const MODULES = [
     href: "/login",
     cta: "Join Blood Network",
     Icon: Droplet,
+    activeBg:
+      "radial-gradient(120% 100% at 0% 0%, rgba(225, 29, 72, 0.36) 0%, transparent 56%), radial-gradient(95% 90% at 100% 100%, rgba(245, 158, 11, 0.24) 0%, transparent 58%), linear-gradient(135deg, #320f1e 0%, #22132e 52%, #131628 100%)",
+    ghostBgLight:
+      "linear-gradient(135deg, rgba(255, 241, 245, 0.94) 0%, rgba(255, 248, 235, 0.92) 100%)",
+    ghostBgDark:
+      "linear-gradient(135deg, rgba(54, 18, 34, 0.9) 0%, rgba(34, 21, 48, 0.88) 100%)",
+    hubBg: "linear-gradient(135deg, #e11d48 0%, #d97706 100%)",
+    connectorBg: "linear-gradient(90deg, rgba(244, 63, 94, 0.9), rgba(251, 191, 36, 0.8))",
+    ambientGlow:
+      "radial-gradient(circle, rgba(225, 29, 72, 0.28), rgba(245, 158, 11, 0.16) 52%, transparent 74%)",
+    accentText: "text-rose-300",
+    dotColor: "#fb7185",
+    borderColor: "rgba(251, 113, 133, 0.32)",
+    chipClass: "border-rose-300/20 bg-rose-400/12 text-rose-100",
   },
   {
     id: "care-vault",
@@ -91,6 +161,20 @@ const MODULES = [
     href: "/login",
     cta: "Open Care Vault",
     Icon: Sparkles,
+    activeBg:
+      "radial-gradient(120% 100% at 0% 0%, rgba(16, 185, 129, 0.34) 0%, transparent 56%), radial-gradient(95% 90% at 100% 100%, rgba(139, 92, 246, 0.34) 0%, transparent 58%), linear-gradient(135deg, #0b2d24 0%, #10203a 52%, #1d1439 100%)",
+    ghostBgLight:
+      "linear-gradient(135deg, rgba(235, 253, 246, 0.94) 0%, rgba(243, 240, 255, 0.92) 100%)",
+    ghostBgDark:
+      "linear-gradient(135deg, rgba(14, 48, 39, 0.9) 0%, rgba(28, 22, 58, 0.88) 100%)",
+    hubBg: "linear-gradient(135deg, #10b981 0%, #7c3aed 100%)",
+    connectorBg: "linear-gradient(90deg, rgba(52, 211, 153, 0.9), rgba(167, 139, 250, 0.85))",
+    ambientGlow:
+      "radial-gradient(circle, rgba(16, 185, 129, 0.28), rgba(139, 92, 246, 0.22) 52%, transparent 74%)",
+    accentText: "text-emerald-300",
+    dotColor: "#34d399",
+    borderColor: "rgba(52, 211, 153, 0.32)",
+    chipClass: "border-emerald-300/20 bg-emerald-400/12 text-emerald-100",
   },
 ];
 
@@ -122,14 +206,13 @@ export default function OrbitalEcosystem() {
     ) {
       return;
     }
-    const id = window.setInterval(next, 4800);
+    const id = window.setInterval(next, 4600);
     return () => window.clearInterval(id);
   }, [paused, hovering, next]);
 
   const activeModule = MODULES[active];
-  const prevIndex = (active - 1 + MODULES.length) % MODULES.length;
-  const nextIndex = (active + 1) % MODULES.length;
   const wheelAngle = active * -(360 / MODULES.length);
+  const ORBIT_RADIUS = 232;
 
   return (
     <section id="ecosystem" className="scroll-mt-28 py-24 lg:py-32">
@@ -140,26 +223,24 @@ export default function OrbitalEcosystem() {
           description="Select any pillar on the orbital dial to inspect how HealthOS connects daily family routines with real-time emergency dispatch."
         />
 
-        {/* ===== Orbital Arc Wheel + Horizontal Connector + Depth-Blurred Card Stack ===== */}
+        {/* ===== Tall Showcase Vessel: Orbital Arc Wheel + Connector + 3D Depth-Blurred Stack ===== */}
         <div
           onMouseEnter={() => setHovering(true)}
           onMouseLeave={() => setHovering(false)}
-          className="gsap-orbit-stage relative mt-14 overflow-hidden rounded-[32px] border border-slate-900/[0.08] bg-white/75 px-5 py-10 shadow-[0_28px_70px_-34px_rgba(10,13,20,0.16)] backdrop-blur-2xl sm:px-8 lg:min-h-[500px] lg:px-10 lg:py-12 dark:border-white/[0.08] dark:bg-[#0c0e14]/85 dark:shadow-[0_36px_90px_-32px_rgba(0,0,0,0.92)]"
+          className="gsap-orbit-stage relative mt-14 overflow-hidden rounded-[32px] border border-slate-900/[0.08] bg-white/80 px-5 py-10 shadow-[0_32px_80px_-34px_rgba(10,13,20,0.16)] backdrop-blur-2xl sm:px-8 lg:px-10 lg:py-12 dark:border-white/[0.09] dark:bg-[#0b0d14]/88 dark:shadow-[0_40px_100px_-32px_rgba(0,0,0,0.92)]"
         >
-          {/* Subtle architectural top specular hairline */}
+          {/* Dynamic module-tinted top specular edge */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-teal-500/35 to-transparent dark:via-white/20"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] opacity-85 transition-opacity duration-500"
+            style={{ background: activeModule.connectorBg }}
           />
 
-          {/* Subtle ambient radial glow centered on the orbital hub */}
+          {/* Smooth color-shifting ambient orb anchored to the orbital wheel */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 -left-24 h-[440px] w-[440px] -translate-y-1/2 rounded-full opacity-55 blur-[100px] dark:opacity-35"
-            style={{
-              background:
-                "radial-gradient(circle, rgba(20, 184, 166, 0.24), rgba(99, 102, 241, 0.14) 52%, transparent 74%)",
-            }}
+            className="pointer-events-none absolute top-1/2 -left-24 h-[520px] w-[520px] -translate-y-1/2 rounded-full opacity-70 blur-[110px] transition-[background] duration-700 dark:opacity-55"
+            style={{ background: activeModule.ambientGlow }}
           />
 
           {/* Mobile / Tablet Compact Pillar Selector (< lg) */}
@@ -171,10 +252,11 @@ export default function OrbitalEcosystem() {
                   key={mod.id}
                   type="button"
                   onClick={() => setActive(idx)}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-medium transition-colors ${
+                  style={isSelected ? { background: mod.hubBg } : undefined}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-medium transition-[background-color,border-color,color] duration-200 ${
                     isSelected
-                      ? "border-slate-950 bg-slate-950 text-white dark:border-teal-400/50 dark:bg-teal-500 dark:text-slate-950"
-                      : "border-slate-900/10 bg-white/70 text-slate-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300"
+                      ? "border-transparent text-white shadow-sm"
+                      : "border-slate-900/10 bg-white/75 text-slate-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300"
                   }`}
                 >
                   <mod.Icon className="h-3.5 w-3.5" />
@@ -185,183 +267,274 @@ export default function OrbitalEcosystem() {
           </div>
 
           <div className="relative grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-0">
-            {/* ===== Left: Sculptural Half-Orbital Arc Wheel (Desktop lg+) ===== */}
-            <div className="relative hidden h-[410px] items-center lg:col-span-5 lg:flex">
-              {/* Outer rotating concentric orbital dial emerging gracefully from the left edge */}
-              <div className="relative -left-44 h-[380px] w-[380px] shrink-0">
-                {/* Rotating subtle dashed technical ring */}
+            {/* ===== Left: True Continuous-Motion Orbital Arc Wheel (Desktop lg+) ===== */}
+            <div className="relative hidden h-[620px] items-center lg:col-span-5 lg:flex">
+              {/* Large sculptural concentric orbital dial emerging gracefully from left edge */}
+              <div className="relative -left-[240px] h-[464px] w-[464px] shrink-0">
+                {/* Rotating technical precision ring */}
                 <div
                   aria-hidden="true"
-                  className="absolute inset-0 rounded-full border border-slate-900/[0.09] transition-transform duration-700 ease-[cubic-bezier(0.23,1,0.32,1)] dark:border-white/[0.1]"
+                  className="absolute inset-0 rounded-full border border-slate-900/[0.1] transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] dark:border-white/[0.12]"
                   style={{
                     transform: `rotate(${wheelAngle}deg)`,
                     background:
-                      "radial-gradient(circle at 50% 50%, transparent 56%, rgba(20, 184, 166, 0.05) 78%, rgba(20, 184, 166, 0.11) 100%)",
+                      "radial-gradient(circle at 50% 50%, transparent 56%, rgba(20, 184, 166, 0.05) 78%, rgba(99, 102, 241, 0.1) 100%)",
                   }}
                 >
-                  {/* 6 crisp orbital tick dots distributed symmetrically around the rotating ring */}
                   {MODULES.map((mod, idx) => {
                     const deg = idx * (360 / MODULES.length);
                     return (
                       <span
                         key={mod.id}
                         style={{
-                          transform: `rotate(${deg}deg) translateX(190px)`,
+                          transform: `rotate(${deg}deg) translateX(${ORBIT_RADIUS}px)`,
+                          backgroundColor: mod.dotColor,
                         }}
-                        className="absolute top-1/2 left-1/2 -mt-1 -ml-1 h-2 w-2 rounded-full bg-teal-600/35 dark:bg-teal-400/40"
+                        className="absolute top-1/2 left-1/2 -mt-1 -ml-1 h-2 w-2 rounded-full opacity-55"
                       />
                     );
                   })}
                 </div>
 
-                {/* Inner luminous pearl/obsidian disc */}
+                {/* Inner luminous pearl/obsidian dial face */}
                 <div
                   aria-hidden="true"
-                  className="absolute inset-[56px] rounded-full border border-slate-900/[0.07] bg-white/90 shadow-[inset_0_0_40px_rgba(15,23,42,0.04)] dark:border-white/[0.08] dark:bg-[#090b10]"
+                  className="absolute inset-[68px] rounded-full border border-slate-900/[0.07] bg-white/95 shadow-[inset_0_0_48px_rgba(15,23,42,0.05)] dark:border-white/[0.09] dark:bg-[#080a10]"
                 />
 
-                {/* Previous Orbital Rim Pill (Top of Arc) */}
-                <button
-                  type="button"
-                  onClick={() => setActive(prevIndex)}
-                  className="group absolute top-4 left-[236px] z-20 inline-flex items-center gap-2 rounded-full border border-slate-900/[0.09] bg-white/90 px-3.5 py-1.5 text-[12px] font-medium whitespace-nowrap text-slate-600 shadow-xs transition-[transform,border-color,color] duration-200 hover:-translate-y-0.5 hover:border-teal-600/40 hover:text-slate-950 dark:border-white/[0.1] dark:bg-[#131722] dark:text-slate-300 dark:hover:border-teal-400/40 dark:hover:text-white"
-                >
-                  <span className="h-1.5 w-1.5 rounded-full bg-slate-400 transition-colors group-hover:bg-teal-500" />
-                  <span>{MODULES[prevIndex].short}</span>
-                </button>
-
-                {/* Active Orbital Meridian Hub (Locked on the horizontal connector) */}
-                <div className="absolute top-1/2 right-[-26px] z-30 flex -translate-y-1/2 items-center">
-                  <div className="relative flex h-13 w-13 items-center justify-center rounded-2xl border border-teal-500/35 bg-slate-950 text-white shadow-[0_12px_30px_-8px_rgba(12,140,128,0.55)] dark:border-teal-400/40 dark:bg-teal-500 dark:text-slate-950">
-                    <activeModule.Icon className="h-5.5 w-5.5" strokeWidth={2.1} />
-                  </div>
-                </div>
-
-                {/* Next Orbital Rim Pill (Bottom of Arc) */}
-                <button
-                  type="button"
-                  onClick={() => setActive(nextIndex)}
-                  className="group absolute bottom-4 left-[236px] z-20 inline-flex items-center gap-2 rounded-full border border-slate-900/[0.09] bg-white/90 px-3.5 py-1.5 text-[12px] font-medium whitespace-nowrap text-slate-600 shadow-xs transition-[transform,border-color,color] duration-200 hover:translate-y-0.5 hover:border-teal-600/40 hover:text-slate-950 dark:border-white/[0.1] dark:bg-[#131722] dark:text-slate-300 dark:hover:border-teal-400/40 dark:hover:text-white"
-                >
-                  <span className="h-1.5 w-1.5 rounded-full bg-slate-400 transition-colors group-hover:bg-teal-500" />
-                  <span>{MODULES[nextIndex].short}</span>
-                </button>
-              </div>
-
-              {/* Crisp 1px Horizontal Connector Line from Active Orbital Hub to Focal Card */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 left-[230px] right-0 z-10 flex -translate-y-1/2 items-center"
-              >
-                <div className="h-px w-full bg-gradient-to-r from-teal-600/65 via-teal-500/40 to-teal-500/65 dark:from-teal-400/75 dark:via-teal-400/35 dark:to-teal-400/75" />
-                <span className="h-2 w-2 shrink-0 rounded-full bg-teal-600 dark:bg-teal-400" />
-              </div>
-            </div>
-
-            {/* ===== Right: 3D Depth-Stacked Vertical Card Deck (prev blurred above, active sharp center, next blurred below) ===== */}
-            <div className="relative flex min-h-[340px] items-center justify-center lg:col-span-7 lg:min-h-[410px]">
-              <div className="relative h-[320px] w-full max-w-[560px] sm:h-[300px] lg:h-[380px]">
+                {/* All 6 Orbital Nodes physically glide along the circular arc */}
                 {MODULES.map((mod, idx) => {
                   const offset = getCircularOffset(idx, active, MODULES.length);
                   const abs = Math.abs(offset);
                   const isCenter = offset === 0;
+                  const angleDeg = offset * 44;
+                  const rad = (angleDeg * Math.PI) / 180;
+                  const x = Math.cos(rad) * ORBIT_RADIUS;
+                  const y = Math.sin(rad) * ORBIT_RADIUS;
 
-                  // Only render prev (-1), active (0), and next (+1) for ultra-clean depth stack
-                  if (abs > 1) return null;
+                  const visible = abs <= 1;
+                  const nodeOpacity = isCenter ? 1 : abs === 1 ? 0.96 : 0;
 
-                  const translateY = isCenter ? 0 : offset * 124;
-                  const scale = isCenter ? 1 : 0.91;
-                  const opacity = isCenter ? 1 : 0.34;
-                  const zIndex = isCenter ? 30 : 10;
+                  return (
+                    <button
+                      key={mod.id}
+                      type="button"
+                      tabIndex={visible ? 0 : -1}
+                      aria-hidden={!visible}
+                      aria-label={`Select ${mod.title}`}
+                      onClick={() => setActive(idx)}
+                      style={{
+                        transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%) scale(${isCenter ? 1 : abs === 1 ? 0.95 : 0.78})`,
+                        opacity: nodeOpacity,
+                        pointerEvents: visible ? "auto" : "none",
+                        zIndex: isCenter ? 30 : abs === 1 ? 20 : 5,
+                      }}
+                      className="absolute top-1/2 left-1/2 transition-[transform,opacity] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none"
+                    >
+                      {isCenter ? (
+                        <span
+                          style={{ background: mod.hubBg }}
+                          className="flex h-14 w-14 items-center justify-center rounded-2xl border border-white/25 text-white shadow-[0_16px_38px_-10px_rgba(12,140,128,0.65)]"
+                        >
+                          <mod.Icon className="h-6 w-6" strokeWidth={2.1} />
+                        </span>
+                      ) : (
+                        <span className="inline-flex translate-x-[54%] items-center gap-2 rounded-full border border-slate-900/[0.1] bg-white/95 px-3.5 py-1.5 text-[12px] font-medium whitespace-nowrap text-slate-700 shadow-xs transition-[border-color,color,transform] duration-200 hover:border-slate-900/25 hover:text-slate-950 dark:border-white/[0.12] dark:bg-[#131724] dark:text-slate-200 dark:hover:border-white/25 dark:hover:text-white">
+                          <span
+                            className="h-2 w-2 shrink-0 rounded-full"
+                            style={{ backgroundColor: mod.dotColor }}
+                          />
+                          <span>{mod.short}</span>
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Dynamic Gradient 1px Horizontal Connector Line from Active Orbital Hub to Focal Card */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-[248px] -right-6 z-10 flex -translate-y-1/2 items-center"
+              >
+                <div
+                  className="h-[1.5px] w-full transition-[background] duration-500"
+                  style={{ background: activeModule.connectorBg }}
+                />
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-full shadow-sm transition-colors duration-500"
+                  style={{ backgroundColor: activeModule.dotColor }}
+                />
+              </div>
+            </div>
+
+            {/* ===== Right: Tall 3D Vertical Depth-Blurred Card Deck ===== */}
+            <div className="relative flex items-center justify-center lg:col-span-7">
+              <div
+                className="relative h-[540px] w-full max-w-[590px] sm:h-[580px] lg:h-[620px]"
+                style={{
+                  perspective: "1300px",
+                  maskImage:
+                    "linear-gradient(to bottom, transparent 0%, #000 10%, #000 90%, transparent 100%)",
+                  WebkitMaskImage:
+                    "linear-gradient(to bottom, transparent 0%, #000 10%, #000 90%, transparent 100%)",
+                }}
+              >
+                {MODULES.map((mod, idx) => {
+                  const offset = getCircularOffset(idx, active, MODULES.length);
+                  const abs = Math.abs(offset);
+                  const isCenter = offset === 0;
+                  const isAdjacent = abs === 1;
+
+                  // Tall vertical separation so BOTH background blurred cards are generously visible!
+                  const translateY = isCenter
+                    ? 0
+                    : isAdjacent
+                    ? offset * 212
+                    : offset * 340;
+                  const translateZ = isCenter ? 48 : isAdjacent ? -36 : -120;
+                  const rotateX = isCenter ? 0 : isAdjacent ? offset * -9 : offset * -16;
+                  const scale = isCenter ? 1 : isAdjacent ? 0.91 : 0.82;
+                  const opacity = isCenter ? 1 : isAdjacent ? 0.68 : 0;
+                  const blurPx = isCenter ? 0 : isAdjacent ? 2.2 : 6;
+                  const zIndex = isCenter ? 30 : isAdjacent ? 20 : 5;
 
                   return (
                     <div
                       key={mod.id}
                       onClick={() => {
-                        if (!isCenter) setActive(idx);
+                        if (isAdjacent) setActive(idx);
                       }}
+                      aria-hidden={!isCenter}
                       style={{
-                        transform: `translate3d(0, ${translateY}px, 0) scale(${scale})`,
+                        transform: `translate3d(0, ${translateY}px, ${translateZ}px) rotateX(${rotateX}deg) scale(${scale})`,
                         opacity,
                         zIndex,
-                        filter: isCenter ? "none" : "blur(2.5px)",
+                        filter: blurPx > 0 ? `blur(${blurPx}px)` : "none",
+                        pointerEvents: isCenter || isAdjacent ? "auto" : "none",
+                        borderColor: isCenter ? mod.borderColor : undefined,
                       }}
-                      className={`absolute inset-x-0 top-1/2 -translate-y-1/2 rounded-[24px] border p-6 transition-[transform,opacity,filter,border-color] duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] sm:p-7 ${
+                      className={`absolute inset-x-0 top-1/2 -translate-y-1/2 overflow-hidden rounded-[26px] border transition-[transform,opacity,filter,border-color] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                         isCenter
-                          ? "border-slate-900/[0.12] bg-slate-950 text-white shadow-[0_28px_70px_-24px_rgba(10,13,20,0.45)] dark:border-teal-400/25 dark:bg-[#131724] dark:shadow-[0_32px_80px_-22px_rgba(0,0,0,0.92)]"
-                          : "cursor-pointer border-slate-900/[0.08] bg-white/90 text-slate-900 dark:border-white/[0.08] dark:bg-[#10131d] dark:text-slate-100"
+                          ? "text-white shadow-[0_36px_90px_-24px_rgba(7,8,12,0.65)]"
+                          : "cursor-pointer border-slate-900/[0.09] text-slate-900 shadow-[0_18px_42px_-20px_rgba(10,13,20,0.16)] dark:border-white/[0.1] dark:text-slate-100"
                       }`}
                     >
-                      <div className="flex items-start justify-between gap-4">
-                        <div>
+                      {/* Multi-tone layered gradient background (distinct per clinical system!) */}
+                      {isCenter ? (
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0"
+                          style={{ background: mod.activeBg }}
+                        />
+                      ) : (
+                        <>
+                          <div
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-0 dark:hidden"
+                            style={{ background: mod.ghostBgLight }}
+                          />
+                          <div
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-0 hidden dark:block"
+                            style={{ background: mod.ghostBgDark }}
+                          />
+                        </>
+                      )}
+
+                      {/* Crisp inner specular top highlight */}
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/35 to-transparent"
+                      />
+
+                      <div className="relative z-10 p-6 sm:p-7">
+                        <div className="flex items-start justify-between gap-4">
+                          <div>
+                            <span
+                              className={`${MONO} block text-[11px] font-medium ${
+                                isCenter
+                                  ? mod.accentText
+                                  : "text-slate-600 dark:text-slate-300"
+                              }`}
+                            >
+                              {String(idx + 1).padStart(2, "0")} /{" "}
+                              {String(MODULES.length).padStart(2, "0")} · {mod.count}
+                            </span>
+                            <h3
+                              className={`mt-1.5 font-landing-headline text-[21px] leading-[1.2] font-semibold tracking-[-0.025em] sm:text-[24px] ${
+                                isCenter ? "text-white" : "text-slate-900 dark:text-white"
+                              }`}
+                            >
+                              {mod.title}
+                            </h3>
+                          </div>
+
                           <span
-                            className={`${MONO} block text-[11px] font-medium ${
+                            style={isCenter ? { background: mod.hubBg } : undefined}
+                            className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${
                               isCenter
-                                ? "text-teal-300 dark:text-teal-400"
-                                : "text-slate-500 dark:text-slate-400"
+                                ? "border-white/25 text-white shadow-md"
+                                : "border-slate-900/10 bg-white/80 text-slate-700 dark:border-white/12 dark:bg-white/[0.08] dark:text-slate-200"
                             }`}
                           >
-                            {String(idx + 1).padStart(2, "0")} / {String(MODULES.length).padStart(2, "0")} · {mod.count}
+                            <mod.Icon className="h-5 w-5" />
                           </span>
-                          <h3
-                            className={`mt-1.5 font-landing-headline text-[21px] leading-[1.2] font-semibold tracking-[-0.025em] sm:text-[24px] ${
-                              isCenter ? "text-white" : "text-slate-900 dark:text-white"
-                            }`}
-                          >
-                            {mod.title}
-                          </h3>
                         </div>
 
-                        <span
-                          className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${
-                            isCenter
-                              ? "border-white/15 bg-white/[0.08] text-teal-300"
-                              : "border-slate-900/10 bg-slate-100 text-slate-600 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-300"
+                        <p
+                          className={`mt-3 text-[14px] leading-[1.6] ${
+                            isCenter ? "text-slate-200/90" : "text-slate-600 dark:text-slate-300"
                           }`}
                         >
-                          <mod.Icon className="h-4.5 w-4.5" />
-                        </span>
-                      </div>
+                          {mod.summary}
+                        </p>
 
-                      <p
-                        className={`mt-3 text-[14px] leading-[1.6] ${
-                          isCenter ? "text-slate-300" : "text-slate-500 dark:text-slate-400"
-                        }`}
-                      >
-                        {mod.summary}
-                      </p>
+                        {/* Multi-tone accented capability chips */}
+                        <div className="mt-5 flex flex-wrap gap-2">
+                          {mod.chips.map((chip) => (
+                            <span
+                              key={chip}
+                              className={`inline-flex items-center rounded-lg border px-2.5 py-1 text-[12px] font-medium ${
+                                isCenter
+                                  ? mod.chipClass
+                                  : "border-slate-900/10 bg-white/75 text-slate-700 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-200"
+                              }`}
+                            >
+                              {chip}
+                            </span>
+                          ))}
+                        </div>
 
-                      {/* Crisp capability tag grid (inspired by Image 3's clean pill rows) */}
-                      <div className="mt-5 flex flex-wrap gap-2">
-                        {mod.chips.map((chip) => (
-                          <span
-                            key={chip}
-                            className={`inline-flex items-center rounded-lg border px-2.5 py-1 text-[12px] font-medium ${
-                              isCenter
-                                ? "border-white/12 bg-white/[0.07] text-slate-100"
-                                : "border-slate-900/8 bg-slate-100 text-slate-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300"
-                            }`}
-                          >
-                            {chip}
-                          </span>
-                        ))}
-                      </div>
-
-                      {isCenter && (
-                        <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-4">
+                        <div
+                          className={`mt-5 flex items-center justify-between border-t pt-4 ${
+                            isCenter
+                              ? "border-white/14"
+                              : "border-slate-900/[0.08] dark:border-white/10"
+                          }`}
+                        >
                           <Link
                             href={mod.href}
-                            className="inline-flex items-center gap-1 text-[13px] font-medium text-teal-300 transition-colors hover:text-teal-200"
+                            tabIndex={isCenter ? 0 : -1}
+                            className={`inline-flex items-center gap-1 text-[13px] font-medium transition-colors ${
+                              isCenter
+                                ? `${mod.accentText} hover:text-white`
+                                : "text-slate-700 dark:text-slate-300"
+                            }`}
                           >
                             <span>{mod.cta}</span>
                             <ChevronRight className="h-4 w-4" />
                           </Link>
 
-                          <span className={`${MONO} text-[11px] text-slate-400`}>
+                          <span
+                            className={`${MONO} text-[11px] ${
+                              isCenter ? "text-slate-300/80" : "text-slate-500 dark:text-slate-400"
+                            }`}
+                          >
                             HealthOS Core Graph
                           </span>
                         </div>
-                      )}
+                      </div>
                     </div>
                   );
                 })}
@@ -370,7 +543,7 @@ export default function OrbitalEcosystem() {
           </div>
 
           {/* Minimal Bottom Control Bar */}
-          <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-slate-900/[0.07] pt-5 dark:border-white/[0.07]">
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-slate-900/[0.07] pt-5 dark:border-white/[0.07]">
             <div className="flex items-center gap-1.5">
               {MODULES.map((mod, idx) => (
                 <button
@@ -379,9 +552,10 @@ export default function OrbitalEcosystem() {
                   onClick={() => setActive(idx)}
                   aria-label={`Select ${mod.title}`}
                   aria-current={idx === active ? "true" : undefined}
+                  style={idx === active ? { backgroundColor: mod.dotColor } : undefined}
                   className={`h-1.5 rounded-full transition-[width,background-color] duration-300 ${
                     idx === active
-                      ? "w-8 bg-slate-950 dark:bg-teal-400"
+                      ? "w-8"
                       : "w-1.5 bg-slate-300 hover:bg-slate-500 dark:bg-white/20 dark:hover:bg-white/40"
                   }`}
                 />
