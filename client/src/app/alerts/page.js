@@ -1,10 +1,11 @@
 "use client";
 
-import { Bell } from "lucide-react";
+import { Radio } from "lucide-react";
 import NetworkAlerts from "@/components/NetworkAlerts";
 import MapView from "@/components/MapView";
 import { useBeaconContext } from "@/lib/beacon";
 import { useLocation } from "@/lib/location";
+import { PageHeader, PanelHeader, StatusBadge } from "@/components/ui/WorkspacePrimitives";
 
 /**
  * Active Alerts — a dedicated, network-wide view of every live SOS. Shares the
@@ -25,35 +26,42 @@ export default function AlertsPage() {
   }));
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h1 className="flex items-center gap-2.5 font-display text-3xl font-bold">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-emergency/10 text-emergency">
-              <Bell className="h-5 w-5" />
-            </span>
-            Active Alerts
-          </h1>
-          <p className="mt-1 text-muted">
-            Live emergencies across the network. Tap <b>Respond</b> to let them know help is coming.
-          </p>
-        </div>
-        <span className={`flex items-center gap-1.5 text-sm ${connected ? "text-success" : "text-muted"}`}>
-          <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: connected ? "#059669" : "#64748b" }} />
-          {connected ? "Live" : "Offline"}
-        </span>
-      </div>
+    <div className="mx-auto max-w-[1120px] px-4 py-7 sm:px-6">
+      <PageHeader
+        title="Live Network Alerts"
+        meta={
+          <StatusBadge tone={connected ? "emerald" : "neutral"} dot mono>
+            {connected ? "Live" : "Offline"}
+          </StatusBadge>
+        }
+        description="Real-time SOS emergencies across your community network. Tap Respond to notify the caller and nearby volunteers that help is on the way."
+      />
 
-      {/* Map of all active alerts */}
-      <section className="mt-6 overflow-hidden rounded-2xl">
-        <MapView you={coords} center={center} markers={markers} height="320px" />
+      <section className="app-panel mt-6 p-6">
+        <PanelHeader
+          icon={Radio}
+          iconTone="purple"
+          title="Live Incident Map"
+          subtitle="Blue pins indicate responded alerts; crimson pins await nearest volunteer."
+          action={
+            <StatusBadge tone={recentAlerts.length > 0 ? "rose" : "blue"} dot mono>
+              {recentAlerts.length} active
+            </StatusBadge>
+          }
+        />
+        <div className="overflow-hidden rounded-2xl border border-black/[0.08] dark:border-white/[0.09]">
+          <MapView you={coords} center={center} markers={markers} height="340px" />
+        </div>
       </section>
 
-      {/* Live list with Respond + Map */}
       <section className="mt-6">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="font-display text-xl font-semibold">In the last 6 hours</h2>
-          <span className="text-xs text-muted">{recentAlerts.length} active</span>
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="font-landing-headline text-[16.5px] font-semibold tracking-[-0.02em] text-zinc-950 dark:text-white">
+            Last 6 Hours
+          </h2>
+          <StatusBadge tone="purple" mono>
+            {recentAlerts.length} active
+          </StatusBadge>
         </div>
         <NetworkAlerts limit={50} />
       </section>

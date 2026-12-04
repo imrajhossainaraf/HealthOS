@@ -4,15 +4,22 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  Activity,
   AlertTriangle,
   Bell,
   CheckCircle2,
   Cloud,
+  Database,
   Download,
+  Droplet,
   Globe,
+  KeyRound,
+  LogOut,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
   Upload,
+  UsersRound,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { userApi, vitalsApi } from "@/lib/api";
@@ -24,6 +31,12 @@ import {
   writeStorage,
   clearAllHealthStorage,
 } from "@/lib/storage";
+import {
+  MetricTile,
+  PageHeader,
+  PanelHeader,
+  StatusBadge,
+} from "@/components/ui/WorkspacePrimitives";
 
 const ALLOWED_IMPORT_KEYS = new Set([
   ...Object.values(KEYS),
@@ -131,7 +144,9 @@ export default function AccountPage() {
   };
 
   const clearLocalOnly = () => {
-    if (!confirm("Clear HealthORE cache on this browser? Your cloud account data stays safe.")) return;
+    if (!confirm("Clear HealthORE cache on this browser? Your cloud account data stays safe.")) {
+      return;
+    }
     clearAllHealthStorage();
     setMsg({ tone: "success", text: "Local browser cache cleared (cloud data preserved)." });
   };
@@ -166,159 +181,219 @@ export default function AccountPage() {
 
   const ent = planState?.entitlements;
   const usage = planState?.usage;
+  const initials =
+    (user?.name || user?.email || "H")
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((p) => p[0]?.toUpperCase() || "")
+      .join("") || "H";
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
-      <h1 className="font-display text-3xl font-bold">Account &amp; Security</h1>
+    <div className="mx-auto max-w-[820px] px-4 py-7 sm:px-6">
+      <PageHeader
+        title="Account & Security"
+        description="Manage your HealthORE identity, bilingual preferences, encrypted backups, and security controls."
+      />
 
       {/* Identity */}
-      <section className="glass mt-6 rounded-2xl p-5">
+      <section className="app-panel mt-6 p-5">
         {status === "authed" ? (
-          <>
-            <p className="text-sm text-muted">Signed in as</p>
-            <p className="font-display text-lg font-semibold">{user?.name || "—"}</p>
-            <p className="text-sm text-muted">{user?.email}</p>
-            <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-success/40 bg-success/10 px-3 py-1 text-xs font-medium text-success">
-              <Cloud className="h-3.5 w-3.5" /> Syncing to your account
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5">
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-violet-600 font-landing-headline text-[16px] font-semibold text-white">
+                {initials}
+              </span>
+              <div>
+                <p className="font-landing-headline text-[16.5px] font-semibold text-zinc-950 dark:text-white">
+                  {user?.name || "HealthORE Member"}
+                </p>
+                <p className="app-mono text-[12px] text-zinc-500 dark:text-zinc-400">
+                  {user?.email}
+                </p>
+                <div className="mt-2">
+                  <StatusBadge tone="blue" dot>
+                    <Cloud className="h-3 w-3" /> Syncing to your account
+                  </StatusBadge>
+                </div>
+              </div>
             </div>
-            <div className="mt-4">
-              <button
-                type="button"
-                onClick={logout}
-                className="rounded-lg border border-border px-4 py-2 text-sm hover:border-primary/50"
-              >
-                Sign out
-              </button>
-            </div>
-          </>
+            <button
+              type="button"
+              onClick={logout}
+              className="app-btn-secondary px-4 py-2 text-[12.5px]"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span>Sign out</span>
+            </button>
+          </div>
         ) : (
-          <>
-            <p className="text-sm">You’re not signed in.</p>
-            <Link href="/login" className="mt-3 inline-block rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-[13.5px] text-slate-600 dark:text-slate-400">
+              You are currently not signed in.
+            </p>
+            <Link href="/login" className="app-btn-primary px-4 py-2 text-[12.5px]">
               Sign in / Register
             </Link>
-          </>
+          </div>
         )}
       </section>
 
-      {/* SaaS Plan & Entitlements */}
+      {/* Plan & Usage */}
       {status === "authed" && ent && (
-        <section className="glass mt-6 rounded-2xl p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-primary" />
-              <h2 className="font-display font-semibold">Plan &amp; Usage</h2>
-            </div>
-            <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold uppercase text-primary">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              {ent.plan === "free" ? "Free Launch Plan" : ent.plan}
-            </span>
-          </div>
-          <p className="mt-1 text-xs text-muted">
-            All core family, clinical, and emergency tools are unlocked free during launch.
-          </p>
+        <section className="app-panel mt-5 overflow-hidden p-5">
+          <PanelHeader
+            icon={Sparkles}
+            iconTone="teal"
+            band="teal"
+            title="Plan & Usage"
+            subtitle="All core family, clinical, and emergency tools are unlocked free during early access."
+            action={
+              <StatusBadge tone="emerald">
+                <ShieldCheck className="h-3 w-3" />
+                {ent.plan === "free" ? "Free Launch Plan" : ent.plan}
+              </StatusBadge>
+            }
+          />
 
-          <div className="mt-4 grid gap-3 sm:grid-cols-3">
-            <UsageTile
+          <div className="grid gap-3 sm:grid-cols-3">
+            <MetricTile
+              icon={UsersRound}
+              tone="indigo"
               label="Care Circle Seats"
-              value={`${usage?.careCircleMembers ?? 0} / ${ent.careCircleMaxMembers}`}
+              value={`${usage?.careCircleMembers ?? 0}/${ent.careCircleMaxMembers}`}
             />
-            <UsageTile label="Vitals Logged" value={String(usage?.vitalsCount ?? 0)} />
-            <UsageTile label="Open Blood Requests" value={String(usage?.activeBloodRequests ?? 0)} />
+            <MetricTile
+              icon={Activity}
+              tone="blue"
+              label="Vitals Logged"
+              value={String(usage?.vitalsCount ?? 0)}
+            />
+            <MetricTile
+              icon={Droplet}
+              tone="rose"
+              label="Open Blood Requests"
+              value={String(usage?.activeBloodRequests ?? 0)}
+            />
           </div>
 
-          <p className="mt-3 text-xs text-muted">
-            Included limits: up to {ent.aiMonthlyQuota} AI requests/mo · {ent.summaryTtlHours}h Doctor Summary links.
+          <p className="app-mono mt-3 text-[11.5px] text-slate-500 dark:text-slate-400">
+            Included limits: up to {ent.aiMonthlyQuota} AI requests/mo · {ent.summaryTtlHours}h
+            Doctor Summary links.
           </p>
         </section>
       )}
 
-      {/* Language & Push Preferences */}
-      <section className="glass mt-6 rounded-2xl p-5">
-        <h2 className="font-display font-semibold">App Preferences</h2>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-          <div className="flex items-center gap-2 text-sm">
-            <Globe className="h-4 w-4 text-primary" />
+      {/* App Preferences */}
+      <section className="app-panel mt-5 p-6">
+        <PanelHeader icon={Globe} iconTone="blue" title="App Preferences" />
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.07] pb-4 dark:border-white/[0.08]">
+          <div className="flex items-center gap-2.5 text-[13.5px] text-zinc-800 dark:text-zinc-200">
+            <Globe className="h-4 w-4 text-blue-600 dark:text-blue-400" />
             <span>Interface language</span>
           </div>
-          <div className="inline-flex rounded-lg border border-border bg-base p-0.5 text-xs font-semibold">
+          <div role="tablist" aria-label="Language" className="app-pill-tabs">
             <button
+              role="tab"
               type="button"
+              aria-selected={lang === "en"}
+              data-active={lang === "en"}
               onClick={() => setLang("en")}
-              className={`rounded-md px-3 py-1 ${lang === "en" ? "bg-primary text-white" : "text-muted"}`}
+              className="app-pill-tab py-1 text-[12px]"
             >
               English
             </button>
             <button
+              role="tab"
               type="button"
+              aria-selected={lang === "bn"}
+              data-active={lang === "bn"}
               onClick={() => setLang("bn")}
-              className={`rounded-md px-3 py-1 ${lang === "bn" ? "bg-primary text-white" : "text-muted"}`}
+              className="app-pill-tab py-1 text-[12px]"
             >
               বাংলা
             </button>
           </div>
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-sm">
-            <Bell className="h-4 w-4 text-primary" />
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 text-[13.5px] text-zinc-800 dark:text-zinc-200">
+            <Bell className="h-4 w-4 text-violet-600 dark:text-violet-400" />
             <span>Background SOS &amp; Care Circle push alerts</span>
           </div>
           <button
             type="button"
             onClick={enablePush}
-            className="rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-xs font-semibold hover:border-primary/50"
+            className="app-btn-secondary px-4 py-1.5 text-[12px]"
           >
             Enable Push Alerts
           </button>
         </div>
-        {pushStatus && <p className="mt-2 text-xs text-muted">{pushStatus}</p>}
+        {pushStatus && (
+          <p className="mt-2.5 text-[12px] text-zinc-500 dark:text-zinc-400">{pushStatus}</p>
+        )}
       </section>
 
       {/* Data Portability */}
-      <section className="glass mt-6 rounded-2xl p-5">
-        <h2 className="font-display font-semibold">Your data &amp; backups</h2>
-        <p className="mt-1 text-sm text-muted">
-          Export a JSON backup (includes saved vitals when signed in), restore a backup, or clear local browser cache.
-        </p>
-        <div className="mt-4 flex flex-wrap gap-2">
+      <section className="app-panel mt-5 p-6">
+        <PanelHeader
+          icon={Database}
+          iconTone="purple"
+          title="Your Data & Backups"
+          subtitle="Export a JSON backup (includes saved vitals when signed in), restore a backup, or clear browser cache."
+        />
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={exportData}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-4 py-2 text-sm font-medium hover:border-primary/50"
+            className="app-btn-secondary px-4 py-2 text-[12.5px]"
           >
-            <Download className="h-4 w-4 text-primary" /> Export backup
+            <Download className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+            <span>Export backup</span>
           </button>
-          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-4 py-2 text-sm font-medium hover:border-primary/50">
-            <Upload className="h-4 w-4 text-primary" /> Import backup
+          <label className="app-btn-secondary cursor-pointer px-4 py-2 text-[12.5px]">
+            <Upload className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400" />
+            <span>Import backup</span>
             <input type="file" accept="application/json" onChange={importData} className="hidden" />
           </label>
           <button
             type="button"
             onClick={clearLocalOnly}
-            className="rounded-lg border border-border px-4 py-2 text-sm text-muted hover:text-text"
+            className="app-btn-secondary px-4 py-2 text-[12.5px] text-zinc-600 dark:text-zinc-400"
           >
             Clear browser cache
           </button>
         </div>
         {msg && (
-          <p className={`mt-3 flex items-center gap-1.5 text-sm ${msg.tone === "success" ? "text-success" : "text-warning"}`}>
-            {msg.tone === "success" ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
-            {msg.text}
+          <p
+            className={`mt-3 flex items-center gap-1.5 text-[13px] font-medium ${
+              msg.tone === "success"
+                ? "text-emerald-700 dark:text-emerald-400"
+                : "text-amber-700 dark:text-amber-300"
+            }`}
+          >
+            {msg.tone === "success" ? (
+              <CheckCircle2 className="h-4 w-4" />
+            ) : (
+              <AlertTriangle className="h-4 w-4" />
+            )}
+            <span>{msg.text}</span>
           </p>
         )}
       </section>
 
       {status === "authed" && (
         <>
-          <section className="glass mt-6 rounded-2xl p-5">
-            <h2 className="font-display font-semibold">
-              {user?.hasPassword ? "Change password" : "Set an account password"}
-            </h2>
-            <p className="mt-1 text-xs text-muted">
-              Updating your password revokes older active tokens across devices.
-            </p>
-            <form onSubmit={handlePasswordChange} className="mt-4 space-y-3">
+          <section className="app-panel mt-5 overflow-hidden p-5">
+            <PanelHeader
+              icon={KeyRound}
+              iconTone="slate"
+              band="slate"
+              title={user?.hasPassword ? "Change Password" : "Set an Account Password"}
+              subtitle="Updating your password revokes older active tokens across devices."
+            />
+            <form onSubmit={handlePasswordChange} className="space-y-3">
               {user?.hasPassword && (
                 <input
                   type="password"
@@ -326,7 +401,7 @@ export default function AccountPage() {
                   placeholder="Current password"
                   value={pwForm.currentPassword}
                   onChange={(e) => setPwForm((f) => ({ ...f, currentPassword: e.target.value }))}
-                  className={inp}
+                  className="app-input"
                   autoComplete="current-password"
                 />
               )}
@@ -337,30 +412,38 @@ export default function AccountPage() {
                 placeholder="New password (min 8 characters)"
                 value={pwForm.newPassword}
                 onChange={(e) => setPwForm((f) => ({ ...f, newPassword: e.target.value }))}
-                className={inp}
+                className="app-input"
                 autoComplete="new-password"
               />
               {pwMsg && (
-                <p className={`text-sm ${pwMsg.tone === "success" ? "text-success" : "text-emergency"}`}>
+                <p
+                  className={`text-[13px] font-medium ${
+                    pwMsg.tone === "success"
+                      ? "text-emerald-700 dark:text-emerald-400"
+                      : "text-rose-700 dark:text-rose-400"
+                  }`}
+                >
                   {pwMsg.text}
                 </p>
               )}
               <button
                 type="submit"
                 disabled={pwBusy}
-                className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                className="app-btn-primary px-5 py-2.5 text-[13px]"
               >
                 {pwBusy ? "Updating…" : "Update password"}
               </button>
             </form>
           </section>
 
-          <section className="glass mt-6 rounded-2xl border border-emergency/30 p-5">
-            <h2 className="font-display font-semibold text-emergency">Danger zone — Delete account</h2>
-            <p className="mt-1 text-xs text-muted">
-              Permanently deletes your HealthORE account, profile, documents, vitals, Care Circle links, donor listing, and push subscriptions.
-            </p>
-            <form onSubmit={handleDeleteAccount} className="mt-4 space-y-3">
+          <section className="app-panel mt-5 border-rose-500/25 p-6 dark:border-rose-400/25">
+            <PanelHeader
+              icon={ShieldAlert}
+              iconTone="rose"
+              title="Danger Zone — Delete Account"
+              subtitle="Permanently deletes your HealthORE account, profile, documents, vitals, Care Circle links, donor listing, and push subscriptions."
+            />
+            <form onSubmit={handleDeleteAccount} className="space-y-3">
               {user?.hasPassword && (
                 <input
                   type="password"
@@ -368,7 +451,7 @@ export default function AccountPage() {
                   placeholder="Confirm your password"
                   value={delForm.password}
                   onChange={(e) => setDelForm((f) => ({ ...f, password: e.target.value }))}
-                  className={inp}
+                  className="app-input"
                 />
               )}
               <input
@@ -376,13 +459,17 @@ export default function AccountPage() {
                 placeholder='Type "DELETE" to confirm'
                 value={delForm.confirmText}
                 onChange={(e) => setDelForm((f) => ({ ...f, confirmText: e.target.value }))}
-                className={inp}
+                className="app-input app-mono"
               />
-              {delErr && <p className="text-sm text-emergency">{delErr}</p>}
+              {delErr && (
+                <p className="text-[13px] font-medium text-rose-700 dark:text-rose-400">
+                  {delErr}
+                </p>
+              )}
               <button
                 type="submit"
                 disabled={delBusy || delForm.confirmText !== "DELETE"}
-                className="rounded-lg bg-emergency px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
+                className="app-btn-danger px-5 py-2.5 text-[13px]"
               >
                 {delBusy ? "Deleting…" : "Permanently delete account"}
               </button>
@@ -393,14 +480,3 @@ export default function AccountPage() {
     </div>
   );
 }
-
-function UsageTile({ label, value }) {
-  return (
-    <div className="rounded-xl border border-border bg-base p-3">
-      <p className="text-[11px] text-muted">{label}</p>
-      <p className="mt-1 font-display text-lg font-bold tabular-nums text-text">{value}</p>
-    </div>
-  );
-}
-
-const inp = "w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary/60";

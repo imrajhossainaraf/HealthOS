@@ -7,9 +7,10 @@ export default function PrintSummaryButton() {
     <button
       type="button"
       onClick={() => window.print()}
-      className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white"
+      className="app-btn-primary px-3.5 py-1.5 text-[12px]"
     >
-      <Printer className="h-4 w-4" /> Print Summary
+      <Printer className="h-3.5 w-3.5" />
+      <span>Print Summary</span>
     </button>
   );
 }

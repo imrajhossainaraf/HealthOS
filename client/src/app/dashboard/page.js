@@ -6,7 +6,9 @@ import {
   Activity,
   AlertTriangle,
   Bell,
+  Check,
   CheckCircle2,
+  ChevronRight,
   ClipboardCheck,
   Copy,
   Droplet,
@@ -31,6 +33,14 @@ import { useCopilot } from "@/lib/copilot";
 import { useI18n } from "@/lib/i18n";
 import { careCircleApi, summaryApi, vitalsApi } from "@/lib/api";
 import { useToast } from "@/lib/toast";
+import {
+  EmptyState,
+  MetricTile,
+  PageHeader,
+  PanelHeader,
+  PropertyRow,
+  StatusBadge,
+} from "@/components/ui/WorkspacePrimitives";
 
 const VITAL_META = {
   bp: { label: "Blood Pressure", unit: "mmHg", placeholder: "120 / 80" },
@@ -42,12 +52,48 @@ const VITAL_META = {
 };
 
 const QUICK_WORKSPACES = [
-  { href: "/hospitals", label: "Care Finder", desc: "Live hospitals & pharmacies", Icon: Hospital, tone: "text-primary bg-primary/10" },
-  { href: "/docs", label: "Care Vault", desc: "Rx scanner & safety check", Icon: FileText, tone: "text-info bg-info/10" },
-  { href: "/profile", label: "Health ID", desc: "Lock-screen & QR card", Icon: IdCard, tone: "text-success bg-success/10" },
-  { href: "/community", label: "Blood Network", desc: "Urgent blood requests", Icon: Droplet, tone: "text-emergency bg-emergency/10" },
-  { href: "/family", label: "Family Circle", desc: "Connected caregivers", Icon: UsersRound, tone: "text-family bg-family/10" },
-  { href: "/emergency", label: "Emergency SOS", desc: "Staged beacon & 999", Icon: Siren, tone: "text-emergency bg-emergency/10" },
+  {
+    href: "/hospitals",
+    label: "Care Finder",
+    desc: "Live hospitals & 24h pharmacies",
+    Icon: Hospital,
+    iconTone: "text-blue-600 dark:text-blue-400",
+  },
+  {
+    href: "/docs",
+    label: "Care Vault",
+    desc: "Rx scanner & safety check",
+    Icon: FileText,
+    iconTone: "text-blue-600 dark:text-blue-400",
+  },
+  {
+    href: "/profile",
+    label: "Health ID",
+    desc: "Lock-screen & opaque QR card",
+    Icon: IdCard,
+    iconTone: "text-violet-600 dark:text-violet-400",
+  },
+  {
+    href: "/community",
+    label: "Blood Network",
+    desc: "Urgent rescue & masked donors",
+    Icon: Droplet,
+    iconTone: "text-rose-600 dark:text-rose-400",
+  },
+  {
+    href: "/family",
+    label: "Family Circle",
+    desc: "Connected caregivers",
+    Icon: UsersRound,
+    iconTone: "text-violet-600 dark:text-violet-400",
+  },
+  {
+    href: "/emergency",
+    label: "Emergency SOS",
+    desc: "3-stage beacon & 999",
+    Icon: Siren,
+    iconTone: "text-rose-600 dark:text-rose-400",
+  },
 ];
 
 export default function DashboardPage() {
@@ -126,6 +172,7 @@ export default function DashboardPage() {
   }, [prescriptions]);
 
   const takenCount = todayMeds.filter((m) => doseMap[m.key]).length;
+  const adherencePct = todayMeds.length ? Math.round((takenCount / todayMeds.length) * 100) : 0;
 
   const toggleDose = async (med) => {
     const nextTaken = !doseMap[med.key];
@@ -163,13 +210,23 @@ export default function DashboardPage() {
         push({
           variant: "emergency",
           title: "High-risk reading flagged",
-          body: `${res.vital.riskReason}${res.guardiansAlerted ? ` · Alerted ${res.guardiansAlerted} Care Circle member(s)` : ""}`,
+          body: `${res.vital.riskReason}${
+            res.guardiansAlerted ? ` · Alerted ${res.guardiansAlerted} Care Circle member(s)` : ""
+          }`,
         });
       } else {
-        push({ variant: "success", title: "Vital recorded", body: `${VITAL_META[payload.type]?.label} saved.` });
+        push({
+          variant: "success",
+          title: "Vital recorded",
+          body: `${VITAL_META[payload.type]?.label} saved.`,
+        });
       }
     } catch (err) {
-      push({ variant: "emergency", title: "Invalid reading", body: err?.message || "Check the numbers entered." });
+      push({
+        variant: "emergency",
+        title: "Invalid reading",
+        body: err?.message || "Check the numbers entered.",
+      });
     } finally {
       setSavingVital(false);
     }
@@ -209,210 +266,369 @@ export default function DashboardPage() {
       navigator.clipboard?.writeText(url).catch(() => {});
       push({
         variant: "success",
-        title: "24h Doctor Summary Ready",
+        title: "24h Doctor Summary ready",
         body: "Read-only summary link created and copied to clipboard.",
       });
     } catch (err) {
-      push({ variant: "emergency", title: "Could not create summary", body: err?.message || "Try again." });
+      push({
+        variant: "emergency",
+        title: "Could not create summary",
+        body: err?.message || "Try again.",
+      });
     } finally {
       setCreatingSummary(false);
     }
   };
 
   if (!hp) {
-    return <div className="mx-auto max-w-6xl px-4 py-16 text-muted">Loading…</div>;
+    return (
+      <div className="mx-auto max-w-[1280px] space-y-6 px-4 py-8 sm:px-6">
+        <div className="h-14 w-72 animate-pulse rounded-2xl bg-slate-950/[0.06] dark:bg-white/[0.06]" />
+        <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+          {[1, 2, 3, 4].map((n) => (
+            <div key={n} className="app-panel h-28 animate-pulse" />
+          ))}
+        </div>
+        <div className="grid gap-5 lg:grid-cols-12">
+          <div className="app-panel h-80 animate-pulse lg:col-span-7" />
+          <div className="app-panel h-80 animate-pulse lg:col-span-5" />
+        </div>
+      </div>
+    );
   }
 
-  const firstName = (activeMember?.name || profile.name || user?.name || "").split(" ")[0] || "there";
+  const firstName =
+    (activeMember?.name || profile.name || user?.name || "").split(" ")[0] || "there";
   const bmi = calcBMI(profile.heightCm, profile.weightKg);
   const bpTrend = vitals.filter((v) => v.type === "bp" && v.systolic).slice(0, 8).reverse();
   const latestBp = vitals.find((v) => v.type === "bp");
   const latestSugar = vitals.find((v) => v.type === "sugar");
+  const checkedInToday = circle.myCheckIn?.at?.slice(0, 10) === todayKey;
+  const totalConnections = family.length + circle.members.length;
+  const dateLabel = new Date().toLocaleDateString(undefined, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+    <div className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6 lg:py-10">
       {/* Live Network Alert Banner */}
       {recentAlerts.length > 0 && (
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emergency/40 bg-emergency/5 px-4 py-3">
+        <div className="app-panel mb-6 flex flex-wrap items-center justify-between gap-3 border-rose-500/30 px-5 py-3.5">
           <div className="flex items-center gap-3">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-emergency/15 text-emergency">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-rose-500/25 bg-rose-500/[0.1] text-rose-600 dark:text-rose-400">
               <Bell className="h-4 w-4" />
             </span>
             <div>
-              <p className="text-sm font-semibold text-emergency">
-                {recentAlerts.length} active emergency alert{recentAlerts.length > 1 ? "s" : ""} nearby
+              <p className="text-[13.5px] font-semibold text-rose-600 dark:text-rose-400">
+                {recentAlerts.length} active emergency alert{recentAlerts.length > 1 ? "s" : ""}{" "}
+                nearby
               </p>
-              <p className="text-xs text-muted">
+              <p className="text-[12px] text-zinc-500 dark:text-zinc-400">
                 Latest: {recentAlerts[0]?.victim || "Member"} · {recentAlerts[0]?.reason || "SOS"}
               </p>
             </div>
           </div>
-          <Link
-            href="/emergency#live-map"
-            className="rounded-lg bg-emergency px-3 py-1.5 text-xs font-semibold text-white"
-          >
-            Respond now
+          <Link href="/emergency#live-map" className="app-btn-danger px-4 py-1.5 text-[12px]">
+            <span>Respond now</span>
+            <ChevronRight className="h-3.5 w-3.5" />
           </Link>
         </div>
       )}
 
-      {/* Header + 1-tap Check-In & Doctor Summary */}
-      <div className="flex flex-col justify-between gap-4 border-b border-border pb-6 md:flex-row md:items-center">
-        <div>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-            <span>{new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</span>
-            <span>·</span>
-            <span className="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-2 py-0.5 font-medium text-text">
-              Viewing: {activeMember?.name || "Myself"}
+      {/* Workspace Header */}
+      <PageHeader
+        title={`Good care day, ${firstName}`}
+        meta={
+          <StatusBadge tone="neutral" mono>
+            {dateLabel}
+          </StatusBadge>
+        }
+        description={
+          <>
+            Blood group{" "}
+            <span className="app-mono font-semibold text-rose-600 dark:text-rose-400">
+              {profile.bloodGroup || "Unset"}
             </span>
-          </div>
-          <h1 className="mt-1 font-display text-2xl font-bold sm:text-3xl">
-            Good care day, {firstName}
-          </h1>
-          <p className="mt-1 text-sm text-muted">
-            Blood group <span className="font-semibold text-emergency">{profile.bloodGroup || "Unset"}</span>
-            {bmi ? ` · BMI ${bmi.value} (${bmi.category})` : ""}
-            {` · ${family.length + circle.members.length} family connections`}
-          </p>
-        </div>
+            {bmi ? (
+              <>
+                {" · BMI "}
+                <span className="app-mono font-semibold text-zinc-950 dark:text-white">
+                  {bmi.value}
+                </span>{" "}
+                ({bmi.category})
+              </>
+            ) : null}
+            {` · ${totalConnections} family connection${totalConnections === 1 ? "" : "s"}`}
+          </>
+        }
+        actions={
+          <>
+            <button
+              type="button"
+              disabled={checkingIn}
+              onClick={() => sendCheckIn("ok")}
+              className="app-btn-primary px-4.5 py-2 text-[12.5px]"
+            >
+              <CheckCircle2 className="h-4 w-4" />
+              <span>
+                {checkedInToday
+                  ? `${t("today.checkedIn", "Checked in")} (${new Date(
+                      circle.myCheckIn.at
+                    ).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })})`
+                  : t("today.imOkay", "I'm Okay Today")}
+              </span>
+            </button>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={checkingIn}
-            onClick={() => sendCheckIn("ok")}
-            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:opacity-95 disabled:opacity-60"
-          >
-            <CheckCircle2 className="h-4 w-4" />
-            {circle.myCheckIn?.at?.slice(0, 10) === todayKey
-              ? `${t("today.checkedIn", "Checked in")} (${new Date(circle.myCheckIn.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })})`
-              : t("today.imOkay", "I'm Okay Today")}
-          </button>
+            <button
+              type="button"
+              disabled={creatingSummary}
+              onClick={createDoctorSummary}
+              className="app-btn-secondary px-4 py-2 text-[12.5px]"
+            >
+              <Share2 className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+              <span>
+                {creatingSummary
+                  ? "Creating…"
+                  : t("today.shareDoctor", "24h Doctor Summary")}
+              </span>
+            </button>
 
-          <button
-            type="button"
-            disabled={creatingSummary}
-            onClick={createDoctorSummary}
-            className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-xs font-semibold text-text hover:border-primary/50 disabled:opacity-60"
-          >
-            <Share2 className="h-4 w-4 text-primary" />
-            {creatingSummary ? "Creating…" : t("today.shareDoctor", "Share 24h Doctor Summary")}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setCopilotOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-base px-3 py-2.5 text-xs font-medium text-text hover:border-primary/50"
-          >
-            <Sparkles className="h-3.5 w-3.5 text-primary" />
-            Ask AI
-          </button>
-        </div>
-      </div>
+            <button
+              type="button"
+              onClick={() => setCopilotOpen(true)}
+              className="app-btn-accent px-4 py-2 text-[12.5px]"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>Ask AI</span>
+            </button>
+          </>
+        }
+      />
 
       {/* Shareable Doctor Summary Banner */}
       {summaryLink && (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-xs">
+        <div className="app-panel mt-5 flex flex-wrap items-center justify-between gap-3 border-blue-500/25 px-5 py-3.5 text-[12.5px]">
           <div className="min-w-0">
-            <span className="font-semibold text-primary">24h Doctor Visit Summary Link: </span>
-            <span className="break-all text-text">{summaryLink}</span>
+            <span className="font-semibold text-blue-600 dark:text-blue-400">
+              24h Doctor Summary:{" "}
+            </span>
+            <span className="app-mono break-all text-zinc-900 dark:text-zinc-100">
+              {summaryLink}
+            </span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
-              onClick={() => navigator.clipboard?.writeText(summaryLink)}
-              className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1 font-medium hover:border-primary/50"
+              onClick={() => {
+                navigator.clipboard?.writeText(summaryLink).catch(() => {});
+                push({ variant: "success", title: "Summary link copied" });
+              }}
+              className="app-btn-secondary px-3 py-1.5 text-[12px]"
             >
-              <Copy className="h-3 w-3" /> Copy
+              <Copy className="h-3.5 w-3.5" />
+              <span>Copy</span>
             </button>
             <a
               href={summaryLink}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1 font-semibold text-white"
+              className="app-btn-blue px-3.5 py-1.5 text-[12px]"
             >
-              Open <ExternalLink className="h-3 w-3" />
+              <span>Open</span>
+              <ExternalLink className="h-3.5 w-3.5" />
             </a>
           </div>
         </div>
       )}
 
-      {/* Profile completeness prompt if needed */}
+      {/* Profile Completeness Prompt */}
       {(!profile.bloodGroup || contacts.length === 0) && (
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/40 bg-warning/5 px-4 py-3 text-xs">
-          <div className="flex items-center gap-2 text-warning">
-            <AlertTriangle className="h-4 w-4 shrink-0" />
-            <span>Complete your Blood Group and Emergency Contacts so your Health ID QR works in emergencies.</span>
+        <div className="app-panel mt-5 flex flex-wrap items-center justify-between gap-3 border-violet-500/20 px-4.5 py-3.5 text-[13px]">
+          <div className="flex items-center gap-3 text-zinc-700 dark:text-zinc-300">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-violet-500/20 bg-violet-500/[0.08] text-violet-600 dark:text-violet-400">
+              <AlertTriangle className="h-4 w-4" />
+            </span>
+            <span>
+              Complete your Blood Group and Emergency Contacts so your Health ID QR works in
+              emergencies.
+            </span>
           </div>
-          <Link href="/profile" className="font-semibold text-primary hover:underline">
-            Update Health ID →
+          <Link
+            href="/profile"
+            className="app-btn-secondary px-3.5 py-1.5 text-[12px]"
+          >
+            <span>Update Health ID</span>
+            <ChevronRight className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
           </Link>
         </div>
       )}
 
-      {/* Main Clinical Grid */}
-      <div className="mt-6 grid gap-6 lg:grid-cols-12">
-        {/* Left 7 cols: Medication Adherence + Clinical Vitals */}
-        <div className="space-y-6 lg:col-span-7">
+      {/* 4-Column Clinical KPI Telemetry Strip */}
+      <section aria-label="Daily care summary" className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <MetricTile
+          icon={Pill}
+          tone="blue"
+          label="Medications Today"
+          value={todayMeds.length ? `${takenCount}/${todayMeds.length}` : "0"}
+          badge={todayMeds.length ? `${adherencePct}%` : "None"}
+          badgeTone={adherencePct === 100 && todayMeds.length > 0 ? "blue" : "neutral"}
+          progress={todayMeds.length ? adherencePct : 0}
+          subtext={
+            todayMeds.length
+              ? `${todayMeds.length - takenCount} remaining today`
+              : "Add Rx in Care Vault"
+          }
+        />
+        <MetricTile
+          icon={HeartPulse}
+          tone={latestBp?.risk === "high" ? "rose" : "blue"}
+          label="Blood Pressure"
+          value={latestBp ? `${latestBp.systolic}/${latestBp.diastolic}` : "—"}
+          unit={latestBp ? "mmHg" : ""}
+          badge={
+            latestBp
+              ? latestBp.risk === "high"
+                ? "High risk"
+                : latestBp.risk === "elevated"
+                ? "Elevated"
+                : "Normal"
+              : "No reading"
+          }
+          badgeTone={
+            latestBp?.risk === "high"
+              ? "rose"
+              : latestBp?.risk === "elevated"
+              ? "purple"
+              : latestBp
+              ? "blue"
+              : "neutral"
+          }
+          subtext={
+            latestBp?.riskReason ||
+            (latestBp
+              ? new Date(latestBp.recordedAt).toLocaleDateString(undefined, {
+                  month: "short",
+                  day: "numeric",
+                })
+              : "Log reading below")
+          }
+        />
+        <MetricTile
+          icon={Activity}
+          tone={latestSugar?.risk === "high" ? "rose" : "purple"}
+          label="Blood Sugar"
+          value={latestSugar ? `${latestSugar.value}` : "—"}
+          unit={latestSugar ? latestSugar.unit || "mmol/L" : ""}
+          badge={latestSugar ? latestSugar.context?.replace("_", " ") || "Logged" : "No reading"}
+          badgeTone={latestSugar?.risk === "high" ? "rose" : latestSugar ? "purple" : "neutral"}
+          subtext={
+            latestSugar?.riskReason ||
+            (latestSugar
+              ? new Date(latestSugar.recordedAt).toLocaleDateString(undefined, {
+                  month: "short",
+                  day: "numeric",
+                })
+              : "Fasting or post-meal")
+          }
+        />
+        <MetricTile
+          icon={UsersRound}
+          tone="purple"
+          label="Care Circle"
+          value={String(circle.members.length)}
+          unit="linked"
+          badge={checkedInToday ? "Checked in" : "Pending"}
+          badgeTone={checkedInToday ? "blue" : "purple"}
+          subtext={
+            family.length
+              ? `+ ${family.length} dependent profile${family.length === 1 ? "" : "s"}`
+              : "Invite family members"
+          }
+        />
+      </section>
+
+      {/* Main 12-Column Asymmetric Clinical Bento Grid */}
+      <div className="mt-6 grid gap-5 lg:grid-cols-12">
+        {/* Left 7 Cols: Medications + Clinical Vitals */}
+        <div className="space-y-5 lg:col-span-7">
           {/* Today's Medications */}
-          <section className="glass rounded-2xl p-5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <span className="grid h-8 w-8 place-items-center rounded-lg bg-primary/10 text-primary">
-                  <Pill className="h-4 w-4" />
-                </span>
-                <div>
-                  <h2 className="font-display text-base font-semibold">
-                    {t("today.meds", "Today's Medications")}
-                  </h2>
-                  <p className="text-xs text-muted">
-                    {todayMeds.length
-                      ? `${takenCount} of ${todayMeds.length} checked off today`
-                      : "Add prescriptions in Care Vault to track daily doses"}
-                  </p>
-                </div>
-              </div>
-              <Link href="/docs" className="text-xs font-medium text-primary hover:underline">
-                Open Care Vault →
-              </Link>
-            </div>
+          <section className="app-panel p-6">
+            <PanelHeader
+              icon={Pill}
+              iconTone="blue"
+              title={t("today.meds", "Today's Medications")}
+              subtitle={
+                todayMeds.length
+                  ? `${takenCount} of ${todayMeds.length} checked off today`
+                  : "Add prescriptions in Care Vault to track daily doses"
+              }
+              action={
+                <Link
+                  href="/docs"
+                  className="inline-flex items-center gap-1 text-[12.5px] font-medium text-blue-600 hover:underline dark:text-blue-400"
+                >
+                  <span>Care Vault</span>
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </Link>
+              }
+            />
 
             {todayMeds.length === 0 ? (
-              <div className="mt-4 rounded-xl border border-dashed border-border bg-base p-4 text-xs text-muted">
-                No scheduled medicines yet. Use the AI Prescription Scanner or manual form in{" "}
-                <Link href="/docs" className="font-semibold text-primary hover:underline">
-                  Care Vault
-                </Link>{" "}
-                to build your daily checklist.
-              </div>
+              <EmptyState
+                icon={Pill}
+                iconTone="blue"
+                title="No scheduled medicines yet"
+                description="Use the AI Prescription Scanner or manual builder in Care Vault to populate today's medication checklist."
+                action={
+                  <Link href="/docs" className="app-btn-primary px-4.5 py-2 text-[12.5px]">
+                    Open Care Vault
+                  </Link>
+                }
+              />
             ) : (
-              <ul className="mt-4 divide-y divide-border rounded-xl border border-border bg-base">
+              <ul className="app-inset divide-y divide-black/[0.06] overflow-hidden dark:divide-white/[0.07]">
                 {todayMeds.map((med) => {
                   const checked = Boolean(doseMap[med.key]);
                   return (
-                    <li key={med.key} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                    <li
+                      key={med.key}
+                      className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-white/70 dark:hover:bg-white/[0.03]"
+                    >
                       <label className="flex flex-1 cursor-pointer items-center gap-3">
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleDose(med)}
-                          className="h-4 w-4 accent-primary"
-                        />
-                        <span className={checked ? "line-through opacity-60" : ""}>
-                          <span className="text-sm font-medium text-text">{med.name}</span>
-                          {med.dose && <span className="ml-1.5 text-xs text-muted">{med.dose}</span>}
-                          <span className="block text-[11px] text-muted">
+                        <span
+                          className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border transition-colors ${
+                            checked
+                              ? "border-blue-600 bg-blue-600 text-white"
+                              : "border-black/20 bg-white dark:border-white/20 dark:bg-white/[0.04]"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleDose(med)}
+                            className="sr-only"
+                          />
+                          {checked && <Check className="h-3.5 w-3.5" strokeWidth={2.6} />}
+                        </span>
+                        <span className={checked ? "line-through opacity-55" : ""}>
+                          <span className="text-[13.5px] font-semibold text-zinc-950 dark:text-white">
+                            {med.name}
+                          </span>
+                          {med.dose && (
+                            <span className="app-mono ml-2 text-[12px] text-zinc-500 dark:text-zinc-400">
+                              {med.dose}
+                            </span>
+                          )}
+                          <span className="mt-0.5 block text-[11.5px] text-zinc-500 dark:text-zinc-400">
                             {[med.when, med.meal, med.rxTitle].filter(Boolean).join(" · ")}
                           </span>
                         </span>
                       </label>
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                          checked ? "bg-success/10 text-success" : "bg-surface text-muted"
-                        }`}
-                      >
+                      <StatusBadge tone={checked ? "blue" : "neutral"}>
                         {checked ? "Taken" : "Due"}
-                      </span>
+                      </StatusBadge>
                     </li>
                   );
                 })}
@@ -421,61 +637,50 @@ export default function DashboardPage() {
           </section>
 
           {/* Clinical Vitals Quick Log + Trend */}
-          <section className="glass rounded-2xl p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <span className="grid h-8 w-8 place-items-center rounded-lg bg-info/10 text-info">
-                  <Activity className="h-4 w-4" />
-                </span>
-                <div>
-                  <h2 className="font-display text-base font-semibold">
-                    {t("today.vitals", "Clinical Vitals & Trends")}
-                  </h2>
-                  <p className="text-xs text-muted">
-                    High-risk readings automatically notify your Care Circle.
-                  </p>
-                </div>
-              </div>
-              <Link href="/docs" className="text-xs font-medium text-primary hover:underline">
-                Full log →
-              </Link>
-            </div>
-
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <div className="glass-subtle rounded-xl p-3.5">
-                <p className="text-[11px] font-medium uppercase tracking-wide text-muted">Latest BP</p>
-                <p className="mt-1 font-display text-xl font-bold tabular-nums text-text">
-                  {latestBp ? `${latestBp.systolic}/${latestBp.diastolic}` : "—"}
-                  <span className="ml-1 text-xs font-normal text-muted">mmHg</span>
-                </p>
-                {latestBp?.risk === "high" && (
-                  <p className="mt-1 text-[11px] font-semibold text-emergency">{latestBp.riskReason}</p>
-                )}
-              </div>
-              <div className="glass-subtle rounded-xl p-3.5">
-                <p className="text-[11px] font-medium uppercase tracking-wide text-muted">Latest Blood Sugar</p>
-                <p className="mt-1 font-display text-xl font-bold tabular-nums text-text">
-                  {latestSugar ? `${latestSugar.value}` : "—"}
-                  <span className="ml-1 text-xs font-normal text-muted">{latestSugar?.unit || "mmol/L"}</span>
-                </p>
-                {latestSugar?.risk === "high" && (
-                  <p className="mt-1 text-[11px] font-semibold text-emergency">{latestSugar.riskReason}</p>
-                )}
-              </div>
-            </div>
+          <section className="app-panel p-6">
+            <PanelHeader
+              icon={Activity}
+              iconTone="blue"
+              title={t("today.vitals", "Clinical Vitals & Trends")}
+              subtitle="High-risk readings automatically notify your connected Care Circle."
+              action={
+                <Link
+                  href="/docs"
+                  className="inline-flex items-center gap-1 text-[12.5px] font-medium text-blue-600 hover:underline dark:text-blue-400"
+                >
+                  <span>Full log</span>
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </Link>
+              }
+            />
 
             {bpTrend.length >= 2 && (
-              <div className="glass-subtle mt-4 rounded-xl p-3">
-                <p className="mb-2 text-[11px] font-medium text-muted">Recent Systolic / Diastolic BP</p>
+              <div className="app-inset mb-4 p-4">
+                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+                  <span className="font-medium text-zinc-700 dark:text-zinc-300">
+                    Recent Blood Pressure Trend
+                  </span>
+                  <div className="app-mono flex items-center gap-3 text-[11px] text-zinc-500 dark:text-zinc-400">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-2 w-2 rounded-full bg-violet-500" />
+                      Systolic
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-2 w-2 rounded-full bg-blue-500" />
+                      Diastolic
+                    </span>
+                  </div>
+                </div>
                 <BpSparkline points={bpTrend} />
               </div>
             )}
 
-            <form onSubmit={submitVital} className="mt-4 grid gap-2.5 sm:grid-cols-4">
+            <form onSubmit={submitVital} className="grid gap-2.5 sm:grid-cols-4">
               <select
                 value={vitalForm.type}
                 onChange={(e) => setVitalForm((f) => ({ ...f, type: e.target.value }))}
-                className="rounded-lg border border-border bg-base px-2.5 py-2 text-xs font-medium text-text outline-none focus:border-primary/60"
+                aria-label="Vital type"
+                className="app-select text-[13px]"
               >
                 {Object.entries(VITAL_META).map(([k, v]) => (
                   <option key={k} value={k}>
@@ -491,20 +696,22 @@ export default function DashboardPage() {
                     required
                     min="40"
                     max="280"
-                    placeholder="Systolic (e.g. 120)"
+                    placeholder="Systolic"
+                    aria-label="Systolic blood pressure (mmHg)"
                     value={vitalForm.systolic}
                     onChange={(e) => setVitalForm((f) => ({ ...f, systolic: e.target.value }))}
-                    className="rounded-lg border border-border bg-base px-2.5 py-2 text-xs text-text outline-none focus:border-primary/60"
+                    className="app-input app-mono text-[13px]"
                   />
                   <input
                     type="number"
                     required
                     min="20"
                     max="180"
-                    placeholder="Diastolic (e.g. 80)"
+                    placeholder="Diastolic"
+                    aria-label="Diastolic blood pressure (mmHg)"
                     value={vitalForm.diastolic}
                     onChange={(e) => setVitalForm((f) => ({ ...f, diastolic: e.target.value }))}
-                    className="rounded-lg border border-border bg-base px-2.5 py-2 text-xs text-text outline-none focus:border-primary/60"
+                    className="app-input app-mono text-[13px]"
                   />
                 </>
               ) : (
@@ -516,12 +723,13 @@ export default function DashboardPage() {
                     placeholder={`Value (${VITAL_META[vitalForm.type]?.unit})`}
                     value={vitalForm.value}
                     onChange={(e) => setVitalForm((f) => ({ ...f, value: e.target.value }))}
-                    className="rounded-lg border border-border bg-base px-2.5 py-2 text-xs text-text outline-none focus:border-primary/60"
+                    className="app-input app-mono text-[13px]"
                   />
                   <select
                     value={vitalForm.context}
                     onChange={(e) => setVitalForm((f) => ({ ...f, context: e.target.value }))}
-                    className="rounded-lg border border-border bg-base px-2.5 py-2 text-xs text-text outline-none focus:border-primary/60"
+                    aria-label="Reading context"
+                    className="app-select text-[13px]"
                   >
                     <option value="resting">Resting</option>
                     <option value="fasting">Fasting</option>
@@ -534,74 +742,96 @@ export default function DashboardPage() {
               <button
                 type="submit"
                 disabled={savingVital}
-                className="inline-flex items-center justify-center gap-1 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white hover:opacity-95 disabled:opacity-60"
+                className="app-btn-blue px-4 py-2 text-[12.5px]"
               >
                 <Plus className="h-3.5 w-3.5" />
-                {savingVital ? "Saving…" : "Log Vital"}
+                <span>{savingVital ? "Saving…" : "Log Vital"}</span>
               </button>
             </form>
           </section>
         </div>
 
-        {/* Right 5 cols: Care Circle Status + Quick Workspaces */}
-        <div className="space-y-6 lg:col-span-5">
+        {/* Right 5 Cols: Care Circle + Clinical Properties */}
+        <div className="space-y-5 lg:col-span-5">
           {/* Care Circle Status */}
-          <section className="glass rounded-2xl p-5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <span className="grid h-8 w-8 place-items-center rounded-lg bg-family/10 text-family">
-                  <HeartPulse className="h-4 w-4" />
-                </span>
-                <div>
-                  <h2 className="font-display text-base font-semibold">
-                    {t("today.careCircle", "Care Circle Status")}
-                  </h2>
-                  <p className="text-xs text-muted">Real-time family &amp; caregiver check-ins</p>
-                </div>
-              </div>
-              <Link href="/family" className="text-xs font-medium text-primary hover:underline">
-                Invite →
-              </Link>
-            </div>
+          <section className="app-panel p-6">
+            <PanelHeader
+              icon={HeartPulse}
+              iconTone="purple"
+              title={t("today.careCircle", "Care Circle Status")}
+              subtitle="Live family & caregiver daily check-ins"
+              action={
+                <Link
+                  href="/family"
+                  className="inline-flex items-center gap-1 text-[12.5px] font-medium text-violet-600 hover:underline dark:text-violet-400"
+                >
+                  <span>Invite</span>
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </Link>
+              }
+            />
 
             {circle.members.length === 0 ? (
-              <div className="mt-4 rounded-xl border border-dashed border-border bg-base p-4 text-xs text-muted">
-                No linked accounts yet. Generate a Care Circle invite in{" "}
-                <Link href="/family" className="font-semibold text-primary hover:underline">
-                  Family
-                </Link>{" "}
-                so parents, children, and caregivers stay synced on check-ins and urgent alerts.
-              </div>
+              <EmptyState
+                icon={UsersRound}
+                iconTone="purple"
+                title="No linked accounts yet"
+                description="Create an invite in Family Circle so parents, children, and caregivers stay synced on check-ins and urgent alerts."
+                action={
+                  <Link href="/family" className="app-btn-accent px-4.5 py-2 text-[12.5px]">
+                    Open Family Circle
+                  </Link>
+                }
+              />
             ) : (
-              <ul className="mt-4 space-y-2.5">
-                {circle.members.map((m) => (
-                  <li
-                    key={m.id}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-border bg-base px-3.5 py-2.5"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-text">{m.name}</p>
-                      <p className="text-[11px] capitalize text-muted">
-                        {m.relation} · {m.lastCheckIn?.at ? `Checked in ${new Date(m.lastCheckIn.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "No recent check-in"}
-                      </p>
-                    </div>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                        m.lastCheckIn?.status === "need_help"
-                          ? "bg-emergency/10 text-emergency"
-                          : m.lastCheckIn?.status === "ok"
-                          ? "bg-success/10 text-success"
-                          : "bg-surface text-muted"
-                      }`}
+              <ul className="space-y-2">
+                {circle.members.map((m) => {
+                  const statusTone =
+                    m.lastCheckIn?.status === "need_help"
+                      ? "rose"
+                      : m.lastCheckIn?.status === "ok"
+                      ? "blue"
+                      : m.lastCheckIn?.status === "unwell"
+                      ? "purple"
+                      : "neutral";
+                  const statusLabel =
+                    m.lastCheckIn?.status === "need_help"
+                      ? "Needs Help"
+                      : m.lastCheckIn?.status === "ok"
+                      ? "Okay"
+                      : m.lastCheckIn?.status === "unwell"
+                      ? "Unwell"
+                      : "Pending";
+                  return (
+                    <li
+                      key={m.id}
+                      className="app-inset flex items-center justify-between gap-3 px-3.5 py-2.5"
                     >
-                      {m.lastCheckIn?.status === "need_help"
-                        ? "Needs Help"
-                        : m.lastCheckIn?.status === "ok"
-                        ? "Okay"
-                        : "Pending"}
-                    </span>
-                  </li>
-                ))}
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-violet-600 text-[11px] font-semibold text-white">
+                          {(m.name || "F").slice(0, 2).toUpperCase()}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-[13px] font-semibold text-zinc-950 dark:text-white">
+                            {m.name}
+                          </p>
+                          <p className="app-mono truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+                            <span className="capitalize">{m.relation}</span> ·{" "}
+                            {m.lastCheckIn?.at
+                              ? new Date(m.lastCheckIn.at).toLocaleTimeString([], {
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })
+                              : "No check-in"}
+                          </p>
+                        </div>
+                      </div>
+                      <StatusBadge tone={statusTone} dot>
+                        {statusLabel}
+                      </StatusBadge>
+                    </li>
+                  );
+                })}
               </ul>
             )}
 
@@ -610,7 +840,7 @@ export default function DashboardPage() {
                 type="button"
                 disabled={checkingIn}
                 onClick={() => sendCheckIn("unwell")}
-                className="flex-1 rounded-lg border border-border bg-base px-3 py-2 text-xs font-medium text-text hover:border-warning/60"
+                className="app-btn-secondary flex-1 px-3 py-2 text-[12px]"
               >
                 Feeling Unwell
               </button>
@@ -618,83 +848,149 @@ export default function DashboardPage() {
                 type="button"
                 disabled={checkingIn}
                 onClick={() => sendCheckIn("need_help")}
-                className="flex-1 rounded-lg border border-emergency/30 bg-emergency/5 px-3 py-2 text-xs font-semibold text-emergency hover:bg-emergency/10"
+                className="app-btn-danger-soft flex-1 px-3 py-2 text-[12px]"
               >
                 Request Family Help
               </button>
             </div>
           </section>
 
-          {/* Workspaces Directory */}
-          <section className="glass rounded-2xl p-5">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="font-display text-base font-semibold">Workspaces</h2>
-              <span className="inline-flex items-center gap-1 text-[11px] text-success">
-                <ShieldCheck className="h-3.5 w-3.5" /> Live synced
-              </span>
-            </div>
-            <div className="grid grid-cols-2 gap-2.5">
-              {QUICK_WORKSPACES.map((item) => (
+          {/* Clinical Properties Snapshot */}
+          <section className="app-panel p-6">
+            <PanelHeader
+              icon={ClipboardCheck}
+              iconTone="blue"
+              title="Clinical Properties"
+              action={
                 <Link
-                  key={item.href}
-                  href={item.href}
-                  className="glass-subtle group rounded-xl p-3 transition hover:border-primary/40 hover:bg-surface/80"
+                  href="/profile"
+                  className="inline-flex items-center gap-1 text-[12px] font-medium text-blue-600 hover:underline dark:text-blue-400"
                 >
-                  <span className={`inline-flex h-8 w-8 items-center justify-center rounded-lg ${item.tone}`}>
-                    <item.Icon className="h-4 w-4" />
-                  </span>
-                  <p className="mt-2 text-xs font-semibold text-text group-hover:text-primary">
-                    {item.label}
-                  </p>
-                  <p className="text-[11px] text-muted">{item.desc}</p>
+                  <span>Edit ID</span>
+                  <ChevronRight className="h-3.5 w-3.5" />
                 </Link>
-              ))}
-            </div>
-          </section>
-
-          {/* Safety Snapshot */}
-          <section className="glass rounded-2xl p-4 text-xs">
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 font-semibold text-text">
-                <ClipboardCheck className="h-4 w-4 text-primary" /> Health Summary
-              </span>
-              <Link href="/profile" className="text-primary hover:underline">Edit</Link>
-            </div>
-            <p className="mt-2 text-muted">
-              <span className="font-medium text-text">Allergies:</span>{" "}
-              {profile.allergies?.length ? profile.allergies.join(", ") : "None recorded"}
-            </p>
-            <p className="mt-1 text-muted">
-              <span className="font-medium text-text">Conditions:</span>{" "}
-              {profile.conditions?.length ? profile.conditions.join(", ") : "None recorded"}
-            </p>
+              }
+            />
+            <dl className="divide-y divide-black/[0.06] dark:divide-white/[0.07]">
+              <PropertyRow
+                label="Blood Group"
+                value={profile.bloodGroup || "Unset"}
+                mono
+                accent={profile.bloodGroup ? "text-rose-600 dark:text-rose-400" : ""}
+              />
+              <PropertyRow
+                label="Allergies"
+                value={
+                  profile.allergies?.length ? profile.allergies.slice(0, 3).join(", ") : "None"
+                }
+                accent={profile.allergies?.length ? "text-rose-600 dark:text-rose-400" : ""}
+              />
+              <PropertyRow
+                label="Conditions"
+                value={
+                  profile.conditions?.length ? profile.conditions.slice(0, 3).join(", ") : "None"
+                }
+              />
+              <PropertyRow
+                label="Emergency Contacts"
+                value={`${contacts.length} saved`}
+                mono
+              />
+              <PropertyRow
+                label="Encrypted Sync"
+                value={
+                  <span className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400">
+                    <ShieldCheck className="h-3.5 w-3.5" /> Active
+                  </span>
+                }
+                mono
+              />
+            </dl>
           </section>
         </div>
       </div>
+
+      {/* Full-Width 6-Column Quick Workspaces Strip */}
+      <section className="app-panel mt-5 p-6">
+        <div className="mb-4 flex items-center justify-between border-b border-black/[0.065] pb-3.5 dark:border-white/[0.07]">
+          <h2 className="font-landing-headline text-[15.5px] font-semibold tracking-[-0.02em] text-zinc-950 dark:text-white">
+            Workspaces
+          </h2>
+          <StatusBadge tone="blue" dot>
+            Synced
+          </StatusBadge>
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {QUICK_WORKSPACES.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="app-tile app-tile-interactive group p-4"
+            >
+              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-black/[0.07] bg-white dark:border-white/[0.08] dark:bg-white/[0.04]">
+                <item.Icon className={`h-4 w-4 ${item.iconTone}`} strokeWidth={1.85} />
+              </span>
+              <p className="mt-3 text-[13px] font-semibold text-zinc-950 transition-colors group-hover:text-blue-600 dark:text-white dark:group-hover:text-blue-400">
+                {item.label}
+              </p>
+              <p className="mt-0.5 text-[11.5px] leading-snug text-zinc-500 dark:text-zinc-400">
+                {item.desc}
+              </p>
+            </Link>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }
 
 function BpSparkline({ points }) {
-  const w = 280;
-  const h = 64;
+  const w = 320;
+  const h = 76;
   const max = Math.max(160, ...points.map((p) => p.systolic || 120));
   const min = Math.min(55, ...points.map((p) => p.diastolic || 70));
   const range = Math.max(20, max - min);
-  const toX = (i) => (points.length === 1 ? w / 2 : (i / (points.length - 1)) * (w - 16) + 8);
-  const toY = (val) => h - 8 - ((val - min) / range) * (h - 16);
+  const toX = (i) => (points.length === 1 ? w / 2 : (i / (points.length - 1)) * (w - 20) + 10);
+  const toY = (val) => h - 10 - ((val - min) / range) * (h - 20);
 
-  const sysPath = points.map((p, i) => `${i === 0 ? "M" : "L"}${toX(i).toFixed(1)},${toY(p.systolic).toFixed(1)}`).join(" ");
-  const diaPath = points.map((p, i) => `${i === 0 ? "M" : "L"}${toX(i).toFixed(1)},${toY(p.diastolic).toFixed(1)}`).join(" ");
+  const sysPath = points
+    .map((p, i) => `${i === 0 ? "M" : "L"}${toX(i).toFixed(1)},${toY(p.systolic).toFixed(1)}`)
+    .join(" ");
+  const diaPath = points
+    .map((p, i) => `${i === 0 ? "M" : "L"}${toX(i).toFixed(1)},${toY(p.diastolic).toFixed(1)}`)
+    .join(" ");
 
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="h-16 w-full overflow-visible" role="img" aria-label="Blood pressure trend">
-      <path d={sysPath} fill="none" stroke="#e11d48" strokeWidth="2" strokeLinecap="round" />
-      <path d={diaPath} fill="none" stroke="#0d9488" strokeWidth="2" strokeLinecap="round" />
+    <svg
+      viewBox={`0 0 ${w} ${h}`}
+      className="h-20 w-full overflow-visible"
+      role="img"
+      aria-label="Blood pressure trend"
+    >
+      <line
+        x1="6"
+        x2={w - 6}
+        y1={toY(120)}
+        y2={toY(120)}
+        stroke="currentColor"
+        strokeOpacity="0.12"
+        strokeDasharray="3 3"
+      />
+      <line
+        x1="6"
+        x2={w - 6}
+        y1={toY(80)}
+        y2={toY(80)}
+        stroke="currentColor"
+        strokeOpacity="0.12"
+        strokeDasharray="3 3"
+      />
+      <path d={sysPath} fill="none" stroke="#8b5cf6" strokeWidth="2.2" strokeLinecap="round" />
+      <path d={diaPath} fill="none" stroke="#3b82f6" strokeWidth="2.2" strokeLinecap="round" />
       {points.map((p, i) => (
         <g key={p.id || i}>
-          <circle cx={toX(i)} cy={toY(p.systolic)} r="3" fill="#e11d48" />
-          <circle cx={toX(i)} cy={toY(p.diastolic)} r="3" fill="#0d9488" />
+          <circle cx={toX(i)} cy={toY(p.systolic)} r="3.2" fill="#8b5cf6" />
+          <circle cx={toX(i)} cy={toY(p.diastolic)} r="3.2" fill="#3b82f6" />
         </g>
       ))}
     </svg>

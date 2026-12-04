@@ -1,13 +1,23 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { ClipboardList, Download, Lock, Phone, Siren } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { ClipboardList, Clock, Download, Lock, Phone, Siren, X } from "lucide-react";
 import { KEYS, useLocalState } from "@/lib/storage";
+import {
+  EmptyState,
+  FormField,
+  MetricTile,
+  PageHeader,
+  PropertyRow,
+  SpecularTopLine,
+  StatusBadge,
+} from "@/components/ui/WorkspacePrimitives";
 
 const TYPE_META = {
-  "SOS Activated": { Icon: Siren, color: "text-emergency" },
-  "First Aid Accessed": { Icon: ClipboardList, color: "text-info" },
-  "Emergency Contact Called": { Icon: Phone, color: "text-primary" },
+  "SOS Activated": { Icon: Siren, tone: "rose" },
+  "First Aid Accessed": { Icon: ClipboardList, tone: "indigo" },
+  "Emergency Contact Called": { Icon: Phone, tone: "teal" },
 };
 const OUTCOMES = ["Resolved", "Hospital Visit", "Ongoing", "False Alarm"];
 
@@ -17,6 +27,15 @@ export default function EmergencyHistoryPage() {
   const [outcomeFilter, setOutcomeFilter] = useState("All");
   const [range, setRange] = useState({ from: "", to: "" });
   const [selected, setSelected] = useState(null);
+
+  useEffect(() => {
+    if (!selected) return;
+    const onKey = (e) => {
+      if (e.key === "Escape") setSelected(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selected]);
 
   const filtered = useMemo(
     () =>
@@ -66,68 +85,168 @@ export default function EmergencyHistoryPage() {
     URL.revokeObjectURL(url);
   };
 
-  if (!hydrated)
-    return <div className="mx-auto max-w-4xl px-4 py-16 text-muted">Loading…</div>;
+  if (!hydrated) {
+    return (
+      <div className="mx-auto max-w-[1040px] space-y-5 px-4 py-8 sm:px-6">
+        <div className="h-14 w-64 animate-pulse rounded-2xl bg-slate-950/[0.06] dark:bg-white/[0.06]" />
+        <div className="grid gap-3.5 sm:grid-cols-3">
+          {[1, 2, 3].map((n) => (
+            <div key={n} className="app-panel h-24 animate-pulse" />
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
-      <h1 className="font-display text-3xl font-bold">Emergency Timeline</h1>
-      <p className="mt-1 text-muted">Every SOS activation, logged for your safety analytics.</p>
+    <div className="mx-auto max-w-[1040px] px-4 py-7 sm:px-6">
+      <PageHeader
+        title="Incident Log"
+        meta={
+          <StatusBadge tone="neutral" mono>
+            {history.length} total
+          </StatusBadge>
+        }
+        description="Timestamped audit timeline of every SOS activation, first aid lookup, and emergency contact action stored in your account vault."
+        actions={
+          <button
+            type="button"
+            onClick={exportJSON}
+            disabled={history.length === 0}
+            className="app-btn-secondary px-4 py-2 text-[12.5px]"
+          >
+            <Download className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+            <span>Export JSON</span>
+          </button>
+        }
+      />
 
-      {/* Stats */}
-      <div className="mt-6 grid gap-3 sm:grid-cols-3">
-        <Stat value={stats.sosThisYear} label="SOS activations this year" />
-        <Stat value={stats.lastAgo} label="Last activation" />
-        <Stat value={stats.total} label="Total events" />
+      {/* KPI Strip */}
+      <div className="mt-6 grid gap-4 sm:grid-cols-3">
+        <MetricTile
+          icon={Siren}
+          tone="rose"
+          label="SOS activations this year"
+          value={String(stats.sosThisYear)}
+        />
+        <MetricTile
+          icon={Clock}
+          tone="purple"
+          label="Last activation"
+          value={stats.lastAgo}
+        />
+        <MetricTile
+          icon={ClipboardList}
+          tone="blue"
+          label="Total logged events"
+          value={String(stats.total)}
+        />
       </div>
 
-      {/* Controls */}
-      <div className="mt-6 flex flex-wrap items-center gap-2">
-        <Select value={typeFilter} onChange={setTypeFilter} options={["All", ...Object.keys(TYPE_META)]} />
-        <Select value={outcomeFilter} onChange={setOutcomeFilter} options={["All", ...OUTCOMES]} />
-        <input type="date" value={range.from} onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))} title="From date" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm" />
-        <input type="date" value={range.to} onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))} title="To date" className="rounded-lg border border-border bg-surface px-3 py-2 text-sm" />
-        {(range.from || range.to) && (
-          <button type="button" onClick={() => setRange({ from: "", to: "" })} className="rounded-lg border border-border px-2 py-2 text-sm text-muted">clear</button>
-        )}
-        <button
-          type="button"
-          onClick={exportJSON}
-          disabled={history.length === 0}
-          className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm font-medium disabled:opacity-40"
+      {/* Filter Bar */}
+      <div className="app-panel mt-5 flex flex-wrap items-center gap-2.5 p-3.5">
+        <select
+          value={typeFilter}
+          onChange={(e) => setTypeFilter(e.target.value)}
+          aria-label="Filter by event type"
+          className="app-select w-auto py-2 text-[13px]"
         >
-          <Download className="h-4 w-4 text-primary" /> Export JSON
-        </button>
+          {["All", ...Object.keys(TYPE_META)].map((o) => (
+            <option key={o}>{o}</option>
+          ))}
+        </select>
+        <select
+          value={outcomeFilter}
+          onChange={(e) => setOutcomeFilter(e.target.value)}
+          aria-label="Filter by outcome"
+          className="app-select w-auto py-2 text-[13px]"
+        >
+          {["All", ...OUTCOMES].map((o) => (
+            <option key={o}>{o}</option>
+          ))}
+        </select>
+        <input
+          type="date"
+          value={range.from}
+          onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))}
+          title="From date"
+          aria-label="From date"
+          className="app-input app-mono w-auto py-2 text-[13px]"
+        />
+        <input
+          type="date"
+          value={range.to}
+          onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))}
+          title="To date"
+          aria-label="To date"
+          className="app-input app-mono w-auto py-2 text-[13px]"
+        />
+        {(range.from || range.to) && (
+          <button
+            type="button"
+            onClick={() => setRange({ from: "", to: "" })}
+            className="app-btn-secondary px-3 py-1.5 text-[12px]"
+          >
+            Clear dates
+          </button>
+        )}
       </div>
 
       {/* Timeline */}
       {filtered.length === 0 ? (
-        <div className="glass mt-6 rounded-2xl p-10 text-center text-muted">
-          No events yet. Activating the{" "}
-          <a href="/emergency" className="text-primary underline">Emergency SOS</a> logs entries here.
-        </div>
+        <EmptyState
+          className="mt-6 py-12"
+          icon={Siren}
+          iconTone="rose"
+          title="No incidents logged"
+          description="Activating an SOS beacon or logging emergency events from the Emergency console records timestamped entries here."
+          action={
+            <Link href="/emergency" className="app-btn-danger px-4 py-2 text-[12.5px]">
+              Open Emergency Console
+            </Link>
+          }
+        />
       ) : (
-        <ol className="mt-6 space-y-3 border-l border-border pl-5">
+        <ol className="mt-6 space-y-3 border-l border-black/[0.1] pl-5 dark:border-white/[0.1]">
           {filtered.map((e) => {
             const meta = TYPE_META[e.type];
             const Icon = meta?.Icon || ClipboardList;
+            const nodeStyle =
+              meta?.tone === "rose"
+                ? "border-rose-500/30 bg-white text-rose-600 dark:border-rose-400/30 dark:bg-[#0e1017] dark:text-rose-400"
+                : meta?.tone === "indigo"
+                ? "border-violet-500/30 bg-white text-violet-600 dark:border-violet-400/30 dark:bg-[#0e1017] dark:text-violet-400"
+                : "border-blue-500/30 bg-white text-blue-600 dark:border-blue-400/30 dark:bg-[#0e1017] dark:text-blue-400";
             return (
               <li key={e.id} className="relative">
-                <span className={`absolute left-[-1.65rem] top-2 grid h-5 w-5 place-items-center rounded-full bg-surface ${meta?.color || "text-muted"}`}>
+                <span
+                  className={`absolute -left-[1.72rem] top-4 grid h-6 w-6 place-items-center rounded-full border ${nodeStyle}`}
+                >
                   <Icon className="h-3.5 w-3.5" />
                 </span>
                 <button
                   type="button"
                   onClick={() => setSelected(e)}
-                  className="glass glass-hover block w-full rounded-2xl p-4 text-left"
+                  className="app-panel block w-full cursor-pointer p-4 text-left transition-[border-color] duration-150 hover:border-blue-300 dark:hover:border-blue-700"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium">{e.type}</span>
-                    <span className="text-xs text-muted">{fmt(e.timestamp)}</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="font-landing-headline text-[14.5px] font-semibold text-slate-950 dark:text-white">
+                        {e.type}
+                      </span>
+                      <StatusBadge tone={outcomeTone(e.outcome)}>{e.outcome}</StatusBadge>
+                    </div>
+                    <span className="app-mono text-[11.5px] text-slate-500 dark:text-slate-400">
+                      {fmt(e.timestamp)}
+                    </span>
                   </div>
-                  <p className="mt-1 text-sm text-muted">
-                    {e.reason} · {e.outcome}
-                    {e.beaconLevels?.length ? ` · beacon L${Math.max(...e.beaconLevels)}` : ""}
+                  <p className="mt-1.5 text-[13px] text-slate-600 dark:text-slate-400">
+                    {e.reason}
+                    {e.beaconLevels?.length ? (
+                      <span className="app-mono ml-1.5">
+                        · Stage L{Math.max(...e.beaconLevels)}
+                      </span>
+                    ) : null}
                   </p>
                 </button>
               </li>
@@ -136,92 +255,97 @@ export default function EmergencyHistoryPage() {
         </ol>
       )}
 
-      <p className="mt-6 flex items-center gap-1.5 text-xs text-muted">
-        <Lock className="h-3.5 w-3.5 text-primary" /> All timeline logs are stored in your account vault.
+      <p className="mt-6 flex items-center gap-1.5 text-[12px] text-slate-500 dark:text-slate-400">
+        <Lock className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+        <span>All incident logs stay private inside your encrypted account vault.</span>
       </p>
 
-      {/* Detail modal */}
+      {/* Detail Modal */}
       {selected && (
-        <Modal onClose={() => setSelected(null)}>
-          <h3 className="font-display text-lg font-bold">{selected.type}</h3>
-          <p className="text-sm text-muted">{fmt(selected.timestamp)}</p>
-          <dl className="mt-4 space-y-2 text-sm">
-            <Row k="Reason" v={selected.reason} />
-            <Row k="Location" v={selected.location} />
-            <Row k="Beacon levels" v={selected.beaconLevels?.join(", ") || "—"} />
-          </dl>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <button
+            type="button"
+            aria-label="Close incident details"
+            onClick={() => setSelected(null)}
+            className="fixed inset-0 bg-slate-950/50 backdrop-blur-[4px]"
+          />
+          <div
+            role="dialog"
+            aria-label="Incident details"
+            className="app-panel-elevated relative z-10 w-full max-w-md overflow-hidden p-6"
+          >
+            <SpecularTopLine />
+            <div className="mb-4 flex items-start justify-between gap-3 border-b border-black/[0.07] pb-3.5 dark:border-white/[0.08]">
+              <div>
+                <h3 className="font-landing-headline text-[16.5px] font-semibold text-zinc-950 dark:text-white">
+                  {selected.type}
+                </h3>
+                <p className="app-mono mt-0.5 text-[11.5px] text-zinc-500 dark:text-zinc-400">
+                  {fmt(selected.timestamp)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelected(null)}
+                aria-label="Close"
+                className="grid h-8 w-8 cursor-pointer place-items-center rounded-full text-zinc-500 hover:bg-black/[0.05] hover:text-zinc-950 dark:hover:bg-white/[0.08] dark:hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
 
-          <label className="mt-4 block text-sm">
-            <span className="mb-1 block text-xs uppercase tracking-wide text-muted">Outcome</span>
-            <select
-              value={selected.outcome}
-              onChange={(e) => {
-                updateOutcome(selected.id, e.target.value);
-                setSelected({ ...selected, outcome: e.target.value });
-              }}
-              className="w-full rounded-lg border border-border bg-surface px-3 py-2"
-            >
-              {OUTCOMES.map((o) => (
-                <option key={o}>{o}</option>
-              ))}
-            </select>
-          </label>
+            <dl className="app-inset divide-y divide-black/[0.06] px-3.5 py-1.5 dark:divide-white/[0.07]">
+              <PropertyRow label="Reason" value={selected.reason || "—"} />
+              <PropertyRow label="Location" value={selected.location || "—"} mono />
+              <PropertyRow
+                label="Beacon stages"
+                value={selected.beaconLevels?.join(", ") || "—"}
+                mono
+              />
+            </dl>
 
-          <div className="mt-5 flex justify-between">
-            <button type="button" onClick={() => remove(selected.id)} className="text-sm text-emergency hover:underline">
-              Delete entry
-            </button>
-            <button type="button" onClick={() => setSelected(null)} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white">
-              Done
-            </button>
+            <FormField label="Outcome" className="mt-4">
+              <select
+                value={selected.outcome}
+                onChange={(e) => {
+                  updateOutcome(selected.id, e.target.value);
+                  setSelected({ ...selected, outcome: e.target.value });
+                }}
+                className="app-select"
+              >
+                {OUTCOMES.map((o) => (
+                  <option key={o}>{o}</option>
+                ))}
+              </select>
+            </FormField>
+
+            <div className="mt-5 flex items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={() => remove(selected.id)}
+                className="cursor-pointer text-[13px] font-medium text-rose-700 hover:underline dark:text-rose-400"
+              >
+                Delete entry
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelected(null)}
+                className="app-btn-primary px-5 py-2 text-[13px]"
+              >
+                Done
+              </button>
+            </div>
           </div>
-        </Modal>
+        </div>
       )}
     </div>
   );
 }
 
-function Stat({ value, label }) {
-  return (
-    <div className="glass rounded-2xl p-4 text-center">
-      <p className="font-display text-2xl font-extrabold text-primary">{value}</p>
-      <p className="mt-1 text-xs text-muted">{label}</p>
-    </div>
-  );
-}
-
-function Select({ value, onChange, options }) {
-  return (
-    <select
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className="rounded-lg border border-border bg-surface px-3 py-2 text-sm"
-    >
-      {options.map((o) => (
-        <option key={o}>{o}</option>
-      ))}
-    </select>
-  );
-}
-
-function Row({ k, v }) {
-  return (
-    <div className="flex justify-between gap-3">
-      <dt className="text-muted">{k}</dt>
-      <dd className="text-right">{v || "—"}</dd>
-    </div>
-  );
-}
-
-function Modal({ children, onClose }) {
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/60" onClick={onClose} />
-      <div className="glass relative w-full max-w-md rounded-2xl border border-border p-6">
-        {children}
-      </div>
-    </div>
-  );
+function outcomeTone(outcome) {
+  if (outcome === "Resolved") return "emerald";
+  if (outcome === "Ongoing" || outcome === "Hospital Visit") return "rose";
+  return "neutral";
 }
 
 function fmt(iso) {
@@ -233,6 +357,6 @@ function relTime(iso) {
   const days = Math.floor((Date.now() - new Date(iso)) / 86400000);
   if (days <= 0) return "today";
   if (days === 1) return "yesterday";
-  if (days < 14) return `${days} days ago`;
-  return `${Math.floor(days / 7)} weeks ago`;
+  if (days < 14) return `${days}d ago`;
+  return `${Math.floor(days / 7)}w ago`;
 }

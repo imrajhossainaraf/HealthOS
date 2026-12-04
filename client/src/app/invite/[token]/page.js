@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { ShieldAlert, UsersRound } from "lucide-react";
-import BrandLogo from "@/components/BrandLogo";
 import { getCareInviteByToken } from "@/server/services/publicReads.js";
 import InviteAcceptActions from "./InviteAcceptActions";
+import {
+  PublicCardShell,
+  SpecularTopLine,
+} from "@/components/ui/WorkspacePrimitives";
 
 export const dynamic = "force-dynamic";
 
@@ -12,52 +15,51 @@ export default async function InviteAcceptPage({ params }) {
 
   if (!result.ok || !result.invite) {
     return (
-      <div className="mx-auto max-w-lg px-4 py-16 text-center">
-        <div className="rounded-2xl border border-border bg-surface p-8">
-          <ShieldAlert className="mx-auto h-10 w-10 text-emergency" />
-          <h1 className="mt-3 font-display text-xl font-bold">Invite Invalid or Expired</h1>
-          <p className="mt-1 text-sm text-muted">
+      <PublicCardShell maxWidth="max-w-lg">
+        <div className="app-panel-elevated relative overflow-hidden p-8 text-center">
+          <SpecularTopLine tone="rose" />
+          <span className="mx-auto grid h-11 w-11 place-items-center rounded-2xl border border-rose-500/25 bg-rose-500/[0.08] text-rose-700 dark:text-rose-400">
+            <ShieldAlert className="h-5 w-5" />
+          </span>
+          <h1 className="mt-3 font-landing-headline text-[20px] font-semibold text-slate-950 dark:text-white">
+            Invite Invalid or Expired
+          </h1>
+          <p className="mt-1 text-[13.5px] text-slate-500 dark:text-slate-400">
             {result.error || "Invite not found or expired."}
           </p>
-          <Link
-            href="/dashboard"
-            className="mt-5 inline-block rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white"
-          >
+          <Link href="/dashboard" className="app-btn-primary mt-5 px-5 py-2.5 text-[13px]">
             Go to Dashboard
           </Link>
         </div>
-      </div>
+      </PublicCardShell>
     );
   }
 
   const invite = result.invite;
 
   return (
-    <div className="mx-auto max-w-lg px-4 py-12">
-      <div className="mb-5 flex items-center justify-center">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2 font-display text-base font-bold text-text"
-        >
-          <BrandLogo className="h-6 w-auto shrink-0 object-contain" />
-          <span>
-            Health<span className="text-primary">ORE</span>
-          </span>
-        </Link>
-      </div>
-      <div className="rounded-2xl border border-border bg-surface p-8 text-center">
-        <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-family/10 text-family">
+    <PublicCardShell maxWidth="max-w-lg">
+      <div className="app-panel-elevated relative overflow-hidden p-8 text-center">
+        <SpecularTopLine />
+        <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl border border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-800/80 dark:bg-indigo-950/80 dark:text-indigo-300">
           <UsersRound className="h-6 w-6" />
         </span>
-        <h1 className="mt-4 font-display text-2xl font-bold">Care Circle Invitation</h1>
-        <p className="mt-2 text-sm text-muted">
-          <b className="text-text">{invite.inviterName}</b> invited you to join their Family Care
-          Circle as <b className="capitalize text-text">{invite.relation}</b>
+        <h1 className="mt-4 font-landing-headline text-[23px] font-semibold tracking-[-0.025em] text-slate-950 dark:text-white">
+          Care Circle Invitation
+        </h1>
+        <p className="mt-2 text-[14px] leading-relaxed text-slate-600 dark:text-slate-400">
+          <strong className="font-semibold text-slate-950 dark:text-white">
+            {invite.inviterName}
+          </strong>{" "}
+          invited you to join their Family Care Circle as{" "}
+          <strong className="font-semibold capitalize text-slate-950 dark:text-white">
+            {invite.relation}
+          </strong>
           {invite.label ? ` (${invite.label})` : ""}.
         </p>
 
         <InviteAcceptActions token={token} accepted={invite.accepted} />
       </div>
-    </div>
+    </PublicCardShell>
   );
 }

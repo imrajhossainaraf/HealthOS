@@ -1,22 +1,26 @@
 "use client";
 
-const RISK_COLOR = {
-  Low: "text-success border-success/40 bg-success/10",
-  Medium: "text-warning border-warning/40 bg-warning/10",
-  High: "text-emergency border-emergency/40 bg-emergency/10",
+import { Heart, User, UsersRound, X } from "lucide-react";
+import { StatusBadge } from "@/components/ui/WorkspacePrimitives";
+
+const RISK_TONE = {
+  Low: "emerald",
+  Medium: "amber",
+  High: "rose",
 };
 
 const RELATION_ICON = {
-  Parent: "👨‍👩‍👧",
-  Child: "👦",
-  Spouse: "💑",
-  Other: "🧑",
+  Parent: UsersRound,
+  Child: User,
+  Spouse: Heart,
+  Other: User,
 };
 
 export default function FamilyMemberCard({ member, onSelect, onRemove, selected }) {
   const risk = member.risk || "Low";
+  const Icon = RELATION_ICON[member.relation] || User;
+
   return (
-    // The whole card is clickable to open the member's health card.
     <div
       role="button"
       tabIndex={0}
@@ -27,44 +31,57 @@ export default function FamilyMemberCard({ member, onSelect, onRemove, selected 
           onSelect?.();
         }
       }}
-      className={`glass glass-hover cursor-pointer rounded-2xl p-4 transition-colors ${
-        selected ? "border-primary/60 ring-1 ring-primary/40" : ""
+      className={`app-panel cursor-pointer p-4 transition-[border-color,box-shadow] duration-150 hover:border-violet-500/35 dark:hover:border-violet-400/35 ${
+        selected
+          ? "border-violet-500/50 ring-2 ring-violet-500/20 dark:border-violet-400/50 dark:ring-violet-400/20"
+          : ""
       }`}
     >
       <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-3 text-left">
-          <span className="text-2xl">{RELATION_ICON[member.relation] || "🧑"}</span>
-          <div>
-            <p className="font-display font-semibold">{member.name}</p>
-            <p className="text-xs text-muted">
-              {member.relation}
-              {member.bloodGroup ? ` · ${member.bloodGroup}` : ""}
+        <div className="flex min-w-0 items-center gap-3 text-left">
+          <span className="grid h-9.5 w-9.5 shrink-0 place-items-center rounded-xl border border-violet-500/20 bg-violet-500/[0.08] text-violet-600 dark:border-violet-400/25 dark:bg-violet-500/[0.12] dark:text-violet-300">
+            <Icon className="h-4.5 w-4.5" strokeWidth={1.85} />
+          </span>
+          <div className="min-w-0">
+            <p className="truncate font-landing-headline text-[14.5px] font-semibold text-zinc-950 dark:text-white">
+              {member.name}
+            </p>
+            <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-zinc-500 dark:text-zinc-400">
+              <span>{member.relation}</span>
+              {member.bloodGroup && (
+                <>
+                  <span>·</span>
+                  <span className="app-mono font-semibold text-rose-600 dark:text-rose-400">
+                    {member.bloodGroup}
+                  </span>
+                </>
+              )}
             </p>
           </div>
         </div>
+
         <button
           type="button"
-          onClick={(e) => { e.stopPropagation(); onRemove?.(); }}
-          className="text-muted hover:text-emergency"
-          aria-label="Remove member"
+          onClick={(e) => {
+            e.stopPropagation();
+            onRemove?.();
+          }}
+          className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-full text-zinc-400 transition-colors hover:bg-black/[0.05] hover:text-rose-600 dark:hover:bg-white/[0.08] dark:hover:text-rose-400"
+          aria-label={`Remove ${member.name}`}
         >
-          ✕
+          <X className="h-3.5 w-3.5" />
         </button>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <span className={`rounded-full border px-2 py-0.5 text-xs ${RISK_COLOR[risk]}`}>
-          {risk} risk
-        </span>
-        {member.alert && (
-          <span className="rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-xs text-warning">
-            {member.alert}
-          </span>
-        )}
+      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+        <StatusBadge tone={RISK_TONE[risk] || "neutral"}>{risk} risk</StatusBadge>
+        {member.alert && <StatusBadge tone="amber">{member.alert}</StatusBadge>}
       </div>
 
       {member.conditions?.length > 0 && (
-        <p className="mt-2 text-xs text-muted">Conditions: {member.conditions.join(", ")}</p>
+        <p className="mt-2.5 truncate text-[12px] text-slate-500 dark:text-slate-400">
+          Conditions: {member.conditions.join(", ")}
+        </p>
       )}
     </div>
   );

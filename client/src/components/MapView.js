@@ -4,10 +4,10 @@ import dynamic from "next/dynamic";
 
 const loading = () => (
   <div
-    className="grid place-items-center rounded-2xl border border-border bg-surface text-sm text-muted"
+    className="app-inset grid place-items-center text-[12.5px] text-slate-500 dark:text-slate-400"
     style={{ height: 360 }}
   >
-    Loading map…
+    <span className="app-mono animate-pulse">Loading map…</span>
   </div>
 );
 

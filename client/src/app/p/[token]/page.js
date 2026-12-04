@@ -1,7 +1,10 @@
-import Link from "next/link";
-import BrandLogo from "@/components/BrandLogo";
+import { PhoneCall, ShieldAlert } from "lucide-react";
 import { getPanicPreviewByToken } from "@/server/services/publicReads.js";
 import PanicConfirmClient from "./PanicConfirmClient";
+import {
+  PublicCardShell,
+  SpecularTopLine,
+} from "@/components/ui/WorkspacePrimitives";
 
 export const dynamic = "force-dynamic";
 
@@ -15,36 +18,27 @@ export default async function PanicLinkPage({ params }) {
   const preview = await getPanicPreviewByToken(token);
 
   return (
-    <div className="mx-auto max-w-md px-4 py-12">
-      <div className="mb-4 flex items-center justify-center">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2 font-display text-base font-bold text-text"
-        >
-          <BrandLogo className="h-6 w-auto shrink-0 object-contain" />
-          <span>
-            Health<span className="text-primary">ORE</span>
-          </span>
-        </Link>
-      </div>
-
+    <PublicCardShell maxWidth="max-w-md">
       {!preview.ok ? (
-        <div className="rounded-2xl border border-emergency/50 bg-surface p-6 text-center">
-          <p className="font-display text-lg font-semibold text-emergency">Link unavailable</p>
-          <p className="mt-1 text-sm text-muted">
+        <div className="app-panel-elevated relative overflow-hidden border-rose-500/35 p-6 text-center">
+          <SpecularTopLine tone="rose" />
+          <span className="mx-auto grid h-11 w-11 place-items-center rounded-2xl border border-rose-500/25 bg-rose-500/[0.08] text-rose-700 dark:text-rose-400">
+            <ShieldAlert className="h-5 w-5" />
+          </span>
+          <h1 className="mt-3 font-landing-headline text-[19px] font-semibold text-slate-950 dark:text-white">
+            Link unavailable
+          </h1>
+          <p className="mt-1 text-[13.5px] text-slate-500 dark:text-slate-400">
             {preview.error || "Invalid or revoked panic link"}
           </p>
-          <p className="mt-4 rounded-xl bg-emergency/10 px-4 py-3 text-sm font-medium text-emergency">
-            In an emergency, call{" "}
-            <a href="tel:999" className="underline">
-              999
-            </a>{" "}
-            directly.
-          </p>
+          <a href="tel:999" className="app-btn-danger mt-5 w-full px-5 py-2.5 text-[13px]">
+            <PhoneCall className="h-4 w-4" />
+            <span>Call 999 directly</span>
+          </a>
         </div>
       ) : (
         <PanicConfirmClient token={token} displayName={preview.displayName} />
       )}
-    </div>
+    </PublicCardShell>
   );
 }

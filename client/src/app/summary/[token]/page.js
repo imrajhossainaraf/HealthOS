@@ -1,8 +1,12 @@
 import Link from "next/link";
 import { ShieldAlert } from "lucide-react";
-import BrandLogo from "@/components/BrandLogo";
 import { getDoctorSummaryByToken } from "@/server/services/publicReads.js";
 import PrintSummaryButton from "./PrintSummaryButton";
+import {
+  PublicCardShell,
+  SpecularTopLine,
+  StatusBadge,
+} from "@/components/ui/WorkspacePrimitives";
 
 export const dynamic = "force-dynamic";
 
@@ -25,21 +29,23 @@ export default async function DoctorSummaryPage({ params }) {
 
   if (!result.ok || !result.summary) {
     return (
-      <div className="mx-auto max-w-xl px-4 py-16 text-center">
-        <div className="rounded-2xl border border-border bg-surface p-8">
-          <ShieldAlert className="mx-auto h-10 w-10 text-emergency" />
-          <h1 className="mt-3 font-display text-xl font-bold">Doctor Summary Unavailable</h1>
-          <p className="mt-1 text-sm text-muted">
+      <PublicCardShell maxWidth="max-w-xl">
+        <div className="app-panel-elevated relative overflow-hidden p-8 text-center">
+          <SpecularTopLine tone="rose" />
+          <span className="mx-auto grid h-11 w-11 place-items-center rounded-2xl border border-rose-500/25 bg-rose-500/[0.08] text-rose-700 dark:text-rose-400">
+            <ShieldAlert className="h-5 w-5" />
+          </span>
+          <h1 className="mt-3 font-landing-headline text-[20px] font-semibold text-slate-950 dark:text-white">
+            Doctor Summary Unavailable
+          </h1>
+          <p className="mt-1 text-[13.5px] text-slate-500 dark:text-slate-400">
             {result.error || "This summary link has expired or does not exist."}
           </p>
-          <Link
-            href="/"
-            className="mt-5 inline-block rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white"
-          >
+          <Link href="/" className="app-btn-primary mt-5 px-5 py-2.5 text-[13px]">
             Go to HealthORE
           </Link>
         </div>
-      </div>
+      </PublicCardShell>
     );
   }
 
@@ -47,30 +53,22 @@ export default async function DoctorSummaryPage({ params }) {
   const p = data.profile || {};
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
-      <div className="no-print mb-6 flex flex-wrap items-center justify-between gap-3">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2 font-display text-sm font-bold text-text"
-        >
-          <BrandLogo className="h-6 w-auto shrink-0 object-contain" />
-          <span>
-            Health<span className="text-primary">ORE</span> · 24h Doctor Visit Summary
-          </span>
-        </Link>
-        <PrintSummaryButton />
-      </div>
+    <PublicCardShell maxWidth="max-w-3xl" headerRight={<PrintSummaryButton />}>
+      <article
+        id="doctor-summary"
+        className="app-panel-elevated relative space-y-6 overflow-hidden p-6 sm:p-7"
+      >
+        <SpecularTopLine />
 
-      <article className="space-y-6 rounded-2xl border border-border bg-surface p-6">
-        <header className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-4">
+        <header className="flex flex-wrap items-start justify-between gap-4 border-b border-black/[0.07] pb-5 dark:border-white/[0.08]">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-              Read-Only Clinical Snapshot
-            </p>
-            <h1 className="mt-1 font-display text-2xl font-bold text-text">
-              {data.memberName || p.name}
-            </h1>
-            <p className="text-xs text-muted">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="font-landing-headline text-[24px] font-semibold tracking-[-0.03em] text-zinc-950 dark:text-white">
+                {data.memberName || p.name}
+              </h1>
+              <StatusBadge tone="blue">24h Read-Only Snapshot</StatusBadge>
+            </div>
+            <p className="app-mono mt-1 text-[12px] text-zinc-500 dark:text-zinc-400">
               {[
                 p.gender,
                 p.dob ? `DOB ${p.dob}` : null,
@@ -81,45 +79,74 @@ export default async function DoctorSummaryPage({ params }) {
                 .join(" · ") || "Patient record"}
             </p>
           </div>
-          <div className="rounded-xl border border-emergency/30 bg-emergency/5 px-4 py-2 text-center">
-            <p className="text-[10px] font-semibold uppercase text-muted">Blood Group</p>
-            <p className="font-display text-2xl font-extrabold text-emergency">
+          <div className="flex flex-col items-center rounded-xl border border-rose-500/25 bg-rose-500/[0.08] px-4 py-2">
+            <span className="text-[10px] font-medium text-rose-600 dark:text-rose-400">
+              Blood Group
+            </span>
+            <span className="app-mono font-landing-headline text-[24px] leading-tight font-bold text-rose-600 dark:text-rose-400">
               {p.bloodGroup || "—"}
-            </p>
+            </span>
           </div>
         </header>
 
-        <section className="grid gap-4 sm:grid-cols-3">
-          <div className="rounded-xl border border-emergency/30 bg-emergency/5 p-3.5 text-xs">
-            <p className="font-semibold uppercase text-emergency">Allergies</p>
-            <p className="mt-1 font-medium text-text">{p.allergies || "None recorded"}</p>
+        <section className="grid gap-3 sm:grid-cols-3">
+          <div className="app-tile p-3.5 text-[12.5px]">
+            <p className="font-semibold text-rose-600 dark:text-rose-400">Allergies</p>
+            <p className="mt-1 font-medium text-zinc-950 dark:text-white">
+              {p.allergies || "None recorded"}
+            </p>
           </div>
-          <div className="rounded-xl border border-border bg-base p-3.5 text-xs">
-            <p className="font-semibold uppercase text-muted">Chronic Conditions</p>
-            <p className="mt-1 text-text">{p.conditions || "None recorded"}</p>
+          <div className="app-tile p-3.5 text-[12.5px]">
+            <p className="font-medium text-zinc-500 dark:text-zinc-400">Chronic Conditions</p>
+            <p className="mt-1 text-zinc-950 dark:text-zinc-100">
+              {p.conditions || "None recorded"}
+            </p>
           </div>
-          <div className="rounded-xl border border-border bg-base p-3.5 text-xs">
-            <p className="font-semibold uppercase text-muted">Reported Medications</p>
-            <p className="mt-1 text-text">{p.medications || "None listed"}</p>
+          <div className="app-tile p-3.5 text-[12.5px]">
+            <p className="font-medium text-zinc-500 dark:text-zinc-400">Reported Medications</p>
+            <p className="mt-1 text-zinc-950 dark:text-zinc-100">
+              {p.medications || "None listed"}
+            </p>
           </div>
         </section>
 
         <section>
-          <h2 className="font-display text-base font-semibold">
-            Recent Vitals ({data.vitals?.length || 0})
-          </h2>
+          <div className="flex items-center justify-between">
+            <h2 className="font-landing-headline text-[16px] font-semibold text-slate-950 dark:text-white">
+              Recent Vitals
+            </h2>
+            <span className="app-mono text-[11.5px] text-slate-500 dark:text-slate-400">
+              {data.vitals?.length || 0} logged
+            </span>
+          </div>
           {!data.vitals?.length ? (
-            <p className="mt-1 text-xs text-muted">No recent vitals recorded.</p>
+            <p className="mt-1.5 text-[12.5px] text-slate-500 dark:text-slate-400">
+              No recent vitals recorded.
+            </p>
           ) : (
-            <div className="mt-2 divide-y divide-border rounded-xl border border-border bg-base text-xs">
+            <div className="app-inset mt-2.5 divide-y divide-slate-200 text-[12.5px] dark:divide-[#263147]">
               {data.vitals.map((v, i) => (
-                <div key={i} className="flex items-center justify-between gap-3 px-3.5 py-2">
-                  <span className="font-medium capitalize">
-                    {v.type === "bp"
-                      ? `BP ${v.systolic}/${v.diastolic} mmHg`
-                      : `${v.type}: ${v.value} ${v.unit}`}
+                <div key={i} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                  <span className="font-medium capitalize text-slate-950 dark:text-white">
+                    {v.type === "bp" ? (
+                      <>
+                        BP{" "}
+                        <span className="app-mono font-semibold">
+                          {v.systolic}/{v.diastolic} mmHg
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        {v.type}:{" "}
+                        <span className="app-mono font-semibold">
+                          {v.value} {v.unit}
+                        </span>
+                      </>
+                    )}
                   </span>
-                  <span className="text-muted">{formatDateTime(v.recordedAt)}</span>
+                  <span className="app-mono text-[11.5px] text-slate-500 dark:text-slate-400">
+                    {formatDateTime(v.recordedAt)}
+                  </span>
                 </div>
               ))}
             </div>
@@ -127,23 +154,38 @@ export default async function DoctorSummaryPage({ params }) {
         </section>
 
         <section>
-          <h2 className="font-display text-base font-semibold">
-            Active Prescriptions ({data.prescriptions?.length || 0})
-          </h2>
+          <div className="flex items-center justify-between">
+            <h2 className="font-landing-headline text-[16px] font-semibold text-slate-950 dark:text-white">
+              Active Prescriptions
+            </h2>
+            <span className="app-mono text-[11.5px] text-slate-500 dark:text-slate-400">
+              {data.prescriptions?.length || 0} attached
+            </span>
+          </div>
           {!data.prescriptions?.length ? (
-            <p className="mt-1 text-xs text-muted">No active prescriptions attached.</p>
+            <p className="mt-1.5 text-[12.5px] text-slate-500 dark:text-slate-400">
+              No active prescriptions attached.
+            </p>
           ) : (
-            <div className="mt-2 space-y-2.5">
+            <div className="mt-2.5 space-y-2.5">
               {data.prescriptions.map((rx, i) => (
-                <div key={i} className="rounded-xl border border-border bg-base p-3.5 text-xs">
-                  <p className="font-semibold text-text">
-                    {rx.title} {rx.date ? `(${rx.date})` : ""}
+                <div key={i} className="app-inset p-3.5 text-[12.5px]">
+                  <p className="font-semibold text-slate-950 dark:text-white">
+                    {rx.title}{" "}
+                    {rx.date ? (
+                      <span className="app-mono font-normal text-slate-500 dark:text-slate-400">
+                        ({rx.date})
+                      </span>
+                    ) : (
+                      ""
+                    )}
                   </p>
                   {rx.medicines?.length > 0 && (
-                    <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-muted">
+                    <ul className="mt-1.5 list-disc space-y-1 pl-4 text-slate-600 dark:text-slate-400">
                       {rx.medicines.map((m, idx) => (
                         <li key={idx}>
-                          <b className="text-text">{m.name}</b> {m.dose}{" "}
+                          <strong className="text-slate-950 dark:text-white">{m.name}</strong>{" "}
+                          {m.dose && <span className="app-mono">{m.dose}</span>}{" "}
                           {m.when ? `— ${m.when}` : ""} {m.meal ? `(${m.meal})` : ""}
                         </li>
                       ))}
@@ -155,11 +197,11 @@ export default async function DoctorSummaryPage({ params }) {
           )}
         </section>
 
-        <footer className="border-t border-border pt-3 text-[11px] text-muted">
+        <footer className="app-mono border-t border-slate-200 pt-3.5 text-[11px] text-slate-500 dark:border-[#263147] dark:text-slate-400">
           Generated {formatDateTime(data.createdAt)} · Expires automatically{" "}
           {formatDateTime(data.expiresAt)}
         </footer>
       </article>
-    </div>
+    </PublicCardShell>
   );
 }

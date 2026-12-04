@@ -8,7 +8,6 @@ import {
   ClipboardList,
   Copy,
   ExternalLink,
-  FileText,
   Mail,
   Pill,
   Plus,
@@ -24,6 +23,13 @@ import { aiApi, prescriptionApi, summaryApi, vitalsApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useActiveMember } from "@/lib/activeMember";
 import { useToast } from "@/lib/toast";
+import {
+  EmptyState,
+  FormField,
+  PageHeader,
+  PanelHeader,
+  StatusBadge,
+} from "@/components/ui/WorkspacePrimitives";
 
 const WHEN = ["Morning", "Noon", "Afternoon", "Evening", "Night", "Bedtime"];
 const MEAL = ["Before meal", "After meal", "With meal", "Empty stomach"];
@@ -55,7 +61,11 @@ export default function DocsPage() {
     };
     setHistory((h) => [entry, ...h]);
     setTab("history");
-    push({ variant: "success", title: "Added to history", body: "Edit diagnosis & visit details in History." });
+    push({
+      variant: "success",
+      title: "Added to history",
+      body: "Edit diagnosis & visit details in Medical History.",
+    });
   };
 
   const shareDoctorSummary = async () => {
@@ -70,78 +80,129 @@ export default function DocsPage() {
       const url = `${window.location.origin}/summary/${res.token}`;
       setSummaryUrl(url);
       navigator.clipboard?.writeText(url).catch(() => {});
-      push({ variant: "success", title: "24h Doctor Summary ready", body: "Link copied to clipboard." });
+      push({
+        variant: "success",
+        title: "24h Doctor Summary ready",
+        body: "Read-only summary link copied to clipboard.",
+      });
     } catch (err) {
-      push({ variant: "emergency", title: "Failed", body: err?.message || "Could not generate summary." });
+      push({
+        variant: "emergency",
+        title: "Failed",
+        body: err?.message || "Could not generate summary.",
+      });
     } finally {
       setSharingSummary(false);
     }
   };
 
   if (!hydrated) {
-    return <div className="mx-auto max-w-6xl px-4 py-16 text-muted">Loading…</div>;
+    return (
+      <div className="mx-auto max-w-[1280px] space-y-6 px-4 py-8 sm:px-6">
+        <div className="h-14 w-64 animate-pulse rounded-2xl bg-slate-950/[0.06] dark:bg-white/[0.06]" />
+        <div className="grid gap-5 lg:grid-cols-2">
+          <div className="app-panel h-64 animate-pulse" />
+          <div className="app-panel h-64 animate-pulse" />
+        </div>
+      </div>
+    );
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div className="flex items-center gap-3">
-          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-primary/10 text-primary">
-            <FileText className="h-6 w-6" />
-          </span>
-          <div>
-            <h1 className="font-display text-2xl font-bold sm:text-3xl">Care Vault</h1>
-            <p className="text-sm text-muted">
-              Prescriptions, AI Rx scanner, medication safety checks, visit history, and vitals.
-            </p>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          disabled={sharingSummary}
-          onClick={shareDoctorSummary}
-          className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-white hover:opacity-95 disabled:opacity-60"
-        >
-          <Share2 className="h-4 w-4" />
-          {sharingSummary ? "Creating…" : "Share 24h Doctor Summary"}
-        </button>
-      </div>
+    <div className="mx-auto max-w-[1280px] px-4 py-7 sm:px-6">
+      <PageHeader
+        title="Care Vault"
+        meta={
+          <StatusBadge tone="blue" mono>
+            {prescriptions.length} Rx saved
+          </StatusBadge>
+        }
+        description="Prescriptions, AI Rx scanner, automated allergy & duplicate-ingredient checks, visit history, and vitals."
+        actions={
+          <button
+            type="button"
+            disabled={sharingSummary}
+            onClick={shareDoctorSummary}
+            className="app-btn-blue px-4 py-2 text-[12.5px]"
+          >
+            <Share2 className="h-3.5 w-3.5" />
+            <span>{sharingSummary ? "Creating…" : "Share 24h Doctor Summary"}</span>
+          </button>
+        }
+      />
 
       {summaryUrl && (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-xs">
-          <span className="break-all font-medium text-text">{summaryUrl}</span>
-          <div className="flex items-center gap-2">
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50/90 px-4 py-3 text-[12.5px] dark:border-blue-800/75 dark:bg-[#17263f]">
+          <div className="min-w-0">
+            <span className="font-semibold text-blue-800 dark:text-blue-300">
+              24h Summary Link:{" "}
+            </span>
+            <span className="app-mono break-all text-slate-900 dark:text-slate-100">
+              {summaryUrl}
+            </span>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
-              onClick={() => navigator.clipboard?.writeText(summaryUrl)}
-              className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1 font-medium"
+              onClick={() => {
+                navigator.clipboard?.writeText(summaryUrl).catch(() => {});
+                push({ variant: "success", title: "Summary link copied" });
+              }}
+              className="app-btn-secondary px-3 py-1.5 text-[12px]"
             >
-              <Copy className="h-3 w-3" /> Copy
+              <Copy className="h-3.5 w-3.5" />
+              <span>Copy</span>
             </button>
             <a
               href={summaryUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1 font-semibold text-white"
+              className="app-btn-blue px-3 py-1.5 text-[12px]"
             >
-              Open <ExternalLink className="h-3 w-3" />
+              <span>Open</span>
+              <ExternalLink className="h-3.5 w-3.5" />
             </a>
           </div>
         </div>
       )}
 
-      {/* Tabs */}
-      <div className="mt-6 inline-flex flex-wrap rounded-xl border border-border bg-surface p-1">
-        <TabBtn active={tab === "prescriptions"} onClick={() => setTab("prescriptions")} icon={Pill}>
-          Prescriptions &amp; Safety
-        </TabBtn>
-        <TabBtn active={tab === "history"} onClick={() => setTab("history")} icon={ClipboardList}>
-          Medical History
-        </TabBtn>
-        <TabBtn active={tab === "vitals"} onClick={() => setTab("vitals")} icon={Activity}>
-          Vitals Log
-        </TabBtn>
+      {/* Pill Segmented Tabs */}
+      <div className="mt-6">
+        <div role="tablist" aria-label="Care Vault sections" className="app-pill-tabs">
+          <button
+            role="tab"
+            type="button"
+            aria-selected={tab === "prescriptions"}
+            data-active={tab === "prescriptions"}
+            onClick={() => setTab("prescriptions")}
+            className="app-pill-tab"
+          >
+            <Pill className="h-3.5 w-3.5" />
+            <span>Prescriptions &amp; Safety</span>
+          </button>
+          <button
+            role="tab"
+            type="button"
+            aria-selected={tab === "history"}
+            data-active={tab === "history"}
+            onClick={() => setTab("history")}
+            className="app-pill-tab"
+          >
+            <ClipboardList className="h-3.5 w-3.5" />
+            <span>Medical History</span>
+          </button>
+          <button
+            role="tab"
+            type="button"
+            aria-selected={tab === "vitals"}
+            data-active={tab === "vitals"}
+            onClick={() => setTab("vitals")}
+            className="app-pill-tab"
+          >
+            <Activity className="h-3.5 w-3.5" />
+            <span>Vitals Log</span>
+          </button>
+        </div>
       </div>
 
       <div className="mt-6">
@@ -208,7 +269,11 @@ function Prescriptions({ profile, prescriptions, setPrescriptions, onAddToHistor
       });
       setSafetyResult(res);
     } catch (err) {
-      push({ variant: "emergency", title: "Safety check failed", body: err?.message || "Try again." });
+      push({
+        variant: "emergency",
+        title: "Safety check failed",
+        body: err?.message || "Try again.",
+      });
     } finally {
       setCheckingSafety(false);
     }
@@ -218,12 +283,14 @@ function Prescriptions({ profile, prescriptions, setPrescriptions, onAddToHistor
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 15 * 1024 * 1024) {
-      push({ variant: "emergency", title: "Image too large", body: "Please choose an image under 15 MB." });
+      push({
+        variant: "emergency",
+        title: "Image too large",
+        body: "Please choose an image under 15 MB.",
+      });
       return;
     }
 
-    // Resize & JPEG-compress client-side (max 1600px, quality 0.82) so uploads
-    // stay fast on mobile networks and safely under Vercel's 4.5 MB body limit.
     try {
       const bitmap = await createImageBitmap(file);
       const maxDim = 1600;
@@ -247,11 +314,15 @@ function Prescriptions({ profile, prescriptions, setPrescriptions, onAddToHistor
       }
       bitmap.close?.();
     } catch {
-      /* fall through to FileReader fallback for older browsers */
+      /* fallback */
     }
 
     if (file.size > 2.8 * 1024 * 1024) {
-      push({ variant: "emergency", title: "Image too large", body: "Please upload an image under 2.8 MB." });
+      push({
+        variant: "emergency",
+        title: "Image too large",
+        body: "Please upload an image under 2.8 MB.",
+      });
       return;
     }
     const reader = new FileReader();
@@ -263,7 +334,11 @@ function Prescriptions({ profile, prescriptions, setPrescriptions, onAddToHistor
 
   const runScan = async () => {
     if (!scanImage && !scanText.trim()) {
-      push({ variant: "info", title: "Nothing to scan", body: "Upload a photo or paste prescription text." });
+      push({
+        variant: "info",
+        title: "Nothing to scan",
+        body: "Upload a photo or paste prescription text.",
+      });
       return;
     }
     setScanning(true);
@@ -297,7 +372,11 @@ function Prescriptions({ profile, prescriptions, setPrescriptions, onAddToHistor
         runSafetyCheck(extractedMeds.map((m) => m.name));
       }
     } catch (err) {
-      push({ variant: "emergency", title: "Scan failed", body: err?.message || "Could not extract medicines." });
+      push({
+        variant: "emergency",
+        title: "Scan failed",
+        body: err?.message || "Could not extract medicines.",
+      });
     } finally {
       setScanning(false);
     }
@@ -333,42 +412,49 @@ function Prescriptions({ profile, prescriptions, setPrescriptions, onAddToHistor
       const { to } = await prescriptionApi.email(presc);
       push({ variant: "success", title: "Schedule emailed", body: `Sent to ${to}` });
     } catch (e) {
-      push({ variant: "emergency", title: "Couldn’t email", body: e?.message || "Try again later." });
+      push({
+        variant: "emergency",
+        title: "Could not email",
+        body: e?.message || "Try again later.",
+      });
     } finally {
       setEmailing(null);
     }
   };
 
   return (
-    <div className="space-y-6">
-      {/* Safety Check + AI Rx Scanner Row */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section className="rounded-2xl border border-border bg-surface p-5">
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-primary" />
-            <h2 className="font-display text-base font-semibold">AI Prescription Scanner</h2>
-          </div>
-          <p className="mt-1 text-xs text-muted">
-            Upload a prescription photo or paste prescription text to extract medicines automatically.
-          </p>
+    <div className="space-y-5">
+      {/* Top Row: AI Rx Scanner + Safety Check */}
+      <div className="grid gap-5 lg:grid-cols-2">
+        <section className="app-panel p-6">
+          <PanelHeader
+            icon={Sparkles}
+            iconTone="purple"
+            title="AI Prescription Scanner"
+            subtitle="Upload a prescription photo or paste text lines to extract medicines into your schedule."
+          />
+
           <textarea
             rows={3}
-            className={`${inp} mt-3`}
-            placeholder="Paste prescription lines, e.g.:&#10;Tab. Napa 500mg 1+0+1 after meal&#10;Cap. Sergel 20mg 1+0+0 before meal"
+            className="app-textarea"
+            placeholder={
+              "Paste prescription lines, e.g.:\nTab. Napa 500mg 1+0+1 after meal\nCap. Sergel 20mg 1+0+0 before meal"
+            }
             value={scanText}
             onChange={(e) => setScanText(e.target.value)}
           />
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-base px-3 py-2 text-xs font-medium hover:border-primary/50">
-              <Camera className="h-3.5 w-3.5 text-primary" />
-              {scanImage ? "Photo attached" : "Upload Rx Photo"}
+
+          <div className="mt-3.5 flex flex-wrap items-center gap-2">
+            <label className="app-btn-secondary cursor-pointer px-3.5 py-2 text-[12px]">
+              <Camera className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+              <span>{scanImage ? "Photo attached" : "Upload Rx Photo"}</span>
               <input type="file" accept="image/*" onChange={handleImagePick} className="hidden" />
             </label>
             {scanImage && (
               <button
                 type="button"
                 onClick={() => setScanImage("")}
-                className="text-xs text-emergency hover:underline"
+                className="cursor-pointer text-[12px] font-medium text-rose-600 hover:underline dark:text-rose-400"
               >
                 Remove photo
               </button>
@@ -377,59 +463,72 @@ function Prescriptions({ profile, prescriptions, setPrescriptions, onAddToHistor
               type="button"
               disabled={scanning}
               onClick={runScan}
-              className="ml-auto inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white hover:opacity-95 disabled:opacity-60"
+              className="app-btn-accent ml-auto px-4.5 py-2 text-[12.5px]"
             >
               <Sparkles className="h-3.5 w-3.5" />
-              {scanning ? "Extracting…" : "Scan & Extract"}
+              <span>{scanning ? "Extracting…" : "Scan & Extract"}</span>
             </button>
           </div>
         </section>
 
-        <section className="rounded-2xl border border-border bg-surface p-5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <ShieldAlert className="h-4 w-4 text-warning" />
-              <h2 className="font-display text-base font-semibold">Medication Safety &amp; Allergy Check</h2>
-            </div>
-            <button
-              type="button"
-              disabled={checkingSafety}
-              onClick={() => runSafetyCheck()}
-              className="rounded-lg border border-border bg-base px-3 py-1.5 text-xs font-semibold hover:border-primary/50 disabled:opacity-50"
-            >
-              {checkingSafety ? "Checking…" : `Run Check (${allMedNames.length})`}
-            </button>
-          </div>
-          <p className="mt-1 text-xs text-muted">
-            Cross-checks saved &amp; draft medicines against allergies, duplicate ingredients, and interactions.
-          </p>
+        <section className="app-panel p-6">
+          <PanelHeader
+            icon={ShieldAlert}
+            iconTone="blue"
+            title="Medication Safety & Allergy Check"
+            subtitle="Cross-checks saved & draft medicines against allergies, duplicate ingredients, and interactions."
+            action={
+              <button
+                type="button"
+                disabled={checkingSafety}
+                onClick={() => runSafetyCheck()}
+                className="app-btn-secondary px-3.5 py-1.5 text-[12px]"
+              >
+                {checkingSafety ? "Checking…" : `Run Check (${allMedNames.length})`}
+              </button>
+            }
+          />
 
           {!safetyResult ? (
-            <div className="mt-4 rounded-xl border border-dashed border-border bg-base p-4 text-xs text-muted">
-              Click <b>Run Check</b> anytime to verify your prescriptions against{" "}
-              {profile.allergies?.length ? `allergies (${profile.allergies.join(", ")})` : "recorded allergies & conditions"}.
+            <div className="app-inset border-dashed p-4 text-[12.5px] leading-relaxed text-zinc-600 dark:text-zinc-400">
+              Run a safety verification anytime against{" "}
+              <span className="font-semibold text-zinc-950 dark:text-zinc-200">
+                {profile.allergies?.length
+                  ? `recorded allergies (${profile.allergies.join(", ")})`
+                  : "recorded allergies & chronic conditions"}
+              </span>
+              .
             </div>
           ) : safetyResult.warnings?.length === 0 ? (
-            <div className="mt-4 flex items-center gap-2 rounded-xl border border-success/30 bg-success/5 p-3.5 text-xs text-success">
-              <ShieldCheck className="h-4 w-4 shrink-0" />
-              <span>No conflicts or duplicate ingredients detected across {safetyResult.checkedCount} medicine(s). Always confirm with your doctor.</span>
+            <div className="flex items-start gap-2.5 rounded-xl border border-blue-500/20 bg-blue-500/[0.07] p-3.5 text-[12.5px] text-blue-800 dark:border-blue-400/25 dark:bg-blue-500/[0.12] dark:text-blue-200">
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" />
+              <span>
+                No conflicts or duplicate ingredients detected across {safetyResult.checkedCount}{" "}
+                medicine(s). Always confirm with your physician.
+              </span>
             </div>
           ) : (
-            <ul className="mt-3 max-h-48 space-y-2 overflow-y-auto">
+            <ul className="max-h-52 space-y-2.5 overflow-y-auto">
               {safetyResult.warnings.map((w, idx) => (
                 <li
                   key={idx}
-                  className={`rounded-xl border p-3 text-xs ${
+                  className={`rounded-xl border p-3.5 text-[12.5px] ${
                     w.severity === "high"
-                      ? "border-emergency/40 bg-emergency/5"
-                      : "border-warning/40 bg-warning/5"
+                      ? "border-rose-500/30 bg-rose-500/[0.08]"
+                      : "border-violet-500/25 bg-violet-500/[0.08]"
                   }`}
                 >
-                  <p className={`flex items-center gap-1.5 font-semibold ${w.severity === "high" ? "text-emergency" : "text-warning"}`}>
+                  <p
+                    className={`flex items-center gap-1.5 font-semibold ${
+                      w.severity === "high"
+                        ? "text-rose-600 dark:text-rose-300"
+                        : "text-violet-700 dark:text-violet-300"
+                    }`}
+                  >
                     <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                    {w.title}
+                    <span>{w.title}</span>
                   </p>
-                  <p className="mt-1 text-muted">{w.detail}</p>
+                  <p className="mt-1 text-zinc-600 dark:text-zinc-300">{w.detail}</p>
                 </li>
               ))}
             </ul>
@@ -437,53 +536,124 @@ function Prescriptions({ profile, prescriptions, setPrescriptions, onAddToHistor
         </section>
       </div>
 
-      {/* Editor + Saved List */}
-      <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
-        <section className="glass rounded-2xl p-5">
-          <h2 className="mb-4 font-display text-lg font-semibold">New prescription</h2>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Title / Doctor">
-              <input className={inp} placeholder="e.g. Fever — Dr. Karim" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
-            </Field>
-            <Field label="Date">
-              <input type="date" className={inp} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
-            </Field>
-          </div>
-          <Field label="Notes (optional)" className="mt-3">
-            <textarea rows={2} className={inp} placeholder="Advice, diagnosis, dosage notes…" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
-          </Field>
+      {/* Bottom Row: Builder + Saved List */}
+      <div className="grid gap-5 lg:grid-cols-12">
+        <section className="app-panel p-6 lg:col-span-7">
+          <PanelHeader
+            icon={Pill}
+            iconTone="blue"
+            title="New Prescription"
+            subtitle="Structured schedule syncs directly to your Today medication checklist."
+          />
 
-          <div className="mt-4 rounded-xl border border-border bg-surface p-4">
-            <p className="mb-2 text-sm font-semibold">Add medicine</p>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <input className={inp} placeholder="Medicine name" value={med.name} onChange={(e) => setMed({ ...med, name: e.target.value })} />
-              <input className={inp} placeholder="Dose (e.g. 1 tablet, 500mg)" value={med.dose} onChange={(e) => setMed({ ...med, dose: e.target.value })} />
-              <select className={inp} value={med.when} onChange={(e) => setMed({ ...med, when: e.target.value })}>
-                {WHEN.map((w) => <option key={w}>{w}</option>)}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <FormField label="Title or doctor">
+              <input
+                className="app-input"
+                placeholder="e.g. Fever — Dr. Karim"
+                value={form.title}
+                onChange={(e) => setForm({ ...form, title: e.target.value })}
+              />
+            </FormField>
+            <FormField label="Date">
+              <input
+                type="date"
+                className="app-input app-mono"
+                value={form.date}
+                onChange={(e) => setForm({ ...form, date: e.target.value })}
+              />
+            </FormField>
+          </div>
+
+          <FormField label="Notes" hint="Optional" className="mt-3">
+            <textarea
+              rows={2}
+              className="app-textarea"
+              placeholder="Advice, diagnosis, dosage notes…"
+              value={form.notes}
+              onChange={(e) => setForm({ ...form, notes: e.target.value })}
+            />
+          </FormField>
+
+          <div className="app-inset mt-4 p-4">
+            <p className="mb-3 text-[13px] font-semibold text-slate-950 dark:text-white">
+              Add medicine to schedule
+            </p>
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              <input
+                className="app-input"
+                placeholder="Medicine name"
+                value={med.name}
+                onChange={(e) => setMed({ ...med, name: e.target.value })}
+              />
+              <input
+                className="app-input"
+                placeholder="Dose (e.g. 500mg, 1 tablet)"
+                value={med.dose}
+                onChange={(e) => setMed({ ...med, dose: e.target.value })}
+              />
+              <select
+                className="app-select"
+                value={med.when}
+                onChange={(e) => setMed({ ...med, when: e.target.value })}
+              >
+                {WHEN.map((w) => (
+                  <option key={w}>{w}</option>
+                ))}
               </select>
-              <select className={inp} value={med.meal} onChange={(e) => setMed({ ...med, meal: e.target.value })}>
-                {MEAL.map((m) => <option key={m}>{m}</option>)}
+              <select
+                className="app-select"
+                value={med.meal}
+                onChange={(e) => setMed({ ...med, meal: e.target.value })}
+              >
+                {MEAL.map((m) => (
+                  <option key={m}>{m}</option>
+                ))}
               </select>
-              <label className="flex items-center gap-2 text-sm text-muted">
-                Reminder time
-                <input type="time" className={`${inp} flex-1`} value={med.time} onChange={(e) => setMed({ ...med, time: e.target.value })} />
+              <label className="flex items-center gap-2 text-[12.5px] text-slate-600 dark:text-slate-400">
+                <span className="shrink-0">Reminder</span>
+                <input
+                  type="time"
+                  className="app-input app-mono flex-1"
+                  value={med.time}
+                  onChange={(e) => setMed({ ...med, time: e.target.value })}
+                />
               </label>
-              <button type="button" onClick={addMed} className="flex items-center justify-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-white">
-                <Plus className="h-4 w-4" /> Add medicine
+              <button
+                type="button"
+                onClick={addMed}
+                className="app-btn-secondary px-4 py-2 text-[12.5px]"
+              >
+                <Plus className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                <span>Add medicine</span>
               </button>
             </div>
 
             {meds.length > 0 && (
-              <ul className="mt-3 space-y-1.5">
+              <ul className="mt-3.5 space-y-2">
                 {meds.map((m) => (
-                  <li key={m.id} className="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm">
+                  <li
+                    key={m.id}
+                    className="app-tile flex items-center justify-between gap-2 px-3.5 py-2.5 text-[13px]"
+                  >
                     <span className="min-w-0">
-                      <Pill className="mr-1.5 inline h-3.5 w-3.5 text-primary" />
-                      <b>{m.name}</b> {m.dose && <span className="text-muted">· {m.dose}</span>}
-                      <span className="block text-xs text-muted">{[m.when, m.meal, m.time].filter(Boolean).join(" · ")}</span>
+                      <span className="font-semibold text-slate-950 dark:text-white">{m.name}</span>
+                      {m.dose && (
+                        <span className="app-mono ml-1.5 text-[12px] text-slate-500 dark:text-slate-400">
+                          {m.dose}
+                        </span>
+                      )}
+                      <span className="mt-0.5 block text-[11.5px] text-slate-500 dark:text-slate-400">
+                        {[m.when, m.meal, m.time].filter(Boolean).join(" · ")}
+                      </span>
                     </span>
-                    <button type="button" onClick={() => setMeds((x) => x.filter((y) => y.id !== m.id))} className="text-muted hover:text-emergency" aria-label="Remove">
-                      <X className="h-4 w-4" />
+                    <button
+                      type="button"
+                      onClick={() => setMeds((x) => x.filter((y) => y.id !== m.id))}
+                      className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-full text-slate-400 hover:text-rose-600 dark:hover:text-rose-400"
+                      aria-label={`Remove ${m.name}`}
+                    >
+                      <X className="h-3.5 w-3.5" />
                     </button>
                   </li>
                 ))}
@@ -491,44 +661,97 @@ function Prescriptions({ profile, prescriptions, setPrescriptions, onAddToHistor
             )}
           </div>
 
-          <button type="button" onClick={savePrescription} className="mt-4 w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white">
+          <button
+            type="button"
+            onClick={savePrescription}
+            className="app-btn-primary mt-4 w-full px-5 py-2.5 text-[13px]"
+          >
             Save prescription
           </button>
         </section>
 
-        <section>
-          <h2 className="mb-3 font-display text-lg font-semibold">Saved prescriptions</h2>
+        <section className="lg:col-span-5">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="font-landing-headline text-[16px] font-semibold tracking-[-0.02em] text-slate-950 dark:text-white">
+              Saved Prescriptions
+            </h2>
+            <span className="app-mono text-[11.5px] text-slate-500 dark:text-slate-400">
+              {prescriptions.length} total
+            </span>
+          </div>
+
           {prescriptions.length === 0 ? (
-            <p className="glass rounded-2xl p-5 text-sm text-muted">No prescriptions yet. Scan or create one on the left.</p>
+            <EmptyState
+              icon={Pill}
+              iconTone="blue"
+              title="No saved prescriptions"
+              description="Scan a prescription photo or add one on the left to build your schedule."
+            />
           ) : (
             <ul className="space-y-3">
               {prescriptions.map((p) => (
-                <li key={p.id} className="glass rounded-2xl p-4">
+                <li key={p.id} className="app-panel p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="font-display font-semibold">{p.title}</p>
-                      <p className="text-xs text-muted">{p.date} · {p.medicines.length} medicine{p.medicines.length === 1 ? "" : "s"}</p>
+                      <p className="font-landing-headline text-[14.5px] font-semibold text-slate-950 dark:text-white">
+                        {p.title}
+                      </p>
+                      <p className="app-mono mt-0.5 text-[11.5px] text-slate-500 dark:text-slate-400">
+                        {p.date} · {p.medicines.length} medicine
+                        {p.medicines.length === 1 ? "" : "s"}
+                      </p>
                     </div>
-                    <button type="button" onClick={() => remove(p.id)} className="text-muted hover:text-emergency" aria-label="Delete">
-                      <Trash2 className="h-4 w-4" />
+                    <button
+                      type="button"
+                      onClick={() => remove(p.id)}
+                      className="grid h-7.5 w-7.5 shrink-0 cursor-pointer place-items-center rounded-full text-slate-400 transition-colors hover:bg-slate-950/[0.05] hover:text-rose-600 dark:hover:bg-white/[0.08] dark:hover:text-rose-400"
+                      aria-label={`Delete ${p.title}`}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
+
                   {p.medicines.length > 0 && (
-                    <ul className="mt-2 space-y-1 text-sm">
+                    <ul className="app-inset mt-3 divide-y divide-slate-900/[0.06] px-3 text-[12.5px] dark:divide-white/[0.06]">
                       {p.medicines.map((m) => (
-                        <li key={m.id} className="text-muted">
-                          <b className="text-text">{m.name}</b> {m.dose && `· ${m.dose}`} {(m.when || m.time) && `— ${[m.when, m.meal, m.time].filter(Boolean).join(", ")}`}
+                        <li key={m.id} className="py-2 text-slate-600 dark:text-slate-400">
+                          <span className="font-semibold text-slate-950 dark:text-white">
+                            {m.name}
+                          </span>
+                          {m.dose && <span className="app-mono ml-1.5 text-[11.5px]">{m.dose}</span>}
+                          {(m.when || m.time) && (
+                            <span className="block text-[11.5px]">
+                              {[m.when, m.meal, m.time].filter(Boolean).join(" · ")}
+                            </span>
+                          )}
                         </li>
                       ))}
                     </ul>
                   )}
-                  {p.notes && <p className="mt-2 text-xs text-muted">{p.notes}</p>}
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <button type="button" onClick={() => emailPrescription(p)} disabled={emailing === p.id} className="flex items-center gap-1.5 rounded-lg bg-info px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60">
-                      <Mail className="h-3.5 w-3.5" /> {emailing === p.id ? "Sending…" : "Email schedule"}
+
+                  {p.notes && (
+                    <p className="mt-2.5 text-[12px] text-slate-500 dark:text-slate-400">
+                      {p.notes}
+                    </p>
+                  )}
+
+                  <div className="mt-3.5 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => emailPrescription(p)}
+                      disabled={emailing === p.id}
+                      className="app-btn-secondary px-3 py-1.5 text-[12px]"
+                    >
+                      <Mail className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                      <span>{emailing === p.id ? "Sending…" : "Email schedule"}</span>
                     </button>
-                    <button type="button" onClick={() => onAddToHistory(p)} className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-semibold hover:border-primary/50">
-                      <ClipboardList className="h-3.5 w-3.5" /> Add to history
+                    <button
+                      type="button"
+                      onClick={() => onAddToHistory(p)}
+                      className="app-btn-secondary px-3 py-1.5 text-[12px]"
+                    >
+                      <ClipboardList className="h-3.5 w-3.5" />
+                      <span>Add to history</span>
                     </button>
                   </div>
                 </li>
@@ -556,55 +779,133 @@ function History({ history, setHistory, prescriptions }) {
   const prescById = (id) => prescriptions.find((p) => p.id === id);
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
-      <section className="glass rounded-2xl p-5">
-        <h2 className="mb-4 font-display text-lg font-semibold">Add to history</h2>
-        <Field label="Date">
-          <input type="date" className={inp} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
-        </Field>
-        <Field label="Problem" className="mt-3">
-          <textarea rows={2} className={inp} placeholder="e.g. High fever, body ache for 3 days" value={form.problems} onChange={(e) => setForm({ ...form, problems: e.target.value })} />
-        </Field>
-        <Field label="Solution / notes" className="mt-3">
-          <textarea rows={2} className={inp} placeholder="e.g. Rest, fluids, paracetamol" value={form.solutions} onChange={(e) => setForm({ ...form, solutions: e.target.value })} />
-        </Field>
-        <Field label="Link a prescription" className="mt-3">
-          <select className={inp} value={form.prescriptionId} onChange={(e) => setForm({ ...form, prescriptionId: e.target.value })}>
-            <option value="">None</option>
-            {prescriptions.map((p) => (
-              <option key={p.id} value={p.id}>{p.title} ({p.date})</option>
-            ))}
-          </select>
-        </Field>
-        <button type="button" onClick={add} className="mt-4 w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white">
-          Save entry
-        </button>
+    <div className="grid gap-5 lg:grid-cols-12">
+      <section className="app-panel h-fit overflow-hidden p-5 lg:col-span-5">
+        <PanelHeader
+          icon={ClipboardList}
+          iconTone="indigo"
+          band="indigo"
+          title="Add Visit Entry"
+          subtitle="Record symptoms, diagnosis, and link an associated prescription."
+        />
+        <div className="space-y-3">
+          <FormField label="Date">
+            <input
+              type="date"
+              className="app-input app-mono"
+              value={form.date}
+              onChange={(e) => setForm({ ...form, date: e.target.value })}
+            />
+          </FormField>
+          <FormField label="Problem or symptoms">
+            <textarea
+              rows={2}
+              className="app-textarea"
+              placeholder="e.g. High fever, body ache for 3 days"
+              value={form.problems}
+              onChange={(e) => setForm({ ...form, problems: e.target.value })}
+            />
+          </FormField>
+          <FormField label="Solution or doctor notes">
+            <textarea
+              rows={2}
+              className="app-textarea"
+              placeholder="e.g. Rest, fluids, paracetamol"
+              value={form.solutions}
+              onChange={(e) => setForm({ ...form, solutions: e.target.value })}
+            />
+          </FormField>
+          <FormField label="Link a prescription">
+            <select
+              className="app-select"
+              value={form.prescriptionId}
+              onChange={(e) => setForm({ ...form, prescriptionId: e.target.value })}
+            >
+              <option value="">None</option>
+              {prescriptions.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.title} ({p.date})
+                </option>
+              ))}
+            </select>
+          </FormField>
+          <button
+            type="button"
+            onClick={add}
+            className="app-btn-indigo mt-1 w-full px-5 py-2.5 text-[13px]"
+          >
+            Save entry
+          </button>
+        </div>
       </section>
 
-      <section>
-        <h2 className="mb-3 font-display text-lg font-semibold">Medical history</h2>
+      <section className="lg:col-span-7">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="font-landing-headline text-[16px] font-semibold tracking-[-0.02em] text-slate-950 dark:text-white">
+            Medical History
+          </h2>
+          <span className="app-mono text-[11.5px] text-slate-500 dark:text-slate-400">
+            {history.length} entries
+          </span>
+        </div>
+
         {history.length === 0 ? (
-          <p className="glass rounded-2xl p-5 text-sm text-muted">No history yet. Add an entry on the left, or “Add to history” from a prescription.</p>
+          <EmptyState
+            icon={ClipboardList}
+            title="No medical history yet"
+            description='Add a visit entry on the left, or click "Add to history" from any saved prescription.'
+          />
         ) : (
           <ul className="space-y-3">
             {history.map((h) => {
               const presc = prescById(h.prescriptionId);
               return (
-                <li key={h.id} className="glass rounded-2xl p-4">
+                <li key={h.id} className="app-panel p-4">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="text-xs font-medium text-primary">{h.date}</p>
-                    <button type="button" onClick={() => remove(h.id)} className="text-muted hover:text-emergency" aria-label="Delete">
-                      <Trash2 className="h-4 w-4" />
+                    <StatusBadge tone="teal" mono>
+                      {h.date}
+                    </StatusBadge>
+                    <button
+                      type="button"
+                      onClick={() => remove(h.id)}
+                      className="grid h-7.5 w-7.5 cursor-pointer place-items-center rounded-full text-slate-400 hover:text-rose-600 dark:hover:text-rose-400"
+                      aria-label="Delete entry"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
-                  {h.problems && <p className="mt-1 text-sm"><span className="text-muted">Problem:</span> {h.problems}</p>}
-                  {h.solutions && <p className="mt-0.5 text-sm"><span className="text-muted">Solution:</span> {h.solutions}</p>}
+                  {h.problems && (
+                    <p className="mt-2.5 text-[13.5px] text-slate-900 dark:text-slate-100">
+                      <span className="font-medium text-slate-500 dark:text-slate-400">
+                        Problem:{" "}
+                      </span>
+                      {h.problems}
+                    </p>
+                  )}
+                  {h.solutions && (
+                    <p className="mt-1 text-[13.5px] text-slate-900 dark:text-slate-100">
+                      <span className="font-medium text-slate-500 dark:text-slate-400">
+                        Solution:{" "}
+                      </span>
+                      {h.solutions}
+                    </p>
+                  )}
                   {presc && (
-                    <div className="mt-2 rounded-lg border border-primary/30 bg-primary/5 p-3 text-xs">
-                      <p className="flex items-center gap-1.5 font-semibold text-primary"><Pill className="h-3.5 w-3.5" /> {presc.title}</p>
-                      <ul className="mt-1 space-y-0.5 text-muted">
+                    <div className="app-inset mt-3 border-blue-500/20 p-3 text-[12px] dark:border-blue-400/20">
+                      <p className="flex items-center gap-1.5 font-semibold text-blue-600 dark:text-blue-400">
+                        <Pill className="h-3.5 w-3.5" />
+                        <span>{presc.title}</span>
+                      </p>
+                      <ul className="mt-1.5 space-y-0.5 text-slate-600 dark:text-slate-400">
                         {presc.medicines.map((m) => (
-                          <li key={m.id}><b className="text-text">{m.name}</b> {m.dose && `· ${m.dose}`} {(m.when || m.time) && `— ${[m.when, m.meal, m.time].filter(Boolean).join(", ")}`}</li>
+                          <li key={m.id}>
+                            <span className="font-medium text-slate-900 dark:text-slate-200">
+                              {m.name}
+                            </span>{" "}
+                            {m.dose && <span className="app-mono">· {m.dose}</span>}{" "}
+                            {(m.when || m.time) &&
+                              `— ${[m.when, m.meal, m.time].filter(Boolean).join(", ")}`}
+                          </li>
                         ))}
                       </ul>
                     </div>
@@ -651,45 +952,75 @@ function VitalsLog({ push }) {
   };
 
   return (
-    <section className="rounded-2xl border border-border bg-surface p-5">
-      <div className="mb-4 flex items-center justify-between">
-        <div>
-          <h2 className="font-display text-lg font-semibold">Clinical Vitals Log</h2>
-          <p className="text-xs text-muted">Full history of blood pressure, sugar, oxygen, temperature, and heart rate.</p>
-        </div>
-      </div>
+    <section className="app-panel overflow-hidden p-5">
+      <PanelHeader
+        icon={Activity}
+        iconTone="blue"
+        band="blue"
+        title="Clinical Vitals Log"
+        subtitle="Full history of blood pressure, blood sugar, SpO2, temperature, heart rate, and weight."
+        action={
+          <StatusBadge tone="blue" mono>
+            {vitals.length} readings
+          </StatusBadge>
+        }
+      />
+
       {loading ? (
-        <p className="text-sm text-muted">Loading vitals…</p>
+        <div className="space-y-2">
+          {[1, 2, 3, 4].map((n) => (
+            <div key={n} className="app-inset h-14 animate-pulse" />
+          ))}
+        </div>
       ) : vitals.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-border bg-base p-5 text-sm text-muted">
-          No vitals logged yet. Log BP, sugar, SpO2, or fever readings from Today Dashboard.
-        </p>
+        <EmptyState
+          icon={Activity}
+          iconTone="blue"
+          title="No vitals logged yet"
+          description="Log blood pressure, sugar, SpO2, or fever readings from the Today dashboard."
+        />
       ) : (
-        <div className="divide-y divide-border rounded-xl border border-border bg-base">
+        <div className="app-inset divide-y divide-slate-200 overflow-hidden dark:divide-[#263147]">
           {vitals.map((v) => (
-            <div key={v.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
+            <div
+              key={v.id}
+              className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-[13.5px]"
+            >
               <div>
-                <p className="font-medium capitalize text-text">
-                  {v.type === "bp" ? `Blood Pressure: ${v.systolic}/${v.diastolic} mmHg` : `${v.type}: ${v.value} ${v.unit}`}
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-medium capitalize text-slate-950 dark:text-white">
+                    {v.type === "bp" ? (
+                      <>
+                        Blood Pressure{" "}
+                        <span className="app-mono font-semibold">
+                          {v.systolic}/{v.diastolic} mmHg
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        {v.type}{" "}
+                        <span className="app-mono font-semibold">
+                          {v.value} {v.unit}
+                        </span>
+                      </>
+                    )}
+                  </p>
                   {v.risk !== "normal" && (
-                    <span
-                      className={`ml-2 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
-                        v.risk === "high" ? "bg-emergency/10 text-emergency" : "bg-warning/10 text-warning"
-                      }`}
-                    >
+                    <StatusBadge tone={v.risk === "high" ? "rose" : "amber"}>
                       {v.risk}
-                    </span>
+                    </StatusBadge>
                   )}
-                </p>
-                <p className="text-xs text-muted">
-                  {new Date(v.recordedAt).toLocaleString()} · {v.context} {v.note ? `· ${v.note}` : ""}
+                </div>
+                <p className="app-mono mt-0.5 text-[11.5px] text-slate-500 dark:text-slate-400">
+                  {new Date(v.recordedAt).toLocaleString()} · {v.context}
+                  {v.note ? ` · ${v.note}` : ""}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => removeVital(v.id)}
-                className="text-muted hover:text-emergency"
-                aria-label="Delete vital"
+                className="grid h-7.5 w-7.5 cursor-pointer place-items-center rounded-full text-slate-400 hover:text-rose-600 dark:hover:text-rose-400"
+                aria-label="Delete vital reading"
               >
                 <Trash2 className="h-4 w-4" />
               </button>
@@ -698,30 +1029,5 @@ function VitalsLog({ push }) {
         </div>
       )}
     </section>
-  );
-}
-
-const inp = "w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary/60";
-
-function TabBtn({ active, onClick, icon: Icon, children }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
-        active ? "bg-primary text-white" : "text-muted hover:text-text"
-      }`}
-    >
-      <Icon className="h-4 w-4" /> {children}
-    </button>
-  );
-}
-
-function Field({ label, className = "", children }) {
-  return (
-    <label className={`block ${className}`}>
-      <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-muted">{label}</span>
-      {children}
-    </label>
   );
 }

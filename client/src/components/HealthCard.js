@@ -1,9 +1,10 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { Download, Printer } from "lucide-react";
+import { BadgeCheck, Download, EyeOff, Printer } from "lucide-react";
 import QRCode from "qrcode";
 import BrandLogo, { BRAND_LOGO_SRC } from "@/components/BrandLogo";
+import { SpecularTopLine, StatusBadge } from "@/components/ui/WorkspacePrimitives";
 
 /**
  * Printable emergency medical card. Pass `profile`, `contacts`, and
@@ -22,10 +23,14 @@ export default function HealthCard({ profile = {}, contacts = [], publicCardToke
     guardianName,
     guardianPhone,
     guardianNid,
-    allergies = [],
-    conditions = [],
-    medications = [],
-  } = profile;
+    allergies: rawAllergies,
+    conditions: rawConditions,
+    medications: rawMedications,
+  } = profile || {};
+  const allergies = Array.isArray(rawAllergies) ? rawAllergies : [];
+  const conditions = Array.isArray(rawConditions) ? rawConditions : [];
+  const medications = Array.isArray(rawMedications) ? rawMedications : [];
+  const safeContacts = Array.isArray(contacts) ? contacts : [];
 
   const age = dob ? calcAge(dob) : null;
   const dobText = dob
@@ -47,7 +52,7 @@ export default function HealthCard({ profile = {}, contacts = [], publicCardToke
       `Name: ${name || "—"}`,
       `Blood: ${bloodGroup || "—"}`,
       allergies.length ? `Allergies: ${allergies.slice(0, 4).join(", ")}` : null,
-      contacts[0] ? `ICE: ${contacts[0].name} ${contacts[0].phone}` : null,
+      safeContacts[0] ? `ICE: ${safeContacts[0].name} ${safeContacts[0].phone}` : null,
     ]
       .filter(Boolean)
       .join("\n")
@@ -65,13 +70,12 @@ export default function HealthCard({ profile = {}, contacts = [], publicCardToke
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    // Clean clinical dark header + crisp white card body
-    ctx.fillStyle = "#f8fafc";
+    // Clean clinical dark header + crisp alabaster card body
+    ctx.fillStyle = "#fafafc";
     ctx.fillRect(0, 0, 1080, 1920);
-    ctx.fillStyle = "#0f172a";
+    ctx.fillStyle = "#0a0d14";
     ctx.fillRect(0, 0, 1080, 460);
 
-    // Top spacer for lock-screen clock
     let headerTextX = 80;
     try {
       const logoImg = await new Promise((resolve, reject) => {
@@ -127,30 +131,38 @@ export default function HealthCard({ profile = {}, contacts = [], publicCardToke
     ctx.fillStyle = "#e11d48";
     ctx.font = "bold 26px sans-serif";
     ctx.fillText("ALLERGIES", 80, y);
-    ctx.fillStyle = "#0f172a";
+    ctx.fillStyle = "#0a0d14";
     ctx.font = "bold 36px sans-serif";
-    ctx.fillText((allergies.length ? allergies.join(", ") : "None recorded").slice(0, 36), 80, y + 48);
+    ctx.fillText(
+      (allergies.length ? allergies.join(", ") : "None recorded").slice(0, 36),
+      80,
+      y + 48
+    );
 
     y += 140;
     ctx.fillStyle = "#475569";
     ctx.font = "bold 26px sans-serif";
     ctx.fillText("CHRONIC CONDITIONS", 80, y);
-    ctx.fillStyle = "#0f172a";
+    ctx.fillStyle = "#0a0d14";
     ctx.font = "34px sans-serif";
-    ctx.fillText((conditions.length ? conditions.join(", ") : "None recorded").slice(0, 44), 80, y + 48);
+    ctx.fillText(
+      (conditions.length ? conditions.join(", ") : "None recorded").slice(0, 44),
+      80,
+      y + 48
+    );
 
     // Emergency Contacts
     y += 150;
-    ctx.fillStyle = "#0d9488";
+    ctx.fillStyle = "#0b7d73";
     ctx.font = "bold 28px sans-serif";
     ctx.fillText("EMERGENCY CONTACTS (IN CASE OF EMERGENCY)", 80, y);
     y += 55;
     const iceList = [
       ...(guardianPhone ? [{ name: guardianName || "Guardian", phone: guardianPhone }] : []),
-      ...contacts.slice(0, 3),
+      ...safeContacts.slice(0, 3),
     ];
     if (iceList.length === 0) {
-      ctx.fillStyle = "#64748b";
+      ctx.fillStyle = "#5a6475";
       ctx.font = "30px sans-serif";
       ctx.fillText("Call 999 for National Emergency Dispatch", 80, y);
     } else {
@@ -160,18 +172,22 @@ export default function HealthCard({ profile = {}, contacts = [], publicCardToke
         ctx.strokeStyle = "#cbd5e1";
         ctx.lineWidth = 2;
         ctx.strokeRect(80, y - 34, 920, 74);
-        ctx.fillStyle = "#0f172a";
+        ctx.fillStyle = "#0a0d14";
         ctx.font = "bold 30px sans-serif";
         ctx.fillText((c.name || "Contact").slice(0, 22), 108, y + 14);
-        ctx.fillStyle = "#0d9488";
+        ctx.fillStyle = "#0b7d73";
         ctx.fillText(c.phone || "", 600, y + 14);
         y += 92;
       }
     }
 
-    ctx.fillStyle = "#64748b";
+    ctx.fillStyle = "#5a6475";
     ctx.font = "24px sans-serif";
-    ctx.fillText("Set this image as your phone Lock Screen so first responders can help fast.", 80, 1820);
+    ctx.fillText(
+      "Set this image as your phone Lock Screen so first responders can help fast.",
+      80,
+      1820
+    );
 
     const a = document.createElement("a");
     a.href = canvas.toDataURL("image/png");
@@ -183,82 +199,160 @@ export default function HealthCard({ profile = {}, contacts = [], publicCardToke
     <div className="space-y-3">
       <div
         id="health-card"
-        className="printable rounded-2xl border border-primary/40 bg-surface p-5 text-sm"
+        className="printable app-panel-elevated relative overflow-hidden p-5 text-[13.5px]"
       >
-        <div className="flex items-start justify-between gap-3 border-b border-border pb-3">
-          <div>
-            <p className="inline-flex items-center gap-1.5 font-display text-xs uppercase tracking-widest text-primary">
-              <BrandLogo className="h-4 w-auto shrink-0 object-contain" />
-              <span>HealthORE · Emergency Medical Card</span>
-            </p>
-            <h3 className="mt-1 font-display text-xl font-bold">
-              {name || "Unnamed"}
+        <SpecularTopLine />
+
+        {/* Minimal Flagship Header (mirrors FloatingHeroStage MedicalIdView) */}
+        <div className="mb-4 flex items-center justify-between gap-2 border-b border-black/[0.07] pb-3.5 dark:border-white/[0.08]">
+          <div className="flex items-center gap-2">
+            <BrandLogo className="h-4.5 w-auto shrink-0 object-contain" />
+            <BadgeCheck className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+            <span className="text-[13px] font-semibold tracking-[-0.01em] text-zinc-950 dark:text-white">
+              Emergency Medical ID
+            </span>
+          </div>
+          <StatusBadge tone="blue" dot mono>
+            {publicUrl ? "QR Active" : "Offline QR"}
+          </StatusBadge>
+        </div>
+
+        {/* Identity + Blood Group + QR */}
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="truncate font-landing-headline text-[19px] font-semibold tracking-[-0.025em] text-zinc-950 dark:text-white">
+              {name || "Unnamed Member"}
             </h3>
-            <p className="text-muted">
-              {[gender, age != null ? `${age} yrs` : null].filter(Boolean).join(" · ") || "—"}
+            <p className="mt-0.5 text-[12.5px] text-zinc-500 dark:text-zinc-400">
+              {[gender, age != null ? `${age} yrs` : null].filter(Boolean).join(" · ") ||
+                "Complete your profile details"}
             </p>
           </div>
-          <div className="flex items-center gap-3">
-            <div className="text-right">
-              <p className="text-xs text-muted">Blood Group</p>
-              <p className="font-display text-2xl font-extrabold text-emergency">
+
+          <div className="flex shrink-0 items-center gap-2.5">
+            <div className="flex flex-col items-center rounded-xl border border-rose-500/22 bg-rose-500/[0.08] px-3 py-1.5">
+              <span className="text-[10px] font-medium text-rose-600 dark:text-rose-400">
+                Blood
+              </span>
+              <span className="app-mono font-landing-headline text-[19px] leading-tight font-bold text-rose-600 dark:text-rose-400">
                 {bloodGroup || "—"}
-              </p>
+              </span>
             </div>
-            <div className="flex flex-col items-center gap-0.5">
-              <QrSvg text={qrText} />
-              <span className="text-[8px] leading-none text-muted">
-                {publicUrl ? "Scan for info" : "Scan card"}
+
+            <div className="flex flex-col items-center gap-1">
+              <div className="rounded-xl border border-black/10 bg-white p-1 shadow-2xs dark:border-white/15">
+                <QrSvg text={qrText} size={58} />
+              </div>
+              <span className="app-mono text-[9px] leading-none text-zinc-500 dark:text-zinc-400">
+                {publicUrl ? "Scan info" : "Offline"}
               </span>
             </div>
           </div>
         </div>
 
+        {/* Allergies & Privacy Tiles */}
+        <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <div className="app-tile p-3">
+            <span className="block text-[11px] font-medium text-rose-600 dark:text-rose-400">
+              Critical Allergies
+            </span>
+            <span className="mt-1 block text-[13px] font-semibold text-zinc-950 dark:text-white">
+              {allergies.length ? allergies.join(", ") : "None recorded"}
+            </span>
+          </div>
+          <div className="app-tile p-3">
+            <span className="block text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+              NID, DOB &amp; Address
+            </span>
+            <span className="mt-1 flex items-center gap-1.5 text-[13px] font-semibold text-blue-600 dark:text-blue-400">
+              <EyeOff className="h-3.5 w-3.5 shrink-0" />
+              Hidden from public QR
+            </span>
+          </div>
+        </div>
+
+        {/* Conditions & Medications */}
+        <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <div className="app-tile p-3">
+            <span className="block text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+              Chronic Conditions
+            </span>
+            <span className="mt-1 block text-[12.5px] font-medium text-zinc-900 dark:text-zinc-100">
+              {conditions.length ? conditions.join(", ") : "None recorded"}
+            </span>
+          </div>
+          <div className="app-tile p-3">
+            <span className="block text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+              Current Medications
+            </span>
+            <span className="mt-1 block text-[12.5px] font-medium text-zinc-900 dark:text-zinc-100">
+              {medications.length ? medications.join(", ") : "None recorded"}
+            </span>
+          </div>
+        </div>
+
+        {/* Vault / Printed Private Fields */}
         {(dobText || phone || address || nid) && (
-          <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-border pt-3">
-            {dobText && <InfoCell label="Date of birth" value={dobText} />}
-            {phone && <InfoCell label="Phone" value={phone} />}
-            {nid && <InfoCell label="National ID" value={nid} />}
+          <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-black/[0.07] pt-3 dark:border-white/[0.08]">
+            {dobText && <InfoCell label="Date of birth" value={dobText} mono />}
+            {phone && <InfoCell label="Phone" value={phone} mono />}
+            {nid && <InfoCell label="National ID" value={nid} mono />}
             {address && <InfoCell label="Address" value={address} full />}
           </div>
         )}
 
-        <CardRow label="Allergies" items={allergies} empty="None recorded" danger />
-        <CardRow label="Conditions" items={conditions} empty="None recorded" />
-        <CardRow label="Medications" items={medications} empty="None recorded" />
-
+        {/* Guardian */}
         {hasGuardian && (
-          <div className="mt-3 border-t border-border pt-3">
-            <p className="text-xs uppercase tracking-wide text-muted">Parent / Guardian</p>
-            <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-              <span className="font-medium">{guardianName || "Guardian"}</span>
-              {guardianPhone && <span className="text-primary">{guardianPhone}</span>}
+          <div className="mt-3 border-t border-black/[0.07] pt-3 dark:border-white/[0.08]">
+            <p className="text-[11px] font-medium text-violet-600 dark:text-violet-400">
+              Parent / Guardian
+            </p>
+            <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+              <span className="font-medium text-zinc-950 dark:text-white">
+                {guardianName || "Guardian"}
+              </span>
+              {guardianPhone && (
+                <span className="app-mono text-[12.5px] font-semibold text-blue-600 dark:text-blue-400">
+                  {guardianPhone}
+                </span>
+              )}
             </div>
-            {guardianNid && <p className="text-xs text-muted">NID: {guardianNid}</p>}
+            {guardianNid && (
+              <p className="app-mono mt-0.5 text-[11.5px] text-zinc-500 dark:text-zinc-400">
+                NID: {guardianNid}
+              </p>
+            )}
           </div>
         )}
 
-        <div className="mt-3 border-t border-border pt-3">
-          <p className="text-xs uppercase tracking-wide text-muted">Emergency Contacts</p>
-          {contacts.length === 0 ? (
-            <p className="mt-1 text-muted">None added</p>
+        {/* Emergency Contacts */}
+        <div className="mt-3 border-t border-black/[0.07] pt-3 dark:border-white/[0.08]">
+          <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+            Emergency Contacts (ICE)
+          </p>
+          {safeContacts.length === 0 ? (
+            <p className="mt-1 text-[12.5px] text-zinc-500 dark:text-zinc-400">None added</p>
           ) : (
-            <ul className="mt-1 space-y-1">
-              {contacts.map((c, i) => (
-                <li key={i} className="flex justify-between gap-2">
-                  <span>
+            <ul className="mt-1.5 space-y-1.5">
+              {safeContacts.map((c, i) => (
+                <li key={i} className="flex items-center justify-between gap-2 text-[12.5px]">
+                  <span className="truncate text-zinc-900 dark:text-zinc-100">
                     {c.name}
-                    {c.relation ? <span className="text-muted"> ({c.relation})</span> : null}
+                    {c.relation ? (
+                      <span className="text-zinc-500 dark:text-zinc-400"> ({c.relation})</span>
+                    ) : null}
                   </span>
-                  <span className="font-medium text-primary">{c.phone}</span>
+                  <span className="app-mono shrink-0 text-[12px] font-semibold text-blue-600 dark:text-blue-400">
+                    {c.phone}
+                  </span>
                 </li>
               ))}
             </ul>
           )}
         </div>
 
-        <p className="mt-4 text-[10px] leading-snug text-muted">
-          In an emergency, call local emergency services. This card is informational and self-reported.
+        <p className="mt-4 border-t border-black/[0.07] pt-3 text-[11px] leading-snug text-zinc-500 dark:border-white/[0.08] dark:text-zinc-400">
+          In an emergency, call local emergency services (999). Self-reported clinical reference.
         </p>
       </div>
 
@@ -266,44 +360,35 @@ export default function HealthCard({ profile = {}, contacts = [], publicCardToke
         <button
           type="button"
           onClick={print}
-          className="inline-flex items-center gap-2 rounded-lg border border-border bg-surface-2 px-4 py-2 text-sm font-medium hover:border-primary/50"
+          className="app-btn-secondary flex-1 px-4 py-2.5 text-[13px]"
         >
-          <Printer className="h-4 w-4 text-primary" />
-          Print Health Card
+          <Printer className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+          <span>Print Health Card</span>
         </button>
         <button
           type="button"
           onClick={downloadLockScreen}
-          className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:opacity-95"
+          className="app-btn-primary flex-1 px-4 py-2.5 text-[13px]"
         >
           <Download className="h-4 w-4" />
-          Lock-Screen PNG
+          <span>Lock-Screen PNG</span>
         </button>
       </div>
     </div>
   );
 }
 
-function InfoCell({ label, value, full }) {
+function InfoCell({ label, value, full = false, mono = false }) {
   return (
     <div className={full ? "col-span-2" : ""}>
-      <p className="text-xs uppercase tracking-wide text-muted">{label}</p>
-      <p className="mt-0.5 font-medium wrap-break-word">{value}</p>
-    </div>
-  );
-}
-
-function CardRow({ label, items, empty, danger }) {
-  return (
-    <div className="mt-3">
-      <p className="text-xs uppercase tracking-wide text-muted">{label}</p>
-      {items.length === 0 ? (
-        <p className="mt-0.5 text-muted">{empty}</p>
-      ) : (
-        <p className={`mt-0.5 ${danger ? "font-medium text-emergency" : ""}`}>
-          {items.join(", ")}
-        </p>
-      )}
+      <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">{label}</p>
+      <p
+        className={`mt-0.5 text-[12.5px] font-medium text-slate-950 wrap-break-word dark:text-slate-100 ${
+          mono ? "app-mono text-[12px]" : ""
+        }`}
+      >
+        {value}
+      </p>
     </div>
   );
 }
@@ -327,7 +412,14 @@ function QrSvg({ text, size = 56 }) {
     for (let c = 0; c < count; c++) {
       if (data[r * count + c]) {
         rects.push(
-          <rect key={`${r}-${c}`} x={c * cell} y={r * cell} width={cell} height={cell} fill="#0d1117" />
+          <rect
+            key={`${r}-${c}`}
+            x={c * cell}
+            y={r * cell}
+            width={cell}
+            height={cell}
+            fill="#0a0d14"
+          />
         );
       }
     }
@@ -337,7 +429,7 @@ function QrSvg({ text, size = 56 }) {
       width={size}
       height={size}
       viewBox={`0 0 ${size} ${size}`}
-      className="rounded bg-white p-0.5"
+      className="block rounded bg-white"
       role="img"
       aria-label="Emergency info QR code"
     >

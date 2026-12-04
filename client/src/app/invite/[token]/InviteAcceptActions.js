@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { CheckCircle2, ChevronRight } from "lucide-react";
 import { careCircleApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useToast } from "@/lib/toast";
@@ -15,8 +16,9 @@ export default function InviteAcceptActions({ token, accepted }) {
 
   if (accepted) {
     return (
-      <p className="mt-5 text-sm font-medium text-success">
-        This invitation has already been accepted.
+      <p className="mt-5 inline-flex items-center gap-1.5 text-[13.5px] font-medium text-emerald-700 dark:text-emerald-400">
+        <CheckCircle2 className="h-4 w-4" />
+        <span>This invitation has already been accepted.</span>
       </p>
     );
   }
@@ -24,14 +26,15 @@ export default function InviteAcceptActions({ token, accepted }) {
   if (status !== "authed") {
     return (
       <div className="mt-6 space-y-3">
-        <p className="text-xs text-muted">
+        <p className="text-[12.5px] text-slate-500 dark:text-slate-400">
           Sign in or create a free HealthORE account to connect.
         </p>
         <Link
           href={`/login?next=/invite/${encodeURIComponent(token)}`}
-          className="inline-block w-full rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white"
+          className="app-btn-primary w-full px-5 py-3 text-[13.5px]"
         >
-          Sign in to Accept
+          <span>Sign in to Accept</span>
+          <ChevronRight className="h-4 w-4" />
         </Link>
       </div>
     );
@@ -63,9 +66,10 @@ export default function InviteAcceptActions({ token, accepted }) {
       type="button"
       disabled={accepting}
       onClick={handleAccept}
-      className="mt-6 w-full rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-60"
+      className="app-btn-primary mt-6 w-full px-5 py-3 text-[13.5px]"
     >
-      {accepting ? "Connecting…" : "Accept & Join Care Circle"}
+      <span>{accepting ? "Connecting…" : "Accept & Join Care Circle"}</span>
+      {!accepting && <ChevronRight className="h-4 w-4" />}
     </button>
   );
 }

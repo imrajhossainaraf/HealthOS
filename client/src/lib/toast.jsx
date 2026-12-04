@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 import Link from "next/link";
+import { Bell, CheckCircle2, Siren, X } from "lucide-react";
 
 const ToastContext = createContext(null);
 
@@ -58,7 +59,7 @@ export function useToast() {
 
 function Toaster({ toasts, onDismiss }) {
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-0 z-1000 flex flex-col items-center gap-2 px-3 pt-3 sm:inset-x-auto sm:right-4 sm:items-end">
+    <div className="pointer-events-none fixed inset-x-0 top-0 z-1000 flex flex-col items-center gap-2.5 px-3 pt-3 sm:inset-x-auto sm:right-4 sm:items-end">
       {toasts.map((t) => (
         <ToastCard key={t.id} toast={t} onDismiss={onDismiss} />
       ))}
@@ -68,25 +69,35 @@ function Toaster({ toasts, onDismiss }) {
 
 const STYLES = {
   emergency: {
-    box: "border-emergency bg-emergency/10 text-emergency",
-    icon: "🚨",
-    btn: "bg-emergency text-white",
+    border: "border-rose-500/30 dark:border-rose-400/30",
+    iconWrap:
+      "border-rose-500/20 bg-rose-500/[0.09] text-rose-600 dark:border-rose-400/25 dark:bg-rose-500/[0.14] dark:text-rose-300",
+    title: "text-rose-600 dark:text-rose-300",
+    Icon: Siren,
+    btn: "app-btn-danger px-3 py-1 text-[11.5px]",
   },
   success: {
-    box: "border-success/50 bg-success/10 text-success",
-    icon: "✅",
-    btn: "bg-success text-white",
+    border: "border-blue-500/25 dark:border-blue-400/25",
+    iconWrap:
+      "border-blue-500/20 bg-blue-500/[0.08] text-blue-600 dark:border-blue-400/25 dark:bg-blue-500/[0.14] dark:text-blue-300",
+    title: "text-zinc-950 dark:text-white",
+    Icon: CheckCircle2,
+    btn: "app-btn-primary px-3 py-1 text-[11.5px]",
   },
   info: {
-    box: "border-primary/40 bg-surface text-text",
-    icon: "🔔",
-    btn: "bg-primary text-white",
+    border: "border-violet-500/25 dark:border-violet-400/25",
+    iconWrap:
+      "border-violet-500/20 bg-violet-500/[0.08] text-violet-600 dark:border-violet-400/25 dark:bg-violet-500/[0.14] dark:text-violet-300",
+    title: "text-zinc-950 dark:text-white",
+    Icon: Bell,
+    btn: "app-btn-accent px-3 py-1 text-[11.5px]",
   },
 };
 
 function ToastCard({ toast, onDismiss }) {
   const { id, variant, title, body, href, actionLabel, duration } = toast;
   const style = STYLES[variant] || STYLES.info;
+  const { Icon } = style;
   const timer = useRef(null);
 
   useEffect(() => {
@@ -98,22 +109,32 @@ function ToastCard({ toast, onDismiss }) {
   return (
     <div
       role="alert"
-      className={`pointer-events-auto w-full max-w-sm rounded-2xl border p-4 shadow-lg backdrop-blur animate-fade-up ${style.box} ${
-        variant === "emergency" ? "animate-pulse-glow" : ""
-      }`}
+      className={`app-panel-elevated pointer-events-auto w-full max-w-sm rounded-2xl p-3.5 animate-fade-up ${style.border}`}
     >
       <div className="flex items-start gap-3">
-        <span className="text-xl leading-none">{style.icon}</span>
+        <span
+          className={`mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl border ${style.iconWrap}`}
+        >
+          <Icon className="h-4 w-4" strokeWidth={1.9} />
+        </span>
         <div className="min-w-0 flex-1">
-          {title && <p className="font-display font-semibold">{title}</p>}
-          {body && <p className="mt-0.5 text-sm opacity-90">{body}</p>}
+          {title && (
+            <p className={`font-landing-headline text-[13.5px] font-semibold ${style.title}`}>
+              {title}
+            </p>
+          )}
+          {body && (
+            <p className="mt-0.5 text-[12.5px] leading-snug text-slate-600 dark:text-slate-300">
+              {body}
+            </p>
+          )}
           {(href || actionLabel) && (
             <div className="mt-2.5 flex items-center gap-2">
               {href && (
                 <Link
                   href={href}
                   onClick={() => onDismiss(id)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${style.btn}`}
+                  className={style.btn}
                 >
                   {actionLabel || "View"}
                 </Link>
@@ -121,7 +142,7 @@ function ToastCard({ toast, onDismiss }) {
               <button
                 type="button"
                 onClick={() => onDismiss(id)}
-                className="rounded-lg px-3 py-1.5 text-xs font-semibold text-muted hover:text-text"
+                className="app-btn-secondary px-3 py-1 text-[11.5px]"
               >
                 Dismiss
               </button>
@@ -132,10 +153,10 @@ function ToastCard({ toast, onDismiss }) {
           <button
             type="button"
             onClick={() => onDismiss(id)}
-            aria-label="Dismiss"
-            className="text-muted hover:text-text"
+            aria-label="Dismiss notification"
+            className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-[#243047] dark:hover:text-white"
           >
-            ✕
+            <X className="h-3.5 w-3.5" />
           </button>
         )}
       </div>

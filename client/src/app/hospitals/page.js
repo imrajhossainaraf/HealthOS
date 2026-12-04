@@ -12,6 +12,7 @@ import {
   Navigation,
   Clock,
   LocateFixed,
+  RefreshCw,
 } from "lucide-react";
 import { useLocation } from "@/lib/location";
 import {
@@ -21,6 +22,11 @@ import {
   directionsUrl,
 } from "@/lib/hospitals";
 import MapView from "@/components/MapView";
+import {
+  EmptyState,
+  PageHeader,
+  StatusBadge,
+} from "@/components/ui/WorkspacePrimitives";
 
 const TABS = [
   { id: "all", label: "All Care" },
@@ -37,9 +43,27 @@ const RADII = [
 ];
 
 const CATEGORY_META = {
-  hospital: { label: "Hospital", Icon: Hospital, badge: "bg-emergency/10 text-emergency", marker: "hospital" },
-  clinic: { label: "Clinic", Icon: Stethoscope, badge: "bg-info/10 text-info", marker: "clinic" },
-  pharmacy: { label: "Medical Store", Icon: Pill, badge: "bg-success/10 text-success", marker: "pharmacy" },
+  hospital: {
+    label: "Hospital",
+    Icon: Hospital,
+    tone: "rose",
+    marker: "hospital",
+    tile: "border-black/[0.07] bg-black/[0.025] text-rose-600 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-rose-400",
+  },
+  clinic: {
+    label: "Clinic",
+    Icon: Stethoscope,
+    tone: "blue",
+    marker: "clinic",
+    tile: "border-black/[0.07] bg-black/[0.025] text-blue-600 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-blue-400",
+  },
+  pharmacy: {
+    label: "Medical Store",
+    Icon: Pill,
+    tone: "purple",
+    marker: "pharmacy",
+    tile: "border-black/[0.07] bg-black/[0.025] text-violet-600 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-violet-400",
+  },
 };
 
 export default function HospitalsPage() {
@@ -59,13 +83,11 @@ export default function HospitalsPage() {
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
 
-  // Live area / city geocoder state
   const [areaText, setAreaText] = useState("");
   const [areaResults, setAreaResults] = useState([]);
   const [geocoding, setGeocoding] = useState(false);
   const [areaError, setAreaError] = useState(null);
 
-  // Live places state
   const [places, setPlaces] = useState([]);
   const [source, setSource] = useState(null);
   const [googleConfigured, setGoogleConfigured] = useState(false);
@@ -142,59 +164,74 @@ export default function HospitalsPage() {
       lat: p.lat,
       lng: p.lng,
       color: meta.marker,
-      popup: `${p.name} (${meta.label}) · ${p.distanceKm.toFixed(1)} km${p.phone ? ` · ${p.phone}` : ""}`,
+      popup: `${p.name} (${meta.label}) · ${p.distanceKm.toFixed(1)} km${
+        p.phone ? ` · ${p.phone}` : ""
+      }`,
     };
   });
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-display text-3xl font-bold">Real-Time Care Finder</h1>
-          <p className="mt-1 text-muted">
-            Live hospitals, clinics, and medical stores near your location or any searched area.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={requestLocation}
-          className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white"
-        >
-          <LocateFixed className="h-4 w-4" />
-          {geoLoading ? "Locating…" : coords && !isManual ? "↻ Refresh GPS" : "Use my GPS"}
-        </button>
-      </div>
+    <div className="mx-auto max-w-[1280px] px-4 py-7 sm:px-6">
+      <PageHeader
+        title="Real-Time Care Finder"
+        meta={
+          coords ? (
+            <StatusBadge tone="blue" dot mono>
+              {locationLabel}
+            </StatusBadge>
+          ) : null
+        }
+        description="Locate open trauma hospitals, diagnostic clinics, and 24-hour medical stores near your GPS or any searched neighborhood."
+        actions={
+          <button
+            type="button"
+            onClick={requestLocation}
+            className="app-btn-blue px-4 py-2 text-[12.5px]"
+          >
+            {coords && !isManual ? (
+              <RefreshCw className={`h-3.5 w-3.5 ${geoLoading ? "animate-spin" : ""}`} />
+            ) : (
+              <LocateFixed className="h-3.5 w-3.5" />
+            )}
+            <span>
+              {geoLoading ? "Locating…" : coords && !isManual ? "Refresh GPS" : "Use my GPS"}
+            </span>
+          </button>
+        }
+      />
 
-      {/* Location bar (live area search + active location badge) */}
-      <div className="glass mt-5 rounded-2xl p-4">
-        <form onSubmit={searchArea} className="flex flex-wrap items-center gap-2">
+      {/* Unified Location & Filter Command Bar */}
+      <section className="app-panel mt-6 space-y-4 p-4 sm:p-5">
+        <form onSubmit={searchArea} className="flex flex-wrap items-center gap-2.5">
           <div className="relative min-w-[14rem] flex-1">
-            <MapPin className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted" />
+            <MapPin className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-blue-600 dark:text-blue-400" />
             <input
               value={areaText}
               onChange={(e) => setAreaText(e.target.value)}
               placeholder="Search any city, neighborhood, or address…"
-              className="w-full rounded-lg border border-border bg-surface py-2 pl-9 pr-3 text-sm outline-none focus:border-primary/60"
+              className="app-input pl-10"
             />
           </div>
           <button
             type="submit"
             disabled={geocoding || areaText.trim().length < 2}
-            className="rounded-lg border border-border bg-surface-2 px-4 py-2 text-sm font-semibold hover:border-primary/50 disabled:opacity-50"
+            className="app-btn-blue px-4 py-2.5 text-[12.5px]"
           >
             {geocoding ? "Searching…" : "Set area"}
           </button>
           {coords && (
-            <span className="text-xs text-muted">
-              Active: <b className="text-text">{locationLabel}</b> ({coords.lat.toFixed(3)}, {coords.lng.toFixed(3)})
+            <span className="app-mono text-[11.5px] text-slate-500 dark:text-slate-400">
+              {coords.lat.toFixed(3)}, {coords.lng.toFixed(3)}
             </span>
           )}
         </form>
 
-        {areaError && <p className="mt-2 text-xs text-emergency">{areaError}</p>}
+        {areaError && (
+          <p className="text-[12.5px] font-medium text-rose-700 dark:text-rose-400">{areaError}</p>
+        )}
 
         {areaResults.length > 1 && (
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2">
             {areaResults.map((r, i) => (
               <button
                 key={`${r.lat}-${r.lng}-${i}`}
@@ -203,109 +240,131 @@ export default function HospitalsPage() {
                   setManualLocation({ lat: r.lat, lng: r.lng, label: r.name });
                   setAreaResults([]);
                 }}
-                className="rounded-full border border-border bg-surface px-3 py-1 text-xs hover:border-primary/50"
+                className="app-btn-secondary px-3 py-1 text-[12px]"
               >
-                {r.name}{r.address ? ` — ${r.address.slice(0, 45)}` : ""}
+                {r.name}
+                {r.address ? ` — ${r.address.slice(0, 45)}` : ""}
               </button>
             ))}
           </div>
         )}
-      </div>
 
-      {/* Filters & Category Tabs */}
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex flex-wrap rounded-xl border border-border bg-surface p-1">
-          {TABS.map((t) => (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 dark:border-[#263147]">
+          <div role="tablist" aria-label="Facility categories" className="app-pill-tabs">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                role="tab"
+                type="button"
+                aria-selected={type === t.id}
+                data-active={type === t.id}
+                onClick={() => setType(t.id)}
+                className="app-pill-tab"
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Filter name or specialty…"
+                className="app-input w-48 py-2 pl-8.5 text-[13px] sm:w-56"
+              />
+            </div>
+
+            <select
+              value={radius}
+              onChange={(e) => setRadius(Number(e.target.value))}
+              aria-label="Search radius"
+              className="app-select w-auto py-2 text-[13px]"
+            >
+              {RADII.map((r) => (
+                <option key={r.value} value={r.value}>
+                  Within {r.label}
+                </option>
+              ))}
+            </select>
+
             <button
-              key={t.id}
               type="button"
-              onClick={() => setType(t.id)}
-              className={`rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors ${
-                type === t.id ? "bg-primary text-white" : "text-muted hover:text-text"
+              onClick={() => setOpenNow((v) => !v)}
+              aria-pressed={openNow}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-[12.5px] font-medium transition-colors ${
+                openNow
+                  ? "border-blue-500/35 bg-blue-500/[0.1] text-blue-700 dark:border-blue-400/35 dark:bg-blue-500/[0.15] dark:text-blue-300"
+                  : "border-black/[0.09] bg-white text-zinc-600 hover:border-black/[0.18] hover:text-zinc-950 dark:border-white/[0.1] dark:bg-white/[0.04] dark:text-zinc-300 dark:hover:text-white"
               }`}
             >
-              {t.label}
+              <Clock className="h-3.5 w-3.5" />
+              <span>Open now</span>
             </button>
-          ))}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted" />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Filter by name or specialty…"
-              className="w-48 rounded-lg border border-border bg-surface py-2 pl-8 pr-3 text-sm outline-none focus:border-primary/60 sm:w-56"
-            />
           </div>
-          <select
-            value={radius}
-            onChange={(e) => setRadius(Number(e.target.value))}
-            aria-label="Search radius"
-            className="rounded-lg border border-border bg-surface px-3 py-2 text-sm"
-          >
-            {RADII.map((r) => (
-              <option key={r.value} value={r.value}>
-                Within {r.label}
-              </option>
-            ))}
-          </select>
-          <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-2 text-sm">
-            <input
-              type="checkbox"
-              checked={openNow}
-              onChange={(e) => setOpenNow(e.target.checked)}
-              className="accent-primary"
-            />
-            <span>Open now</span>
-          </label>
         </div>
-      </div>
+      </section>
 
-      {/* Main Content */}
+      {/* Results + Map Workspace */}
       {!coords ? (
-        <div className="glass mt-6 rounded-2xl p-8 text-center">
-          <p className="font-display text-lg font-semibold">Location needed for live results</p>
-          <p className="mt-1 text-sm text-muted">
-            Enable GPS or search any city/area above to fetch real-time hospitals, clinics, and medical stores.
-          </p>
-          <button
-            type="button"
-            onClick={requestLocation}
-            className="mt-4 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white"
-          >
-            Enable GPS location
-          </button>
-        </div>
+        <EmptyState
+          className="mt-6 py-12"
+          icon={LocateFixed}
+          iconTone="blue"
+          title="Location needed for live results"
+          description="Enable GPS or search any city or neighborhood above to fetch real-time hospitals, clinics, and medical stores."
+          action={
+            <button
+              type="button"
+              onClick={requestLocation}
+              className="app-btn-blue px-5 py-2.5 text-[13px]"
+            >
+              <LocateFixed className="h-4 w-4" />
+              <span>Enable GPS location</span>
+            </button>
+          }
+        />
       ) : (
-        <div className="mt-6 grid gap-6 lg:grid-cols-[1.05fr_1fr]">
-          {/* Results list */}
-          <div>
+        <div className="mt-6 grid gap-5 lg:grid-cols-12">
+          {/* Scrollable Directory List (5 cols) */}
+          <div className="lg:col-span-5">
             {fetchError && (
-              <div className="mb-3 rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm text-warning">
+              <div className="app-inset mb-3 border-amber-500/35 bg-amber-500/[0.08] p-3.5 text-[13px] text-amber-800 dark:text-amber-300">
                 {fetchError}
               </div>
             )}
 
             {fetching ? (
               <div className="space-y-3">
-                {[1, 2, 3].map((n) => (
-                  <div key={n} className="glass h-28 animate-pulse rounded-2xl" />
+                {[1, 2, 3, 4].map((n) => (
+                  <div key={n} className="app-panel h-32 animate-pulse" />
                 ))}
               </div>
             ) : places.length === 0 ? (
-              <div className="glass rounded-2xl p-6 text-sm text-muted">
-                No matching facilities found within {radius / 1000} km. Try expanding the radius or clearing filters.
-              </div>
+              <EmptyState
+                icon={Hospital}
+                title="No matching facilities found"
+                description={`No facilities matched within ${radius / 1000} km. Try expanding the radius or clearing filters.`}
+              />
             ) : (
               <ul className="space-y-3">
                 {places.map((p) => {
                   const meta = CATEGORY_META[p.category] || CATEGORY_META.clinic;
                   const photo = placePhotoUrl(p.photoName, 360);
                   return (
-                    <li key={p.id} className="glass glass-hover flex gap-3 overflow-hidden rounded-2xl p-3">
-                      <div className="grid h-24 w-24 shrink-0 place-items-center overflow-hidden rounded-xl bg-surface-2">
+                    <li
+                      key={p.id}
+                      className="app-panel flex gap-3.5 overflow-hidden p-3.5 transition-[border-color] duration-150 hover:border-blue-300 dark:hover:border-blue-700"
+                    >
+                      <div
+                        className={`grid h-22 w-22 shrink-0 place-items-center overflow-hidden rounded-xl border ${
+                          photo
+                            ? "border-slate-200 bg-slate-100 dark:border-[#2c3a54] dark:bg-[#1e2738]"
+                            : meta.tile
+                        }`}
+                      >
                         {photo ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
@@ -315,63 +374,68 @@ export default function HospitalsPage() {
                             className="h-full w-full object-cover"
                           />
                         ) : (
-                          <meta.Icon className="h-7 w-7 text-muted" strokeWidth={1.75} />
+                          <meta.Icon className="h-6 w-6" strokeWidth={1.85} />
                         )}
                       </div>
 
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${meta.badge}`}>
-                            {meta.label}
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge>
+                            {p.openNow === true && (
+                              <StatusBadge tone="emerald" dot>
+                                Open now
+                              </StatusBadge>
+                            )}
+                            {p.openNow === false && (
+                              <StatusBadge tone="neutral">Closed</StatusBadge>
+                            )}
+                          </div>
+                          <span className="app-mono text-[11.5px] font-semibold text-blue-700 dark:text-blue-300">
+                            {p.distanceKm.toFixed(2)} km
                           </span>
-                          {p.openNow === true && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 text-[11px] font-semibold text-success">
-                              <Clock className="h-3 w-3" /> Open now
-                            </span>
-                          )}
-                          {p.openNow === false && (
-                            <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-muted">
-                              Closed
-                            </span>
-                          )}
+                        </div>
+
+                        <p className="mt-1.5 truncate font-landing-headline text-[14.5px] font-semibold text-slate-900 dark:text-slate-50">
+                          {p.name}
+                        </p>
+
+                        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[12px] text-slate-500 dark:text-slate-400">
+                          {p.address && <span className="truncate">{p.address}</span>}
                           {typeof p.rating === "number" && (
-                            <span className="inline-flex items-center gap-0.5 text-xs font-medium text-text">
-                              <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                            <span className="app-mono inline-flex shrink-0 items-center gap-0.5 font-medium text-slate-800 dark:text-slate-200">
+                              <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
                               {p.rating.toFixed(1)}
                               {p.userRatingCount ? (
-                                <span className="text-muted">({p.userRatingCount})</span>
+                                <span className="text-slate-400">({p.userRatingCount})</span>
                               ) : null}
                             </span>
                           )}
                         </div>
 
-                        <p className="mt-1 truncate font-semibold text-text">{p.name}</p>
-                        {p.address && <p className="truncate text-xs text-muted">{p.address}</p>}
-                        <p className="mt-0.5 text-xs text-muted">{p.distanceKm.toFixed(2)} km away</p>
-
-                        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                        <div className="mt-2.5 flex flex-wrap items-center gap-2">
                           {p.phone ? (
                             <a
                               href={`tel:${p.phone.replace(/\s/g, "")}`}
-                              className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 font-semibold text-white"
+                              className="app-btn-blue px-3 py-1.5 text-[11.5px]"
                             >
-                              <Phone className="h-3.5 w-3.5" /> {p.phone}
+                              <Phone className="h-3 w-3" />
+                              <span className="app-mono">{p.phone}</span>
                             </a>
                           ) : p.category === "hospital" ? (
-                            <a
-                              href="tel:999"
-                              className="inline-flex items-center gap-1 rounded-lg bg-emergency px-3 py-1.5 font-semibold text-white"
-                            >
-                              <Phone className="h-3.5 w-3.5" /> Call 999
+                            <a href="tel:999" className="app-btn-danger px-3 py-1.5 text-[11.5px]">
+                              <Phone className="h-3 w-3" />
+                              <span>Call 999</span>
                             </a>
                           ) : null}
                           <a
                             href={directionsUrl(p)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 font-medium hover:border-primary/50"
+                            className="app-btn-secondary px-3 py-1.5 text-[11.5px]"
                           >
-                            <Navigation className="h-3.5 w-3.5" /> Directions
+                            <Navigation className="h-3 w-3 text-blue-700 dark:text-blue-300" />
+                            <span>Directions</span>
                           </a>
                         </div>
                       </div>
@@ -382,15 +446,23 @@ export default function HospitalsPage() {
             )}
           </div>
 
-          {/* Map */}
-          <div className="lg:sticky lg:top-24 lg:self-start">
-            <MapView you={coords} center={center} markers={markers} height={480} zoom={13} />
-            <p className="mt-2 text-xs text-muted">
-              {places.length} live result{places.length === 1 ? "" : "s"} ·{" "}
-              {source === "google" && googleConfigured
-                ? "Live · Google Places"
-                : "Live · OpenStreetMap (set GOOGLE_PLACES_API_KEY on server for ratings, hours & photos)"}
-            </p>
+          {/* Sticky Framed Map (7 cols) */}
+          <div className="lg:sticky lg:top-22 lg:col-span-7 lg:self-start">
+            <div className="app-panel overflow-hidden p-3.5">
+              <div className="overflow-hidden rounded-2xl border border-black/[0.08] dark:border-white/[0.09]">
+                <MapView you={coords} center={center} markers={markers} height={520} zoom={13} />
+              </div>
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 px-1.5 text-[11.5px] text-slate-500 dark:text-slate-400">
+                <StatusBadge tone="blue" mono>
+                  {places.length} live result{places.length === 1 ? "" : "s"}
+                </StatusBadge>
+                <span>
+                  {source === "google" && googleConfigured
+                    ? "Live · Google Places"
+                    : "Live · OpenStreetMap (configure GOOGLE_PLACES_API_KEY for ratings & photos)"}
+                </span>
+              </div>
+            </div>
           </div>
         </div>
       )}

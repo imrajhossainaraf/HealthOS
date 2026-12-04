@@ -18,6 +18,7 @@ import { aiApi } from "@/lib/api";
 import { useActiveMember } from "@/lib/activeMember";
 import { useCopilot } from "@/lib/copilot";
 import { useAuth } from "@/lib/auth";
+import { SpecularTopLine, StatusBadge } from "@/components/ui/WorkspacePrimitives";
 
 const QUICK_PROMPTS = [
   "Summarize the active health profile and key precautions",
@@ -47,6 +48,15 @@ export default function CopilotDrawer() {
       alive = false;
     };
   }, [status, open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, setOpen]);
 
   useEffect(() => {
     if (!open) return;
@@ -111,35 +121,35 @@ export default function CopilotDrawer() {
         type="button"
         aria-label="Close AI Care Copilot"
         onClick={() => setOpen(false)}
-        className="fixed inset-0 bg-slate-950/40 backdrop-blur-[2px]"
+        className="fixed inset-0 bg-slate-950/40 backdrop-blur-[4px]"
       />
       <aside
         role="dialog"
         aria-label="AI Care Copilot"
-        className="glass-sidebar relative z-10 flex h-full w-full max-w-md flex-col border-l border-border shadow-2xl"
+        className="app-panel-elevated relative z-10 flex h-full w-full max-w-[420px] flex-col overflow-hidden rounded-none border-y-0 border-r-0 sm:rounded-l-[24px]"
       >
-        {/* Header */}
-        <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
+        <SpecularTopLine />
+
+        {/* Seamless Liquid-Glass Header */}
+        <div className="flex items-center justify-between gap-2 border-b border-black/[0.07] px-5 py-4 dark:border-white/[0.08]">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-              <Sparkles className="h-4 w-4" strokeWidth={2} />
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-violet-500/20 bg-violet-500/[0.08] text-violet-600 dark:border-violet-400/25 dark:bg-violet-500/[0.14] dark:text-violet-300">
+              <Sparkles className="h-4 w-4" strokeWidth={1.9} />
             </span>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h2 className="truncate font-display text-sm font-bold text-text">
+                <h2 className="truncate font-landing-headline text-[14.5px] font-semibold tracking-[-0.02em] text-zinc-950 dark:text-white">
                   AI Care Copilot
                 </h2>
-                <span
-                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                    aiOn ? "bg-success/10 text-success" : "bg-surface-2 text-muted"
-                  }`}
-                >
-                  <span className={`h-1.5 w-1.5 rounded-full ${aiOn ? "bg-success" : "bg-muted"}`} />
-                  {aiOn === null ? "Checking" : aiOn ? "Live" : "Unconfigured"}
-                </span>
+                <StatusBadge tone={aiOn ? "blue" : "neutral"} dot mono>
+                  {aiOn === null ? "Checking" : aiOn ? "Live" : "Offline"}
+                </StatusBadge>
               </div>
-              <p className="truncate text-[11px] text-muted">
-                Context: {activeMember.isSelf ? "Myself" : `${activeMember.name} · ${activeMember.relation}`}
+              <p className="truncate text-[11.5px] text-zinc-500 dark:text-zinc-400">
+                Context:{" "}
+                {activeMember.isSelf
+                  ? "Myself"
+                  : `${activeMember.name} · ${activeMember.relation}`}
               </p>
             </div>
           </div>
@@ -150,7 +160,8 @@ export default function CopilotDrawer() {
                 type="button"
                 onClick={() => setMessages([])}
                 title="Clear conversation"
-                className="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-emergency"
+                aria-label="Clear conversation"
+                className="grid h-8 w-8 cursor-pointer place-items-center rounded-full text-zinc-500 transition-colors hover:bg-black/[0.05] hover:text-rose-600 dark:text-zinc-400 dark:hover:bg-white/[0.08] dark:hover:text-rose-400"
               >
                 <Trash2 className="h-4 w-4" />
               </button>
@@ -159,15 +170,16 @@ export default function CopilotDrawer() {
               href="/ai-assistant"
               onClick={() => setOpen(false)}
               title="Open full screen"
-              className="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-text"
+              aria-label="Open full screen"
+              className="grid h-8 w-8 place-items-center rounded-full text-zinc-500 transition-colors hover:bg-black/[0.05] hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[0.08] dark:hover:text-white"
             >
-              <Maximize2 className="h-4 w-4" />
+              <Maximize2 className="h-3.5 w-3.5" />
             </Link>
             <button
               type="button"
               onClick={() => setOpen(false)}
               aria-label="Close"
-              className="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-text"
+              className="grid h-8 w-8 cursor-pointer place-items-center rounded-full text-zinc-500 transition-colors hover:bg-black/[0.05] hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[0.08] dark:hover:text-white"
             >
               <X className="h-4 w-4" />
             </button>
@@ -175,15 +187,17 @@ export default function CopilotDrawer() {
         </div>
 
         {/* Transcript */}
-        <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
+        <div ref={scrollRef} className="flex-1 space-y-3.5 overflow-y-auto px-4 py-4">
           {messages.length === 0 ? (
             <div className="flex h-full flex-col justify-center">
-              <div className="rounded-2xl border border-border bg-base p-4 text-center">
-                <BrandLogo className="mx-auto h-8 w-auto shrink-0 object-contain" />
-                <p className="mt-2 font-display text-sm font-semibold text-text">
-                  Context-aware guidance
+              <div className="app-inset p-5 text-center">
+                <span className="mx-auto grid h-11 w-11 place-items-center rounded-2xl border border-black/[0.08] bg-white dark:border-white/[0.1] dark:bg-white/[0.05]">
+                  <BrandLogo className="h-6.5 w-auto shrink-0 object-contain" />
+                </span>
+                <p className="mt-3 font-landing-headline text-[14.5px] font-semibold text-zinc-950 dark:text-white">
+                  Context-aware clinical guidance
                 </p>
-                <p className="mt-1 text-xs text-muted">
+                <p className="mt-1 text-[12.5px] leading-relaxed text-zinc-500 dark:text-zinc-400">
                   Using {activeMember.isSelf ? "your" : `${activeMember.name}'s`} saved profile,
                   allergies, and medications.
                 </p>
@@ -194,7 +208,7 @@ export default function CopilotDrawer() {
                     key={q}
                     type="button"
                     onClick={() => send(q)}
-                    className="w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-left text-xs font-medium text-text transition hover:border-primary/40 hover:bg-base"
+                    className="app-tile app-tile-interactive w-full cursor-pointer px-3.5 py-2.5 text-left text-[12.5px] font-medium text-slate-800 dark:text-slate-200"
                   >
                     {q}
                   </button>
@@ -207,34 +221,42 @@ export default function CopilotDrawer() {
               return (
                 <div key={i} className={`flex items-end gap-2 ${isUser ? "flex-row-reverse" : ""}`}>
                   <span
-                    className={`grid h-6 w-6 shrink-0 place-items-center rounded-full ${
-                      isUser ? "bg-surface-2 text-muted" : "bg-primary/10"
+                    className={`grid h-7 w-7 shrink-0 place-items-center rounded-full border ${
+                      isUser
+                        ? "border-violet-500/20 bg-violet-500/[0.09] text-violet-600 dark:border-violet-400/25 dark:bg-violet-500/[0.14] dark:text-violet-300"
+                        : "border-blue-500/20 bg-blue-500/[0.08] dark:border-blue-400/25 dark:bg-blue-500/[0.12]"
                     }`}
                   >
-                    {isUser ? <User className="h-3.5 w-3.5" /> : <BrandLogo className="h-3.5 w-auto shrink-0 object-contain" />}
+                    {isUser ? (
+                      <User className="h-3.5 w-3.5" />
+                    ) : (
+                      <BrandLogo className="h-3.5 w-auto shrink-0 object-contain" />
+                    )}
                   </span>
                   <div
-                    className={`max-w-[85%] whitespace-pre-line rounded-2xl px-3 py-2 text-xs leading-relaxed ${
+                    className={`max-w-[85%] whitespace-pre-line rounded-2xl px-3.5 py-2.5 text-[13px] leading-relaxed ${
                       isUser
-                        ? "rounded-br-sm bg-primary text-white"
-                        : "rounded-bl-sm border border-border bg-base text-text"
+                        ? "rounded-br-sm bg-violet-600 text-white"
+                        : "app-inset rounded-bl-sm text-zinc-900 dark:text-zinc-100"
                     }`}
                   >
                     {m.text}
                     {m.unavailable && (
-                      <div className="mt-2 flex flex-wrap gap-1.5 border-t border-border pt-2">
+                      <div className="mt-2.5 flex flex-wrap gap-1.5 border-t border-black/[0.08] pt-2.5 dark:border-white/[0.08]">
                         <Link
                           href="/emergency#first-aid"
                           onClick={() => setOpen(false)}
-                          className="inline-flex items-center gap-1 rounded-lg bg-primary/10 px-2 py-1 text-[11px] font-semibold text-primary"
+                          className="app-btn-secondary px-2.5 py-1 text-[11px]"
                         >
-                          <ShieldAlert className="h-3 w-3" /> First Aid
+                          <ShieldAlert className="h-3 w-3 text-blue-600 dark:text-blue-400" />
+                          First Aid
                         </Link>
                         <a
                           href="tel:999"
-                          className="inline-flex items-center gap-1 rounded-lg bg-emergency px-2 py-1 text-[11px] font-semibold text-white"
+                          className="app-btn-danger px-2.5 py-1 text-[11px]"
                         >
-                          <PhoneCall className="h-3 w-3" /> Call 999
+                          <PhoneCall className="h-3 w-3" />
+                          Call 999
                         </a>
                       </div>
                     )}
@@ -245,8 +267,8 @@ export default function CopilotDrawer() {
           )}
 
           {sending && (
-            <div className="flex items-center gap-2 text-xs text-muted">
-              <span className="grid h-6 w-6 place-items-center rounded-full bg-primary/10">
+            <div className="flex items-center gap-2 text-[12px] text-slate-500 dark:text-slate-400">
+              <span className="grid h-6.5 w-6.5 place-items-center rounded-full border border-violet-500/25 bg-violet-600/[0.08] dark:border-violet-400/25 dark:bg-violet-500/[0.14]">
                 <BrandLogo className="h-3.5 w-auto shrink-0 object-contain" />
               </span>
               <span>Thinking…</span>
@@ -255,7 +277,7 @@ export default function CopilotDrawer() {
         </div>
 
         {/* Composer */}
-        <div className="border-t border-border p-3">
+        <div className="border-t border-black/[0.07] p-3.5 dark:border-white/[0.08]">
           <div className="flex items-end gap-2">
             <textarea
               rows={1}
@@ -269,20 +291,24 @@ export default function CopilotDrawer() {
                 }
               }}
               placeholder="Ask about symptoms, prescriptions, or first aid…"
-              className="max-h-28 flex-1 resize-none rounded-xl border border-border bg-base px-3 py-2 text-xs outline-none focus:border-primary/60 disabled:opacity-60"
+              className="app-textarea max-h-28 flex-1 resize-none text-[13px] disabled:opacity-60"
             />
             <button
               type="button"
               onClick={() => send()}
               disabled={sending || !input.trim()}
-              aria-label="Send"
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary text-white disabled:opacity-40"
+              aria-label="Send message"
+              className="app-btn-accent h-10 w-10 shrink-0 p-0"
             >
               <Send className="h-4 w-4" />
             </button>
           </div>
-          <p className="mt-1.5 text-center text-[10px] text-muted">
-            Informational guidance only · Call 999 in emergencies
+          <p className="mt-2 text-center text-[11px] text-slate-500 dark:text-slate-400">
+            Informational guidance only · Call{" "}
+            <a href="tel:999" className="font-medium text-rose-700 hover:underline dark:text-rose-400">
+              999
+            </a>{" "}
+            in emergencies
           </p>
         </div>
       </aside>

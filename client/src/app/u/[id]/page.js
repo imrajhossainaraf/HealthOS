@@ -1,12 +1,15 @@
-import Link from "next/link";
 import { headers } from "next/headers";
 import { after } from "next/server";
-import { Phone, ShieldAlert } from "lucide-react";
-import BrandLogo from "@/components/BrandLogo";
+import { EyeOff, MapPin, Phone, ShieldAlert } from "lucide-react";
 import {
   getPublicCardByToken,
   recordCardScanAndNotify,
 } from "@/server/services/publicReads.js";
+import {
+  PublicCardShell,
+  SpecularTopLine,
+  StatusBadge,
+} from "@/components/ui/WorkspacePrimitives";
 
 export const dynamic = "force-dynamic";
 
@@ -25,10 +28,20 @@ export default async function PublicUserPage({ params }) {
 
   if (!result.ok) {
     return (
-      <Shell>
-        <p className="font-display text-lg font-semibold text-emergency">Not available</p>
-        <p className="mt-1 text-sm text-muted">{result.error || "Card not available"}</p>
-      </Shell>
+      <PublicCardShell maxWidth="max-w-md">
+        <div className="app-panel-elevated relative overflow-hidden p-6 text-center">
+          <SpecularTopLine tone="rose" />
+          <span className="mx-auto grid h-11 w-11 place-items-center rounded-2xl border border-rose-500/25 bg-rose-500/[0.08] text-rose-700 dark:text-rose-400">
+            <ShieldAlert className="h-5 w-5" />
+          </span>
+          <h1 className="mt-3 font-landing-headline text-[19px] font-semibold text-slate-950 dark:text-white">
+            Card not available
+          </h1>
+          <p className="mt-1 text-[13.5px] text-slate-500 dark:text-slate-400">
+            {result.error || "This emergency QR card is disabled or has been rotated."}
+          </p>
+        </div>
+      </PublicCardShell>
     );
   }
 
@@ -39,37 +52,95 @@ export default async function PublicUserPage({ params }) {
   const u = result.card;
 
   return (
-    <Shell>
-      <div className="rounded-2xl border border-emergency/40 bg-surface p-5">
-        <p className="flex items-center gap-1.5 font-display text-xs uppercase tracking-widest text-emergency">
-          <ShieldAlert className="h-3.5 w-3.5" /> HealthORE · Emergency Info
-        </p>
-        <div className="mt-2 flex items-start justify-between gap-3 border-b border-border pb-3">
-          <div>
-            <h1 className="font-display text-2xl font-bold">{u.name || "HealthORE Member"}</h1>
-            {u.area && <p className="text-muted">{u.area}</p>}
+    <PublicCardShell maxWidth="max-w-md">
+      <article className="app-panel-elevated relative overflow-hidden border-rose-500/25 p-6">
+        <SpecularTopLine tone="rose" />
+
+        <div className="mb-5 flex items-start justify-between gap-3 border-b border-black/[0.07] pb-4 dark:border-white/[0.08]">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h1 className="truncate font-landing-headline text-[22px] font-semibold tracking-[-0.025em] text-zinc-950 dark:text-white">
+                {u.name || "HealthORE Member"}
+              </h1>
+            </div>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              <StatusBadge tone="rose" dot>
+                Emergency Medical ID
+              </StatusBadge>
+              {u.area && (
+                <span className="inline-flex items-center gap-1 text-[12px] text-zinc-500 dark:text-zinc-400">
+                  <MapPin className="h-3 w-3" />
+                  {u.area}
+                </span>
+              )}
+            </div>
           </div>
+
           {u.bloodGroup && (
-            <div className="text-right">
-              <p className="text-xs text-muted">Blood</p>
-              <p className="font-display text-3xl font-extrabold text-emergency">{u.bloodGroup}</p>
+            <div className="flex shrink-0 flex-col items-center rounded-xl border border-rose-500/30 bg-rose-600 px-3.5 py-1.5 text-white">
+              <span className="text-[10px] font-semibold text-rose-100">
+                Blood
+              </span>
+              <span className="app-mono font-landing-headline text-[22px] leading-tight font-bold text-white">
+                {u.bloodGroup}
+              </span>
             </div>
           )}
         </div>
 
-        <Row label="Allergies" items={u.allergies} danger empty="None disclosed" />
-        {u.conditions?.length > 0 && <Row label="Conditions" items={u.conditions} />}
-        {u.medications?.length > 0 && <Row label="Medications" items={u.medications} />}
+        <div className="grid gap-2.5 sm:grid-cols-2">
+          <div className="app-tile p-3.5">
+            <p className="text-[11px] font-medium text-rose-600 dark:text-rose-400">Allergies</p>
+            <p className="mt-1 text-[13.5px] font-semibold text-zinc-950 dark:text-white">
+              {u.allergies?.length ? u.allergies.join(", ") : "None disclosed"}
+            </p>
+          </div>
+          <div className="app-tile p-3.5">
+            <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+              Identity Privacy
+            </p>
+            <p className="mt-1 flex items-center gap-1.5 text-[13px] font-semibold text-blue-600 dark:text-blue-400">
+              <EyeOff className="h-3.5 w-3.5 shrink-0" />
+              NID &amp; Address Hidden
+            </p>
+          </div>
+        </div>
+
+        {u.conditions?.length > 0 && (
+          <div className="app-inset mt-3 p-3.5">
+            <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+              Chronic Conditions
+            </p>
+            <p className="mt-1 text-[13.5px] font-medium text-zinc-950 dark:text-zinc-100">
+              {u.conditions.join(", ")}
+            </p>
+          </div>
+        )}
+
+        {u.medications?.length > 0 && (
+          <div className="app-inset mt-2.5 p-3.5">
+            <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+              Current Medications
+            </p>
+            <p className="mt-1 text-[13.5px] font-medium text-zinc-950 dark:text-zinc-100">
+              {u.medications.join(", ")}
+            </p>
+          </div>
+        )}
 
         {u.guardian && (u.guardian.name || u.guardian.phone) && (
-          <div className="mt-3 border-t border-border pt-3 text-sm">
-            <p className="text-xs uppercase tracking-wide text-muted">Parent / Guardian</p>
-            <p className="mt-1 flex items-center justify-between">
-              <span>{u.guardian.name || "Guardian"}</span>
+          <div className="mt-4 border-t border-slate-200 pt-3.5 text-[13.5px] dark:border-[#263147]">
+            <p className="text-[11.5px] font-medium text-slate-500 dark:text-slate-400">
+              Parent / Guardian
+            </p>
+            <p className="mt-1.5 flex items-center justify-between gap-2">
+              <span className="font-medium text-slate-950 dark:text-white">
+                {u.guardian.name || "Guardian"}
+              </span>
               {u.guardian.phone && (
                 <a
                   href={`tel:${u.guardian.phone.replace(/\s/g, "")}`}
-                  className="font-semibold text-primary"
+                  className="app-mono text-[13px] font-semibold text-teal-700 hover:underline dark:text-teal-400"
                 >
                   {u.guardian.phone}
                 </a>
@@ -78,22 +149,26 @@ export default async function PublicUserPage({ params }) {
           </div>
         )}
 
-        <div className="mt-3 border-t border-border pt-3">
-          <p className="text-xs uppercase tracking-wide text-muted">Emergency Contacts</p>
+        <div className="mt-4 border-t border-slate-200 pt-3.5 dark:border-[#263147]">
+          <p className="text-[11.5px] font-medium text-slate-500 dark:text-slate-400">
+            Emergency Contacts (ICE)
+          </p>
           {!u.contacts || u.contacts.length === 0 ? (
-            <p className="mt-1 text-sm text-muted">None disclosed</p>
+            <p className="mt-1 text-[13px] text-slate-500 dark:text-slate-400">None disclosed</p>
           ) : (
-            <ul className="mt-1 space-y-1 text-sm">
+            <ul className="mt-1.5 space-y-1.5 text-[13.5px]">
               {u.contacts.map((c, i) => (
                 <li key={i} className="flex items-center justify-between gap-2">
-                  <span>
+                  <span className="text-slate-950 dark:text-white">
                     {c.name}
-                    {c.relation && <span className="text-muted"> ({c.relation})</span>}
+                    {c.relation && (
+                      <span className="text-slate-500 dark:text-slate-400"> ({c.relation})</span>
+                    )}
                   </span>
                   {c.phone && (
                     <a
                       href={`tel:${c.phone.replace(/\s/g, "")}`}
-                      className="font-semibold text-primary"
+                      className="app-mono text-[13px] font-semibold text-teal-700 hover:underline dark:text-teal-400"
                     >
                       {c.phone}
                     </a>
@@ -104,56 +179,17 @@ export default async function PublicUserPage({ params }) {
           )}
         </div>
 
-        <div className="mt-4">
-          <a
-            href="tel:999"
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-emergency px-4 py-2.5 text-sm font-semibold text-white"
-          >
-            <Phone className="h-4 w-4" /> Call National Emergency (999)
+        <div className="mt-5">
+          <a href="tel:999" className="app-btn-danger w-full px-5 py-3 text-[13.5px]">
+            <Phone className="h-4 w-4" />
+            <span>Call National Emergency (999)</span>
           </a>
         </div>
 
-        <p className="mt-3 text-[11px] leading-snug text-muted">
-          Self-reported emergency information shared via HealthORE. In an emergency, call local
-          services (999).
+        <p className="mt-3.5 text-center text-[11px] leading-snug text-slate-500 dark:text-slate-400">
+          Self-reported emergency information shared via HealthORE. In an emergency, call 999.
         </p>
-      </div>
-    </Shell>
-  );
-}
-
-function Shell({ children }) {
-  return (
-    <div className="mx-auto max-w-md px-4 py-12">
-      <div className="mb-4 flex items-center justify-center">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2 font-display text-base font-bold text-text"
-        >
-          <BrandLogo className="h-6 w-auto shrink-0 object-contain" />
-          <span>
-            Health<span className="text-primary">ORE</span>
-          </span>
-        </Link>
-      </div>
-      {children}
-    </div>
-  );
-}
-
-function Row({ label, items = [], empty, danger }) {
-  return (
-    <div className="mt-3">
-      <p className="text-xs uppercase tracking-wide text-muted">{label}</p>
-      {items.length === 0 ? (
-        empty ? (
-          <p className="mt-0.5 text-sm text-muted">{empty}</p>
-        ) : null
-      ) : (
-        <p className={`mt-0.5 text-sm ${danger ? "font-medium text-emergency" : ""}`}>
-          {items.join(", ")}
-        </p>
-      )}
-    </div>
+      </article>
+    </PublicCardShell>
   );
 }

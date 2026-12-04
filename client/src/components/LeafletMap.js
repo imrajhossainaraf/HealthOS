@@ -6,14 +6,14 @@ import { useEffect } from "react";
 
 const COLORS = {
   emergency: "#e11d48",
-  primary: "#0d9488",
+  primary: "#2563eb",
   info: "#2563eb",
-  warning: "#b45309",
+  warning: "#7c3aed",
   family: "#7c3aed",
   clinic: "#2563eb",
-  pharmacy: "#059669",
+  pharmacy: "#7c3aed",
   hospital: "#e11d48",
-  muted: "#64748b",
+  muted: "#71717a",
 };
 
 function Recenter({ center, zoom }) {

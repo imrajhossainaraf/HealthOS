@@ -36,11 +36,11 @@ export default function BloodShareActions({ id, initialRequest }) {
 
   return (
     <div className="mt-6 flex flex-col gap-2.5">
-      <a
-        href={`tel:${reqData.contactPhone}`}
-        className="inline-flex items-center justify-center gap-2 rounded-xl bg-emergency px-4 py-3 text-sm font-semibold text-white"
-      >
-        <Phone className="h-4 w-4" /> Call Attendant: {reqData.contactPhone}
+      <a href={`tel:${reqData.contactPhone}`} className="app-btn-danger w-full px-5 py-3 text-[13.5px]">
+        <Phone className="h-4 w-4" />
+        <span>
+          Call Attendant: <span className="app-mono">{reqData.contactPhone}</span>
+        </span>
       </a>
 
       {reqData.status === "open" &&
@@ -49,19 +49,21 @@ export default function BloodShareActions({ id, initialRequest }) {
             type="button"
             disabled={pledging || reqData.userPledged}
             onClick={pledge}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-primary bg-primary/10 px-4 py-2.5 text-sm font-semibold text-primary disabled:opacity-60"
+            className="app-btn-primary w-full px-5 py-2.5 text-[13px]"
           >
             <HeartHandshake className="h-4 w-4" />
-            {reqData.userPledged
-              ? "You Pledged to Donate"
-              : pledging
-              ? "Pledging…"
-              : "Pledge to Donate"}
+            <span>
+              {reqData.userPledged
+                ? "You Pledged to Donate"
+                : pledging
+                ? "Pledging…"
+                : "Pledge to Donate"}
+            </span>
           </button>
         ) : (
           <Link
             href={`/login?next=/blood/${encodeURIComponent(id)}`}
-            className="inline-flex items-center justify-center rounded-xl border border-border bg-base px-4 py-2.5 text-xs font-semibold text-text"
+            className="app-btn-primary w-full px-5 py-2.5 text-[13px]"
           >
             Sign in to Pledge ({reqData.pledgesCount} pledged so far)
           </Link>
@@ -70,16 +72,17 @@ export default function BloodShareActions({ id, initialRequest }) {
       <button
         type="button"
         onClick={() => {
-          navigator.clipboard?.writeText(window.location.href);
+          navigator.clipboard?.writeText(window.location.href).catch(() => {});
           push({
             variant: "success",
             title: "Link copied",
             body: "Share this urgent blood card.",
           });
         }}
-        className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-base px-4 py-2 text-xs font-medium text-muted hover:text-text"
+        className="app-btn-secondary w-full px-4 py-2 text-[12.5px]"
       >
-        <Copy className="h-3.5 w-3.5" /> Copy Shareable Link
+        <Copy className="h-3.5 w-3.5" />
+        <span>Copy Shareable Link</span>
       </button>
     </div>
   );
