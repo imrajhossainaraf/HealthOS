@@ -1,11 +1,12 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useRef } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
-import { ChevronRight, HeartPulse } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import LandingBackdrop from "@/components/landing/LandingBackdrop";
 import ElevatedNavbar from "@/components/landing/ElevatedNavbar";
 import FloatingHeroStage from "@/components/landing/FloatingHeroStage";
@@ -207,9 +208,23 @@ export default function Landing() {
         {/* ===== Monumental Centered Linear / Apple Formal Hero ===== */}
         <section
           id="hero-section"
-          className="relative pt-14 pb-12 sm:pt-20 sm:pb-16 lg:pt-24 lg:pb-20"
+          className="relative overflow-x-clip pt-14 pb-12 sm:pt-20 sm:pb-16 lg:pt-24 lg:pb-20"
         >
-          <div className="mx-auto max-w-[1160px] px-4 sm:px-6">
+          {/* Dedicated Hero Banner (Head) Gradient Glow Layer */}
+          <div
+            aria-hidden="true"
+            className="hero-banner-glow pointer-events-none absolute -top-24 inset-x-0 z-0 h-[680px] sm:h-[780px]"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-28 left-1/2 z-0 h-[360px] w-[min(92vw,920px)] -translate-x-1/2 rounded-full opacity-90 blur-[96px] dark:opacity-100"
+            style={{
+              background:
+                "linear-gradient(120deg, rgba(20, 184, 166, 0.34) 0%, rgba(56, 189, 248, 0.28) 48%, rgba(99, 102, 241, 0.34) 100%)",
+            }}
+          />
+
+          <div className="relative z-10 mx-auto max-w-[1160px] px-4 sm:px-6">
             <div className="mx-auto flex max-w-3xl flex-col items-center text-center">
               {/* Whisper-thin centered release pill (Linear style) */}
               <Link
@@ -288,9 +303,13 @@ export default function Landing() {
       <footer className="border-t border-slate-900/[0.08] py-8 dark:border-white/[0.08]">
         <div className="mx-auto flex max-w-[1160px] flex-col items-center justify-between gap-4 px-4 sm:px-6 lg:flex-row">
           <div className="flex shrink-0 items-center gap-2.5">
-            <span className="inline-flex h-6.5 w-6.5 items-center justify-center rounded-full bg-slate-950 text-white dark:bg-white dark:text-slate-950">
-              <HeartPulse className="h-3.5 w-3.5" strokeWidth={2.25} />
-            </span>
+            <Image
+              src="/images/healthos-logo.png"
+              alt=""
+              width={160}
+              height={119}
+              className="h-6 w-auto shrink-0"
+            />
             <span className={`font-landing-headline text-[14.5px] font-semibold ${INK}`}>
               HealthOS
             </span>

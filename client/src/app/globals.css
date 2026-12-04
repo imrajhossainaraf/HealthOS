@@ -374,16 +374,37 @@ html.dark .app-canvas-wash {
     radial-gradient(50% 38% at 50% 18%, rgba(99, 102, 241, 0.065), transparent 70%);
 }
 
+/* ---------- Hero Banner Gradient Glow (Clearly Visible in Light & Dark) ---------- */
+.hero-banner-glow {
+  background:
+    radial-gradient(68% 58% at 50% -6%, rgba(13, 148, 136, 0.28) 0%, rgba(56, 189, 248, 0.2) 38%, rgba(99, 102, 241, 0.14) 64%, transparent 86%),
+    radial-gradient(46% 42% at 24% 12%, rgba(20, 184, 166, 0.22) 0%, transparent 72%),
+    radial-gradient(46% 42% at 76% 14%, rgba(99, 102, 241, 0.2) 0%, transparent 72%);
+}
+html.dark .hero-banner-glow {
+  background:
+    radial-gradient(72% 60% at 50% -8%, rgba(20, 184, 166, 0.42) 0%, rgba(99, 102, 241, 0.34) 40%, rgba(56, 189, 248, 0.16) 66%, transparent 86%),
+    radial-gradient(46% 44% at 22% 14%, rgba(20, 184, 166, 0.26) 0%, transparent 72%),
+    radial-gradient(48% 44% at 78% 12%, rgba(129, 140, 248, 0.3) 0%, transparent 72%);
+}
+
+.hero-workspace-corona {
+  background:
+    radial-gradient(62% 72% at 50% 42%, rgba(20, 184, 166, 0.36) 0%, rgba(99, 102, 241, 0.26) 46%, transparent 76%);
+}
+html.dark .hero-workspace-corona {
+  background:
+    radial-gradient(66% 78% at 50% 44%, rgba(20, 184, 166, 0.52) 0%, rgba(129, 140, 248, 0.42) 44%, rgba(56, 189, 248, 0.18) 68%, transparent 82%);
+}
+
 /* ---------- Landing Atmospheric Optical Backdrop ---------- */
 .landing-optical-veil {
   background:
-    radial-gradient(70% 42% at 50% 0%, rgba(255, 255, 255, 0.85), transparent 72%),
-    radial-gradient(44% 32% at 50% 36%, rgba(11, 125, 115, 0.055), transparent 72%);
+    radial-gradient(72% 48% at 50% 0%, rgba(20, 184, 166, 0.11), rgba(99, 102, 241, 0.06) 48%, transparent 76%);
 }
 html.dark .landing-optical-veil {
   background:
-    radial-gradient(64% 40% at 50% 0%, rgba(129, 140, 248, 0.11), transparent 68%),
-    radial-gradient(52% 36% at 50% 34%, rgba(20, 184, 166, 0.085), transparent 70%);
+    radial-gradient(70% 48% at 50% 0%, rgba(129, 140, 248, 0.18), rgba(20, 184, 166, 0.14) 45%, transparent 76%);
 }
 
 .landing-orb-drift {

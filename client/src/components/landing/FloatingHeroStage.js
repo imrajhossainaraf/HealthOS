@@ -9,7 +9,6 @@ import {
   Droplet,
   EyeOff,
   FileText,
-  HeartPulse,
   Hospital,
   MapPin,
   QrCode,
@@ -80,18 +79,14 @@ export default function FloatingHeroStage() {
       ref={stageRef}
       className="stage-3d-wrap relative mx-auto mt-14 w-full max-w-[1040px] pt-4 pb-10 sm:mt-16 lg:pb-24"
     >
-      {/* Restrained Linear-style luminous horizon rim directly behind the top edge of the workspace */}
+      {/* Visible Linear-style luminous gradient corona directly behind the top edge of the workspace */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-10 inset-x-10 -z-10 h-56 rounded-full opacity-75 blur-[90px] dark:opacity-55"
-        style={{
-          background:
-            "radial-gradient(ellipse at 50% 60%, rgba(20, 184, 166, 0.28), rgba(99, 102, 241, 0.2) 48%, transparent 74%)",
-        }}
+        className="hero-workspace-corona pointer-events-none absolute -top-14 inset-x-4 z-0 h-64 rounded-full blur-[78px] sm:inset-x-10"
       />
 
       {/* Scroll-scrubbed 3D workspace chassis */}
-      <div className="hero-workspace-tilt">
+      <div className="hero-workspace-tilt relative z-10">
         <div ref={frameRef} className="stage-3d-plane relative">
           {/* ===== Flagship Formal SaaS Desktop Workspace Frame ===== */}
           <div
@@ -114,7 +109,14 @@ export default function FloatingHeroStage() {
                 </div>
                 <span className="hidden h-3.5 w-px bg-slate-900/10 sm:block dark:bg-white/10" />
                 <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-slate-600 dark:text-slate-300">
-                  <HeartPulse className={`h-3.5 w-3.5 ${TEAL}`} />
+                  <Image
+                    src="/images/healthos-logo.png"
+                    alt=""
+                    width={160}
+                    height={119}
+                    loading="eager"
+                    className="h-4 w-auto shrink-0"
+                  />
                   <span>HealthOS Workspace</span>
                 </span>
               </div>

@@ -1,8 +1,9 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, HeartPulse, Menu, Siren, X } from "lucide-react";
+import { ChevronRight, Menu, Siren, X } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
 
 const NAV_LINKS = [
@@ -85,9 +86,14 @@ export default function ElevatedNavbar() {
             href="/"
             className="inline-flex shrink-0 items-center gap-2 rounded-full py-1 pr-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
           >
-            <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-slate-950 text-white dark:bg-white dark:text-slate-950">
-              <HeartPulse className="h-3.5 w-3.5" strokeWidth={2.25} />
-            </span>
+            <Image
+              src="/images/healthos-logo.png"
+              alt=""
+              width={160}
+              height={119}
+              loading="eager"
+              className="h-7 w-auto shrink-0 sm:h-7.5"
+            />
             <span className="font-landing-headline text-[15.5px] font-semibold tracking-[-0.02em] text-slate-950 dark:text-white">
               HealthOS
             </span>

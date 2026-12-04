@@ -54,4 +54,4 @@ Socket.io events: `volunteer:online` / `volunteer:offline`, `sos:activate` → `
 - Set a strong `JWT_SECRET` (32+ chars) and `NODE_ENV=production` — the server refuses to start otherwise.
 - Set `CLIENT_ORIGIN` to your deployed client origin(s), comma-separated.
 - Point `MONGODB_URI` at your managed MongoDB (e.g. Atlas `mongodb+srv://…`); collections + indexes are created on first boot.
-- Client env: set `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_SITE_URL` for the deployed URLs (SEO/sitemap use the latter).
+- Client env: set `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_SITE_URL` for the deployed URLs (SEO, canonical URLs, `robots.txt`, and `sitemap.xml` use the latter). Optionally set `NEXT_PUBLIC_GA_MEASUREMENT_ID` (`G-XXXXXXXXXX`) for Google Analytics 4 and `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` for Google Search Console HTML verification.

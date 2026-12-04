@@ -2,6 +2,7 @@ import "./globals.css";
 import AuthGate from "@/components/AuthGate";
 import AppBackground from "@/components/AppBackground";
 import AppShell from "@/components/AppShell";
+import GoogleAnalytics from "@/components/GoogleAnalytics";
 import { AuthProvider } from "@/lib/auth";
 import { ToastProvider } from "@/lib/toast";
 import { LocationProvider } from "@/lib/location";
@@ -9,45 +10,71 @@ import { BeaconProvider } from "@/lib/beacon";
 import { ActiveMemberProvider } from "@/lib/activeMember";
 import { CopilotProvider } from "@/lib/copilot";
 import { I18nProvider } from "@/lib/i18n";
+import {
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_TITLE,
+  SITE_URL,
+  getGaMeasurementId,
+  getGoogleSiteVerification,
+} from "@/lib/site";
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
-const DESCRIPTION =
-  "Connecting families, medical records, and emergency responders when seconds matter. Emergency SOS, blood donor matching, family care, and smart medical IDs in one platform.";
+const GA_MEASUREMENT_ID = getGaMeasurementId();
+const GOOGLE_SITE_VERIFICATION = getGoogleSiteVerification();
 
 export const metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "HealthOS — Family Care & Emergency Response OS",
+    default: SITE_TITLE,
     template: "%s · HealthOS",
   },
-  description: DESCRIPTION,
-  applicationName: "HealthOS",
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
   manifest: "/manifest.json",
+  category: "health",
   keywords: [
+    "HealthOS",
     "emergency SOS",
-    "blood donation",
-    "family health",
-    "health card",
+    "family health vault",
+    "medical QR ID",
+    "blood donation network",
+    "emergency response",
     "prescriptions",
-    "first aid",
+    "offline first aid",
   ],
-  authors: [{ name: "HealthOS" }],
+  authors: [{ name: SITE_NAME }],
+  creator: SITE_NAME,
+  publisher: SITE_NAME,
+  alternates: {
+    canonical: "/",
+  },
   openGraph: {
     type: "website",
-    siteName: "HealthOS",
-    title: "HealthOS — Family Care & Emergency Response OS",
-    description: DESCRIPTION,
-    url: SITE_URL,
+    locale: "en_US",
+    siteName: SITE_NAME,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    url: "/",
   },
   twitter: {
     card: "summary_large_image",
-    title: "HealthOS — Family Care & Emergency Response OS",
-    description: DESCRIPTION,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
   },
-  robots: { index: true, follow: true },
-  verification: {
-    google: "K61sEPpn49pgjpdS6znuw8D7qaam6bK5VPwZpJ2hAEU",
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-video-preview": -1,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
   },
+  ...(GOOGLE_SITE_VERIFICATION
+    ? { verification: { google: GOOGLE_SITE_VERIFICATION } }
+    : {}),
 };
 
 export const viewport = {
@@ -64,11 +91,7 @@ const THEME_BOOTSTRAP = `(function(){try{var k='healthos:theme';var t=localStora
 
 export default function RootLayout({ children }) {
   return (
-    <html
-      lang="en"
-      suppressHydrationWarning
-      className="h-full"
-    >
+    <html lang="en" suppressHydrationWarning className="h-full">
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP }} />
       </head>
@@ -91,6 +114,7 @@ export default function RootLayout({ children }) {
             </LocationProvider>
           </ToastProvider>
         </AuthProvider>
+        <GoogleAnalytics gaId={GA_MEASUREMENT_ID} />
       </body>
     </html>
   );

@@ -86,6 +86,9 @@ export default function AppShell({ children }) {
     setMenuOpenPath((cur) => (cur === pathname ? null : pathname));
 
   if (isShellHidden(pathname, status)) {
+    if (pathname === "/") {
+      return <div className="min-h-screen flex-1">{children}</div>;
+    }
     return <main className="min-h-screen flex-1">{children}</main>;
   }
 

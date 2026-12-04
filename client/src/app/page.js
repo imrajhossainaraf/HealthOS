@@ -1,28 +1,80 @@
-"use client";
+import HomeClient from "@/components/HomeClient";
+import {
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_TITLE,
+  SITE_URL,
+  absoluteUrl,
+} from "@/lib/site";
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { HeartPulse } from "lucide-react";
-import { useAuth } from "@/lib/auth";
-import Landing from "@/components/Landing";
+export const metadata = {
+  title: {
+    absolute: SITE_TITLE,
+  },
+  description: SITE_DESCRIPTION,
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    url: "/",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
+};
+
+const HOME_JSON_LD = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": `${SITE_URL}/#organization`,
+      name: SITE_NAME,
+      url: SITE_URL,
+      logo: absoluteUrl("/images/icon-192.png"),
+      description: SITE_DESCRIPTION,
+    },
+    {
+      "@type": "WebSite",
+      "@id": `${SITE_URL}/#website`,
+      name: SITE_NAME,
+      url: SITE_URL,
+      description: SITE_DESCRIPTION,
+      publisher: { "@id": `${SITE_URL}/#organization` },
+      inLanguage: "en",
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": `${SITE_URL}/#app`,
+      name: SITE_NAME,
+      applicationCategory: "HealthApplication",
+      operatingSystem: "Web",
+      url: SITE_URL,
+      description: SITE_DESCRIPTION,
+      offers: {
+        "@type": "Offer",
+        price: "0",
+        priceCurrency: "USD",
+      },
+      publisher: { "@id": `${SITE_URL}/#organization` },
+    },
+  ],
+};
 
 export default function Home() {
-  const { status } = useAuth();
-  const router = useRouter();
-
-  // Signed-in users go straight to their dashboard; guests see the landing page.
-  useEffect(() => {
-    if (status === "authed") router.replace("/dashboard");
-  }, [status, router]);
-
-  if (status === "guest") return <Landing />;
-
-  // loading, or authed and redirecting → brief splash.
   return (
-    <div className="grid min-h-screen place-items-center text-primary">
-      <span className="inline-flex animate-pulse items-center gap-2 font-display text-lg font-bold">
-        <HeartPulse className="h-5 w-5" /> HealthOS
-      </span>
-    </div>
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(HOME_JSON_LD) }}
+      />
+      <HomeClient />
+    </>
   );
 }

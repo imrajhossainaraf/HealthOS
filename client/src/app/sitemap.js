@@ -1,13 +1,26 @@
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+import { absoluteUrl } from "@/lib/site";
 
-const ROUTES = ["", "/emergency"];
+// Only publicly accessible, indexable routes belong in the XML sitemap.
+// Auth-gated workspace pages and tokenized share links are intentionally excluded.
+const PUBLIC_ROUTES = [
+  {
+    path: "/",
+    changeFrequency: "weekly",
+    priority: 1.0,
+  },
+  {
+    path: "/emergency",
+    changeFrequency: "weekly",
+    priority: 0.9,
+  },
+];
 
 export default function sitemap() {
-  const now = new Date();
-  return ROUTES.map((path) => ({
-    url: `${SITE_URL}${path}`,
-    lastModified: now,
-    changeFrequency: "weekly",
-    priority: path === "" ? 1 : 0.8,
+  const lastModified = new Date();
+  return PUBLIC_ROUTES.map(({ path, changeFrequency, priority }) => ({
+    url: absoluteUrl(path),
+    lastModified,
+    changeFrequency,
+    priority,
   }));
 }
