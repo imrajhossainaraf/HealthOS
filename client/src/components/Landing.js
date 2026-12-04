@@ -1,10 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef } from "react";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { useGSAP } from "@gsap/react";
+import { useEffect, useRef } from "react";
 import { ChevronRight } from "lucide-react";
 import BrandLogo from "@/components/BrandLogo";
 import LandingBackdrop from "@/components/landing/LandingBackdrop";
@@ -15,186 +12,219 @@ import BentoShowcase from "@/components/landing/BentoShowcase";
 import Carousel3D from "@/components/landing/Carousel3D";
 import OrganizationsSection from "@/components/landing/OrganizationsSection";
 
-gsap.registerPlugin(ScrollTrigger, useGSAP);
-
 const INK = "text-slate-950 dark:text-white";
 const SUB = "text-slate-600 dark:text-slate-400";
 
 export default function Landing() {
   const rootRef = useRef(null);
 
-  useGSAP(
-    () => {
-      ScrollTrigger.config({ ignoreMobileResize: true });
+  // Lazy-load GSAP after initial paint so hero SSR text (LCP) stays permanently
+  // visible at opacity: 1 and scroll-only choreography never blocks hydration.
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
-      const mm = gsap.matchMedia();
+    let cancelled = false;
+    let ctx = null;
+    let rafId = 0;
 
-      mm.add("(prefers-reduced-motion: no-preference)", () => {
-        // 1. Minimal Formal Hero Entrance (Linear / Apple pacing)
-        const heroTl = gsap.timeline({ defaults: { ease: "power3.out" } });
-        heroTl
-          .from(".hero-pill", { y: 12, opacity: 0, duration: 0.48 })
-          .from(".hero-lead", { y: 20, opacity: 0, duration: 0.65 }, "-=0.3")
-          .from(".hero-support", { y: 14, opacity: 0, duration: 0.55, stagger: 0.08 }, "-=0.42")
-          .from(
-            ".hero-stage-in",
-            { y: 28, scale: 0.97, opacity: 0, duration: 0.78 },
-            "-=0.42"
+    rafId = window.requestAnimationFrame(() => {
+      Promise.all([import("gsap"), import("gsap/ScrollTrigger")])
+        .then(([{ default: gsap }, { ScrollTrigger }]) => {
+          if (cancelled || !rootRef.current) return;
+          gsap.registerPlugin(ScrollTrigger);
+          ScrollTrigger.config({ ignoreMobileResize: true });
+
+          const vh = window.innerHeight;
+          const isBelowFold = (el) => el && el.getBoundingClientRect().top > vh * 0.92;
+
+          // Batch all layout reads up front to avoid read-write-read forced reflows.
+          const revealEls = Array.from(root.querySelectorAll(".gsap-reveal")).filter(isBelowFold);
+          const underlinePaths = Array.from(root.querySelectorAll(".gsap-underline path")).filter(
+            isBelowFold
           );
+          const underlineLengths = underlinePaths.map((path) =>
+            typeof path.getTotalLength === "function" ? path.getTotalLength() : 420
+          );
+          const orbitStage = root.querySelector(".gsap-orbit-stage");
+          const shouldRevealOrbit = isBelowFold(orbitStage);
+          const bentoCards = Array.from(root.querySelectorAll(".bento-card")).filter(isBelowFold);
+          const carouselStage = root.querySelector(".gsap-carousel-stage");
+          const shouldRevealCarousel = isBelowFold(carouselStage);
+          const orgCard = root.querySelector(".gsap-org-card");
+          const shouldRevealOrg = isBelowFold(orgCard);
 
-        // 2. Scroll-scrubbed 3D straightening on the Flagship Hero Workspace
-        gsap.fromTo(
-          ".hero-workspace-tilt",
-          { rotateX: 7, scale: 0.975, transformPerspective: 1500 },
-          {
-            rotateX: 0,
-            scale: 1,
-            ease: "none",
-            scrollTrigger: {
-              trigger: "#hero-section",
-              start: "top top",
-              end: "bottom 40%",
-              scrub: 0.9,
-            },
-          }
-        );
+          ctx = gsap.context(() => {
+            // 1. Scroll-scrubbed 3D straightening on the Flagship Hero Workspace
+            // (never touches hero text opacity so SSR LCP stays locked at initial paint)
+            gsap.fromTo(
+              ".hero-workspace-tilt",
+              { rotateX: 7, scale: 0.975, transformPerspective: 1500 },
+              {
+                rotateX: 0,
+                scale: 1,
+                ease: "none",
+                scrollTrigger: {
+                  trigger: "#hero-section",
+                  start: "top top",
+                  end: "bottom 40%",
+                  scrub: 0.9,
+                },
+              }
+            );
 
-        // 3. Subtle depth parallax on backdrop aurora & flanking hero cards
-        gsap.to(".backdrop-orb-a", {
-          yPercent: 18,
-          ease: "none",
-          scrollTrigger: {
-            trigger: rootRef.current,
-            start: "top top",
-            end: "bottom bottom",
-            scrub: 1.4,
-          },
-        });
-
-        gsap.to(".hero-sat-a", {
-          y: -22,
-          ease: "none",
-          scrollTrigger: {
-            trigger: "#hero-section",
-            start: "top top",
-            end: "bottom top",
-            scrub: 0.85,
-          },
-        });
-
-        gsap.to(".hero-sat-b", {
-          y: -30,
-          ease: "none",
-          scrollTrigger: {
-            trigger: "#hero-section",
-            start: "top top",
-            end: "bottom top",
-            scrub: 1.05,
-          },
-        });
-
-        // 4. Section headings + smooth vector underline stroke draw
-        gsap.utils.toArray(".gsap-reveal").forEach((el) => {
-          gsap.from(el, {
-            y: 22,
-            opacity: 0,
-            duration: 0.65,
-            ease: "power3.out",
-            scrollTrigger: {
-              trigger: el,
-              start: "top 90%",
-              once: true,
-            },
-          });
-        });
-
-        gsap.utils.toArray(".gsap-underline path").forEach((path) => {
-          const len = typeof path.getTotalLength === "function" ? path.getTotalLength() : 420;
-          gsap.set(path, { strokeDasharray: len, strokeDashoffset: len });
-          gsap.to(path, {
-            strokeDashoffset: 0,
-            duration: 0.85,
-            ease: "power2.out",
-            scrollTrigger: {
-              trigger: path,
-              start: "top 90%",
-              once: true,
-            },
-          });
-        });
-
-        // 5. Orbital Arc Wheel Stage Entrance
-        gsap.from(".gsap-orbit-stage", {
-          y: 24,
-          scale: 0.98,
-          opacity: 0,
-          duration: 0.72,
-          ease: "power3.out",
-          scrollTrigger: {
-            trigger: ".gsap-orbit-stage",
-            start: "top 88%",
-            once: true,
-          },
-        });
-
-        // 6. Batched Bento Grid Stagger Reveals
-        gsap.set(".bento-card", { y: 24, scale: 0.975, opacity: 0 });
-        ScrollTrigger.batch(".bento-card", {
-          start: "top 96%",
-          once: true,
-          onEnter: (batch) => {
-            gsap.to(batch, {
-              y: 0,
-              scale: 1,
-              opacity: 1,
-              duration: 0.62,
-              ease: "power3.out",
-              stagger: { amount: 0.18, from: "start" },
-              clearProps: "transform",
+            // 2. Subtle depth parallax on backdrop aurora & flanking hero cards
+            gsap.to(".backdrop-orb-a", {
+              yPercent: 18,
+              ease: "none",
+              scrollTrigger: {
+                trigger: root,
+                start: "top top",
+                end: "bottom bottom",
+                scrub: 1.4,
+              },
             });
-          },
-        });
 
-        // 7. 3D Carousel & Organizations Entrance
-        gsap.from(".gsap-carousel-stage", {
-          y: 26,
-          scale: 0.975,
-          opacity: 0,
-          duration: 0.72,
-          ease: "power3.out",
-          scrollTrigger: {
-            trigger: ".gsap-carousel-stage",
-            start: "top 90%",
-            once: true,
-          },
-        });
+            gsap.to(".hero-sat-a", {
+              y: -22,
+              ease: "none",
+              scrollTrigger: {
+                trigger: "#hero-section",
+                start: "top top",
+                end: "bottom top",
+                scrub: 0.85,
+              },
+            });
 
-        gsap.from(".gsap-org-card", {
-          y: 24,
-          scale: 0.98,
-          opacity: 0,
-          duration: 0.7,
-          ease: "power3.out",
-          scrollTrigger: {
-            trigger: ".gsap-org-card",
-            start: "top 90%",
-            once: true,
-          },
-        });
-      });
+            gsap.to(".hero-sat-b", {
+              y: -30,
+              ease: "none",
+              scrollTrigger: {
+                trigger: "#hero-section",
+                start: "top top",
+                end: "bottom top",
+                scrub: 1.05,
+              },
+            });
 
-      if (typeof document !== "undefined" && document.fonts?.ready) {
-        document.fonts.ready.then(() => {
-          ScrollTrigger.refresh();
-        });
-      }
+            // 3. Section headings + smooth vector underline stroke draw (below fold only)
+            revealEls.forEach((el) => {
+              gsap.from(el, {
+                y: 22,
+                opacity: 0,
+                duration: 0.65,
+                ease: "power3.out",
+                scrollTrigger: {
+                  trigger: el,
+                  start: "top 90%",
+                  once: true,
+                },
+              });
+            });
 
-      return () => {
-        mm.revert();
-      };
-    },
-    { scope: rootRef }
-  );
+            underlinePaths.forEach((path, idx) => {
+              const len = underlineLengths[idx];
+              gsap.set(path, { strokeDasharray: len, strokeDashoffset: len });
+              gsap.to(path, {
+                strokeDashoffset: 0,
+                duration: 0.85,
+                ease: "power2.out",
+                scrollTrigger: {
+                  trigger: path,
+                  start: "top 90%",
+                  once: true,
+                },
+              });
+            });
+
+            // 4. Orbital Arc Wheel Stage Entrance
+            if (shouldRevealOrbit && orbitStage) {
+              gsap.from(orbitStage, {
+                y: 24,
+                scale: 0.98,
+                opacity: 0,
+                duration: 0.72,
+                ease: "power3.out",
+                scrollTrigger: {
+                  trigger: orbitStage,
+                  start: "top 88%",
+                  once: true,
+                },
+              });
+            }
+
+            // 5. Batched Bento Grid Stagger Reveals
+            if (bentoCards.length > 0) {
+              gsap.set(bentoCards, { y: 24, scale: 0.975, opacity: 0 });
+              ScrollTrigger.batch(bentoCards, {
+                start: "top 96%",
+                once: true,
+                onEnter: (batch) => {
+                  gsap.to(batch, {
+                    y: 0,
+                    scale: 1,
+                    opacity: 1,
+                    duration: 0.62,
+                    ease: "power3.out",
+                    stagger: { amount: 0.18, from: "start" },
+                    clearProps: "transform",
+                  });
+                },
+              });
+            }
+
+            // 6. 3D Carousel & Organizations Entrance
+            if (shouldRevealCarousel && carouselStage) {
+              gsap.from(carouselStage, {
+                y: 26,
+                scale: 0.975,
+                opacity: 0,
+                duration: 0.72,
+                ease: "power3.out",
+                scrollTrigger: {
+                  trigger: carouselStage,
+                  start: "top 90%",
+                  once: true,
+                },
+              });
+            }
+
+            if (shouldRevealOrg && orgCard) {
+              gsap.from(orgCard, {
+                y: 24,
+                scale: 0.98,
+                opacity: 0,
+                duration: 0.7,
+                ease: "power3.out",
+                scrollTrigger: {
+                  trigger: orgCard,
+                  start: "top 90%",
+                  once: true,
+                },
+              });
+            }
+          }, root);
+
+          if (document.fonts && document.fonts.status !== "loaded") {
+            document.fonts.ready.then(() => {
+              if (!cancelled) {
+                window.requestAnimationFrame(() => {
+                  if (!cancelled) ScrollTrigger.refresh();
+                });
+              }
+            });
+          }
+        })
+        .catch(() => {});
+    });
+
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(rafId);
+      ctx?.revert();
+    };
+  }, []);
 
   return (
     <div
@@ -300,49 +330,85 @@ export default function Landing() {
       </main>
 
       {/* ===== Ultra-Minimal Architectural Footer ===== */}
-      <footer className="border-t border-slate-900/[0.08] py-8 dark:border-white/[0.08]">
-        <div className="mx-auto flex max-w-[1160px] flex-col items-center justify-between gap-4 px-4 sm:px-6 lg:flex-row">
-          <div className="flex shrink-0 items-center gap-2.5">
-            <BrandLogo className="h-6.5 w-auto shrink-0 object-contain" />
-            <span className={`font-landing-headline text-[14.5px] font-semibold ${INK}`}>
-              HealthORE
-            </span>
-            <span className="hidden text-slate-300 sm:inline dark:text-slate-700">·</span>
-            <span className={`hidden text-[12.5px] sm:inline ${SUB}`}>
-              Family Care &amp; Emergency OS
-            </span>
+      <footer className="border-t border-slate-900/[0.08] py-9 dark:border-white/[0.08]">
+        <div className="mx-auto max-w-[1160px] px-4 sm:px-6">
+          <div className="flex flex-col items-center justify-between gap-5 md:flex-row">
+            <div className="flex shrink-0 items-center gap-2.5">
+              <BrandLogo className="h-6.5 w-auto shrink-0 object-contain" />
+              <span className={`font-landing-headline text-[14.5px] font-semibold ${INK}`}>
+                HealthORE
+              </span>
+              <span className="hidden text-slate-300 lg:inline dark:text-slate-700">·</span>
+              <span className={`hidden text-[12.5px] lg:inline ${SUB}`}>
+                Family Care &amp; Emergency OS
+              </span>
+            </div>
+
+            <nav
+              aria-label="Footer navigation"
+              className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2.5 text-[13px] font-medium md:justify-end lg:gap-x-6"
+            >
+              <a
+                href="#ecosystem"
+                className={`${SUB} whitespace-nowrap transition-colors hover:text-slate-950 dark:hover:text-white`}
+              >
+                Architecture
+              </a>
+              <a
+                href="#bento"
+                className={`${SUB} whitespace-nowrap transition-colors hover:text-slate-950 dark:hover:text-white`}
+              >
+                Platform
+              </a>
+              <a
+                href="#moments"
+                className={`${SUB} whitespace-nowrap transition-colors hover:text-slate-950 dark:hover:text-white`}
+              >
+                Scenarios
+              </a>
+              <Link
+                href="/emergency"
+                className="whitespace-nowrap text-rose-700 transition-colors hover:underline dark:text-rose-400"
+              >
+                Emergency 999
+              </Link>
+              <Link
+                href="/privacy"
+                className={`${SUB} whitespace-nowrap transition-colors hover:text-slate-950 dark:hover:text-white`}
+              >
+                Privacy
+              </Link>
+              <Link
+                href="/terms"
+                className={`${SUB} whitespace-nowrap transition-colors hover:text-slate-950 dark:hover:text-white`}
+              >
+                Terms
+              </Link>
+              <Link
+                href="/login"
+                className={`${INK} whitespace-nowrap transition-colors hover:underline`}
+              >
+                Log in
+              </Link>
+            </nav>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[12.5px] font-medium">
-            <a href="#ecosystem" className={`${SUB} whitespace-nowrap transition-colors hover:text-slate-950 dark:hover:text-white`}>
-              Architecture
-            </a>
-            <a href="#bento" className={`${SUB} whitespace-nowrap transition-colors hover:text-slate-950 dark:hover:text-white`}>
-              Platform
-            </a>
-            <a href="#moments" className={`${SUB} whitespace-nowrap transition-colors hover:text-slate-950 dark:hover:text-white`}>
-              Scenarios
-            </a>
-            <Link href="/emergency" className="whitespace-nowrap text-rose-700 transition-colors hover:underline dark:text-rose-400">
-              Emergency 999
-            </Link>
-            <Link href="/privacy" className={`${SUB} whitespace-nowrap transition-colors hover:text-slate-950 dark:hover:text-white`}>
-              Privacy
-            </Link>
-            <Link href="/terms" className={`${SUB} whitespace-nowrap transition-colors hover:text-slate-950 dark:hover:text-white`}>
-              Terms
-            </Link>
-            <Link href="/login" className={`${INK} whitespace-nowrap transition-colors hover:underline`}>
-              Log in
-            </Link>
+          <div
+            className={`mt-6 flex flex-col items-center justify-between gap-2.5 border-t border-slate-900/[0.06] pt-5 text-[12px] sm:flex-row dark:border-white/[0.06] ${SUB}`}
+          >
+            <p className="text-center sm:text-left">
+              © 2026 HealthORE. Family Care &amp; Emergency OS.
+            </p>
+            <p className="text-center sm:text-right">
+              Informational only — always consult a doctor ·{" "}
+              <a
+                href="tel:999"
+                className="whitespace-nowrap font-medium text-rose-700 hover:underline dark:text-rose-400"
+              >
+                Emergency: 999
+              </a>
+            </p>
           </div>
-
-          <p className={`shrink-0 text-center text-[12px] lg:text-right ${SUB}`}>
-            Informational only — always consult a doctor ·{" "}
-            <span className="whitespace-nowrap font-medium text-rose-700 dark:text-rose-400">
-              Emergency: 999
-            </span>
-          </p>
         </div>
       </footer>
     </div>
