@@ -2,6 +2,8 @@ import { after } from "next/server";
 import { requireAuth } from "@/server/auth.js";
 import { getCollections, toObjectId } from "@/server/db.js";
 import { json, parseBody, withHandler } from "@/server/http.js";
+import { createNotification } from "@/server/notifications.js";
+import { sendPushToUser } from "@/server/push.js";
 import { emitToUser } from "@/server/realtime.js";
 import { bloodRequestToClient } from "@/server/services/blood.js";
 import { bloodPledgeSchema } from "@/server/validation.js";
@@ -47,12 +49,33 @@ export const POST = withHandler(async (request, { params }) => {
   }
 
   if (row.userId && row.userId !== auth.user.id) {
+    const requestId = row._id.toString();
+    const url = `/blood/${requestId}`;
+    const title = `Blood Donor Pledged (${row.bloodGroup})`;
+    const body = `${pledge.name} pledged to donate for your ${row.bloodGroup} request at ${row.hospitalName || "hospital"}.`;
     after(async () => {
-      await emitToUser(row.userId, "blood:pledged", {
-        requestId: row._id.toString(),
-        donorName: pledge.name,
-        bloodGroup: row.bloodGroup,
-      });
+      await Promise.all([
+        emitToUser(row.userId, "blood:pledged", {
+          requestId,
+          donorName: pledge.name,
+          bloodGroup: row.bloodGroup,
+        }),
+        createNotification(row.userId, {
+          category: "blood",
+          title,
+          body,
+          url,
+          urgent: true,
+          meta: { requestId, donorName: pledge.name, bloodGroup: row.bloodGroup },
+        }),
+        sendPushToUser(row.userId, {
+          title,
+          body,
+          url,
+          tag: `blood-pledge-${requestId}`,
+          urgent: true,
+        }).catch(() => {}),
+      ]);
     });
   }
 

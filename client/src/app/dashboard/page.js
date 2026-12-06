@@ -96,6 +96,13 @@ const QUICK_WORKSPACES = [
   },
 ];
 
+function localDateKey(d = new Date()) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
 export default function DashboardPage() {
   const [profile, , hp] = useLocalState(KEYS.profile, {});
   const [contacts] = useLocalState(KEYS.emergencyContacts, []);
@@ -108,10 +115,11 @@ export default function DashboardPage() {
   const { t } = useI18n();
   const { push } = useToast();
 
-  const todayKey = new Date().toISOString().slice(0, 10);
+  const todayKey = localDateKey();
 
   const [vitals, setVitals] = useState([]);
   const [doseMap, setDoseMap] = useState({});
+  const [highlightedMedKey, setHighlightedMedKey] = useState("");
   const [circle, setCircle] = useState({ members: [], myCheckIn: null });
   const [vitalForm, setVitalForm] = useState({
     type: "bp",
@@ -153,17 +161,48 @@ export default function DashboardPage() {
     };
   }, [user?.id, todayKey]);
 
+  // Sync live dose updates dispatched by Navbar Notification Bell ("Mark Taken")
+  // and highlight deep-linked ?take=<medicineKey> from medicine push notifications.
+  useEffect(() => {
+    const onDoseUpdated = (e) => {
+      const detail = e?.detail;
+      if (!detail?.medicineKey) return;
+      if (detail.dateKey && detail.dateKey !== todayKey) return;
+      setDoseMap((prev) => ({ ...prev, [detail.medicineKey]: Boolean(detail.taken) }));
+    };
+    window.addEventListener("healthos:dose-updated", onDoseUpdated);
+
+    const takeParam = new URLSearchParams(window.location.search).get("take");
+    if (takeParam) {
+      queueMicrotask(() => setHighlightedMedKey(takeParam));
+      const t = setTimeout(() => setHighlightedMedKey(""), 12_000);
+      return () => {
+        clearTimeout(t);
+        window.removeEventListener("healthos:dose-updated", onDoseUpdated);
+      };
+    }
+
+    return () => window.removeEventListener("healthos:dose-updated", onDoseUpdated);
+  }, [todayKey]);
+
   const todayMeds = useMemo(() => {
     const list = [];
     for (const rx of prescriptions) {
       for (const m of rx.medicines || []) {
-        const key = `${rx.id || rx.title}:${m.id || m.name}:${m.when || ""}`;
+        const key = `${rx.id || rx.title || "rx"}:${m.id || m.name}:${m.when || ""}`;
+        const times =
+          Array.isArray(m.times) && m.times.length > 0
+            ? m.times
+            : m.time
+            ? [m.time]
+            : [];
         list.push({
           key,
           name: m.name,
           dose: m.dose || "",
           when: m.when || "",
           meal: m.meal || "",
+          times,
           rxTitle: rx.title || "Prescription",
         });
       }
@@ -591,10 +630,15 @@ export default function DashboardPage() {
               <ul className="app-inset divide-y divide-black/[0.06] overflow-hidden dark:divide-white/[0.07]">
                 {todayMeds.map((med) => {
                   const checked = Boolean(doseMap[med.key]);
+                  const isHighlighted = highlightedMedKey && highlightedMedKey === med.key;
                   return (
                     <li
                       key={med.key}
-                      className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-white/70 dark:hover:bg-white/[0.03]"
+                      className={`flex items-center justify-between gap-3 px-4 py-3 transition-colors ${
+                        isHighlighted
+                          ? "bg-blue-500/[0.1] ring-1 ring-inset ring-blue-500/40 dark:bg-blue-500/[0.16]"
+                          : "hover:bg-white/70 dark:hover:bg-white/[0.03]"
+                      }`}
                     >
                       <label className="flex flex-1 cursor-pointer items-center gap-3">
                         <span
@@ -622,7 +666,14 @@ export default function DashboardPage() {
                             </span>
                           )}
                           <span className="mt-0.5 block text-[11.5px] text-zinc-500 dark:text-zinc-400">
-                            {[med.when, med.meal, med.rxTitle].filter(Boolean).join(" · ")}
+                            {[
+                              med.when,
+                              med.meal,
+                              med.times?.length ? `Push ${med.times.join(", ")}` : "",
+                              med.rxTitle,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
                           </span>
                         </span>
                       </label>

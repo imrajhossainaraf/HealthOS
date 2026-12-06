@@ -19,6 +19,7 @@ import { useAuth } from "@/lib/auth";
 import { useToast } from "@/lib/toast";
 import FamilyMemberCard from "@/components/FamilyMemberCard";
 import HealthCard from "@/components/HealthCard";
+import PwaPushCard from "@/components/PwaPushCard";
 import {
   EmptyState,
   PageHeader,
@@ -221,6 +222,8 @@ export default function FamilyPage() {
             )
           }
         />
+
+        <PwaPushCard />
 
         <div className="grid gap-5 lg:grid-cols-2">
           <div>

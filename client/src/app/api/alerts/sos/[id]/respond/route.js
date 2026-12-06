@@ -2,13 +2,15 @@ import { after } from "next/server";
 import { requireAuth } from "@/server/auth.js";
 import { getCollections, toObjectId } from "@/server/db.js";
 import { json, withHandler } from "@/server/http.js";
+import { createNotification } from "@/server/notifications.js";
 import { sendPushToUser } from "@/server/push.js";
 import { emitToAuthed, emitToUser } from "@/server/realtime.js";
+import { canViewSosAlert } from "@/server/sos.js";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// POST /api/alerts/sos/[id]/respond — authenticated responder accepts SOS (never exposes email).
+// POST /api/alerts/sos/[id]/respond — eligible non-creator accepts an active SOS.
 export const POST = withHandler(async (request, { params }) => {
   const auth = await requireAuth(request);
   if (!auth.ok) return auth.response;
@@ -18,12 +20,29 @@ export const POST = withHandler(async (request, { params }) => {
   if (!oid) return json({ error: "Invalid alert id" }, { status: 400 });
 
   const { alerts } = await getCollections();
-  const alert = await alerts.findOne(
-    { _id: oid },
-    { projection: { userId: 1, victim: 1, status: 1 } }
-  );
-  if (!alert || alert.status === "cancelled") {
+  const alert = await alerts.findOne({ _id: oid });
+  if (!alert) {
     return json({ error: "Alert not found" }, { status: 404 });
+  }
+
+  // Creator must never be able to respond to their own SOS alert.
+  if (alert.userId === auth.user.id) {
+    return json(
+      { error: "You cannot respond to your own SOS alert. You can only cancel it." },
+      { status: 403 }
+    );
+  }
+
+  if (alert.status !== "active") {
+    return json(
+      { error: "This emergency alert has been cancelled and can no longer be responded to." },
+      { status: 409 }
+    );
+  }
+
+  const eligible = await canViewSosAlert(alert, auth.user.id);
+  if (!eligible) {
+    return json({ error: "Not authorized to respond to this alert yet" }, { status: 403 });
   }
 
   const name = auth.user.name || "A responder";
@@ -32,26 +51,54 @@ export const POST = withHandler(async (request, { params }) => {
   const publicResponder = { userId: auth.user.id, name, at: at.toISOString() };
 
   const result = await alerts.updateOne(
-    { _id: oid, "responders.userId": { $ne: auth.user.id } },
-    { $push: { responders: dbResponder } }
+    { _id: oid, status: "active", "responders.userId": { $ne: auth.user.id } },
+    {
+      $push: { responders: dbResponder },
+      $addToSet: { notifiedUserIds: auth.user.id },
+    }
   );
   const isNew = result.modifiedCount > 0;
 
   after(async () => {
-    await emitToAuthed("sos:responded", { id, responder: publicResponder });
-    if (isNew && alert.userId) {
-      await Promise.all([
-        emitToUser(alert.userId, "sos:responder-incoming", {
-          id,
-          responder: publicResponder,
-        }),
-        sendPushToUser(alert.userId, {
-          title: "🚑 Help is on the way",
-          body: `${name} is responding to your SOS and is incoming.`,
-          url: "/emergency",
-        }).catch(() => {}),
-      ]);
+    const detailsUrl = `/emergency/${id}`;
+    const directRecipientIds = new Set();
+    if (alert.userId) directRecipientIds.add(String(alert.userId));
+    if (Array.isArray(alert.notifiedUserIds)) {
+      for (const uid of alert.notifiedUserIds) {
+        if (uid) directRecipientIds.add(String(uid));
+      }
     }
+    await Promise.all([
+      (alert.stage || 1) >= 3
+        ? emitToAuthed("sos:responded", { id, responder: publicResponder })
+        : Promise.resolve(),
+      ...[...directRecipientIds].map((uid) =>
+        emitToUser(uid, "sos:responded", { id, responder: publicResponder })
+      ),
+      ...(isNew && alert.userId
+        ? [
+            emitToUser(alert.userId, "sos:responder-incoming", {
+              id,
+              responder: publicResponder,
+            }),
+            createNotification(alert.userId, {
+              category: "emergency",
+              title: "🚑 Help is on the way",
+              body: `${name} is responding to your active SOS.`,
+              url: detailsUrl,
+              urgent: true,
+              meta: { alertId: id, responderName: name },
+            }),
+            sendPushToUser(alert.userId, {
+              title: "🚑 Help is on the way",
+              body: `${name} is responding to your SOS and is incoming.`,
+              url: detailsUrl,
+              tag: `sos-resp-${id}`,
+              urgent: true,
+            }).catch(() => {}),
+          ]
+        : []),
+    ]);
   });
 
   return json({ ok: true, id, responder: publicResponder, isNew });

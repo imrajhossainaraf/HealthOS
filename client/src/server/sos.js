@@ -1,11 +1,14 @@
 import "server-only";
-// Durable 3-stage SOS orchestration (Upstash QStash delayed signed callbacks in prod,
-// tracked local timers in dev/test when QSTASH_TOKEN is unset).
+// Durable priority-based SOS orchestration:
+// - Priority 1 (t=0s): Family Care Circle + Primary Guardian + Dependent family emails
+// - Priority 2 (configurable escalation delay): Emergency Contacts & Nearby Community Volunteers
+// Uses Upstash QStash delayed signed callbacks in prod, tracked local timers in dev/test.
 import { Client as QStashClient, Receiver as QStashReceiver } from "@upstash/qstash";
 import { timingSafeEqual } from "node:crypto";
 import { getConfig } from "./config.js";
 import { getCollections, toObjectId } from "./db.js";
 import { sendSosEmail } from "./email.js";
+import { createNotifications } from "./notifications.js";
 import { sendPushToUsers } from "./push.js";
 import { normalizePhone } from "./phone.js";
 import { emitToAuthed, emitToUser, listRawVolunteers } from "./realtime.js";
@@ -47,19 +50,141 @@ function isPublicCallbackUrl(url) {
   }
 }
 
+function calcAgeFromDob(dob) {
+  if (!dob) return null;
+  const d = new Date(dob);
+  if (Number.isNaN(d.getTime())) return null;
+  const diff = Date.now() - d.getTime();
+  const years = Math.floor(diff / (365.25 * 24 * 3600 * 1000));
+  return years >= 0 && years <= 130 ? years : null;
+}
+
+function sanitizeAvatarDataUrl(raw) {
+  if (typeof raw !== "string") return "";
+  if (raw.length > 180_000) return "";
+  if (
+    raw.startsWith("data:image/jpeg;base64,") ||
+    raw.startsWith("data:image/png;base64,") ||
+    raw.startsWith("data:image/webp;base64,")
+  ) {
+    return raw;
+  }
+  return "";
+}
+
+function toCleanStringArray(val, max = 20) {
+  if (!Array.isArray(val)) return [];
+  return val
+    .map((x) => String(x || "").trim())
+    .filter(Boolean)
+    .slice(0, max);
+}
+
+/**
+ * Assemble the privacy-scoped SOS medical & personal snapshot attached to an alert.
+ * Gives responders essential clinical context without exposing NID, street address, or private emails.
+ */
+export async function buildSosMedicalSnapshot(userId, userDoc = null) {
+  const { documents, careMemberships, users } = await getCollections();
+  const [profileDoc, contactsDoc, memberships] = await Promise.all([
+    documents.findOne({ userId, key: "healthos:profile" }),
+    documents.findOne({ userId, key: "healthos:emergencyContacts" }),
+    careMemberships
+      .find({ $or: [{ ownerUserId: userId }, { memberUserId: userId }] })
+      .toArray(),
+  ]);
+
+  const profile = profileDoc?.value || {};
+  const contacts = Array.isArray(contactsDoc?.value) ? contactsDoc.value : [];
+
+  const peerMeta = [];
+  const peerOids = [];
+  const peerRelMap = new Map();
+  for (const m of memberships) {
+    const peerId = m.ownerUserId === userId ? m.memberUserId : m.ownerUserId;
+    if (!peerId || peerId === userId) continue;
+    peerRelMap.set(peerId, m.relation || "family");
+    const oid = toObjectId(peerId);
+    if (oid) peerOids.push(oid);
+  }
+  if (peerOids.length > 0) {
+    const peerDocs = await users
+      .find({ _id: { $in: peerOids } }, { projection: { name: 1, phone: 1 } })
+      .toArray();
+    for (const peer of peerDocs) {
+      peerMeta.push({
+        name: peer.name || "Family member",
+        relation: peerRelMap.get(peer._id.toString()) || "family",
+        phone: peer.phone || "",
+      });
+    }
+  }
+
+  return {
+    identity: {
+      name: profile.name || userDoc?.name || "HealthORE Member",
+      age: calcAgeFromDob(profile.dob),
+      gender: profile.gender || "",
+      photoDataUrl: sanitizeAvatarDataUrl(profile.photoDataUrl),
+    },
+    contacts: {
+      guardian:
+        profile.guardianName || profile.guardianPhone
+          ? {
+              name: profile.guardianName || "Guardian",
+              phone: profile.guardianPhone || "",
+            }
+          : null,
+      emergencyContacts: contacts.slice(0, 6).map((c) => ({
+        name: c.name || "Emergency Contact",
+        relation: c.relation || "",
+        phone: c.phone || "",
+      })),
+      familyCircle: peerMeta.slice(0, 6),
+    },
+    medical: {
+      bloodGroup: profile.bloodGroup || "",
+      allergies: toCleanStringArray(profile.allergies, 20),
+    },
+    medicalHistory: {
+      conditions: toCleanStringArray(profile.conditions, 20),
+      medications: toCleanStringArray(profile.medications, 25),
+    },
+    safety: {
+      criticalWarnings: toCleanStringArray(profile.criticalWarnings, 15),
+    },
+  };
+}
+
 export function alertToClient(row) {
   const created =
     row.createdAt instanceof Date ? row.createdAt.toISOString() : row.createdAt;
+  const cancelledAt =
+    row.cancelledAt instanceof Date
+      ? row.cancelledAt.toISOString()
+      : row.cancelledAt || null;
+  const locationUpdatedAt =
+    row.locationUpdatedAt instanceof Date
+      ? row.locationUpdatedAt.toISOString()
+      : row.locationUpdatedAt || created;
+
   return {
     id: row._id?.toString(),
-    victim: row.victim || "Someone",
+    userId: row.userId || null,
+    victim: row.victim || row.medicalSnapshot?.identity?.name || "Someone",
     reason: row.reason || "Emergency",
     area: row.area || "",
     lat: row.lat ?? null,
     lng: row.lng ?? null,
+    accuracy: row.accuracy ?? null,
     stage: row.stage || 1,
     status: row.status || "active",
+    escalationDelaySec: row.escalationDelaySec ?? null,
+    medicalSnapshot: row.medicalSnapshot || null,
+    notifiedCount: Array.isArray(row.notifiedUserIds) ? row.notifiedUserIds.length : 0,
     createdAt: created,
+    cancelledAt,
+    locationUpdatedAt,
     // Expose only userId, display name, and timestamp — never leak responder emails.
     responders: Array.isArray(row.responders)
       ? row.responders.map((r) => ({
@@ -176,20 +301,46 @@ async function findNearbyMembers({ lat, lng, area }, victimUserId, radiusKm = 5)
   return out;
 }
 
-async function dispatchAlertRecipients(victimUserId, payload, emailMap, phoneSet = new Set()) {
-  if (emailMap.size === 0 && phoneSet.size === 0) return 0;
+async function recordNotifiedUsers(alertId, userIds) {
+  const oid = toObjectId(alertId);
+  if (!oid || !userIds?.length) return;
+  try {
+    const { alerts } = await getCollections();
+    await alerts.updateOne(
+      { _id: oid },
+      { $addToSet: { notifiedUserIds: { $each: userIds } } }
+    );
+  } catch (err) {
+    console.error("[sos] recordNotifiedUsers failed:", err?.message || err);
+  }
+}
 
-  await Promise.all(
-    [...emailMap].map(([email, relationship]) =>
-      sendSosEmail(email, payload, { relationship })
-    )
-  ).catch((err) => console.error("[sos email] send failed:", err?.message || err));
+async function dispatchAlertRecipients(
+  victimUserId,
+  payload,
+  emailMap,
+  phoneSet = new Set(),
+  directUserIds = new Set(),
+  { emitFullSos = false } = {}
+) {
+  if (emailMap.size === 0 && phoneSet.size === 0 && directUserIds.size === 0) return 0;
+
+  if (emailMap.size > 0) {
+    await Promise.all(
+      [...emailMap].map(([email, relationship]) =>
+        sendSosEmail(email, payload, { relationship })
+      )
+    ).catch((err) => console.error("[sos email] send failed:", err?.message || err));
+  }
 
   const queryOr = [];
   if (emailMap.size > 0) queryOr.push({ email: { $in: [...emailMap.keys()] } });
   if (phoneSet.size > 0) queryOr.push({ phone: { $in: [...phoneSet] } });
 
   const matchedIds = new Set();
+  for (const id of directUserIds) {
+    if (id && id !== victimUserId) matchedIds.add(String(id));
+  }
   if (queryOr.length > 0) {
     try {
       const { users } = await getCollections();
@@ -206,35 +357,69 @@ async function dispatchAlertRecipients(victimUserId, payload, emailMap, phoneSet
     }
   }
 
-  const noticeBody = `${payload.victim} needs help — ${payload.reason}${payload.area ? ` · ${payload.area}` : ""}.`;
+  const recipientIds = [...matchedIds];
+  if (recipientIds.length > 0 && payload.id) {
+    await recordNotifiedUsers(payload.id, recipientIds);
+  }
+
+  const detailsUrl = payload.id ? `/emergency/${payload.id}` : "/emergency";
+  const bloodTag = payload.medicalSnapshot?.medical?.bloodGroup
+    ? ` · Blood ${payload.medicalSnapshot.medical.bloodGroup}`
+    : "";
+  const noticeBody = `${payload.victim} needs help — ${payload.reason}${payload.area ? ` · ${payload.area}` : ""}${bloodTag}.`;
+
   await Promise.all([
-    ...[...matchedIds].map((id) =>
-      emitToUser(id, "alert:incoming", { title: "🚨 Emergency SOS", body: noticeBody })
+    ...recipientIds.map((id) =>
+      emitToUser(id, "alert:incoming", {
+        id: payload.id || null,
+        title: "🚨 Emergency SOS",
+        body: noticeBody,
+        url: detailsUrl,
+      })
     ),
-    matchedIds.size > 0
-      ? sendPushToUsers([...matchedIds], {
-          title: "🚨 Emergency SOS",
+    ...(emitFullSos
+      ? recipientIds.map((id) => emitToUser(id, "sos:alert", payload))
+      : []),
+    recipientIds.length > 0
+      ? createNotifications(recipientIds, {
+          category: "emergency",
+          title: `🚨 Emergency SOS: ${payload.victim}`,
           body: noticeBody,
-          url: "/emergency",
+          url: detailsUrl,
+          urgent: true,
+          meta: { alertId: payload.id || null, reason: payload.reason },
+        })
+      : Promise.resolve(),
+    recipientIds.length > 0
+      ? sendPushToUsers(recipientIds, {
+          title: `🚨 Emergency SOS: ${payload.victim}`,
+          body: noticeBody,
+          url: detailsUrl,
+          tag: payload.id ? `sos-${payload.id}` : "healthos-sos",
+          urgent: true,
         }).catch(() => {})
       : Promise.resolve(),
   ]);
 
-  return Math.max(emailMap.size, matchedIds.size);
+  return Math.max(emailMap.size, recipientIds.length);
 }
 
-/** Stage 1 (t=0s): Guardian + Family Circle members. */
+/** Priority 1 (t=0s): Guardian + Dependent Family Profiles + Connected Care Circle accounts. */
 export async function runStage1(userId, payload) {
-  const { documents } = await getCollections();
-  const [profileDoc, familyDoc] = await Promise.all([
+  const { documents, careMemberships, users } = await getCollections();
+  const [profileDoc, familyDoc, memberships] = await Promise.all([
     documents.findOne({ userId, key: "healthos:profile" }),
     documents.findOne({ userId, key: "healthos:family" }),
+    careMemberships
+      .find({ $or: [{ ownerUserId: userId }, { memberUserId: userId }] })
+      .toArray(),
   ]);
   const profile = profileDoc?.value || {};
   const family = Array.isArray(familyDoc?.value) ? familyDoc.value : [];
 
   const emails = new Map();
   const phones = new Set();
+  const directUserIds = new Set();
 
   if (EMAIL_RE.test(profile.guardianEmail || "")) {
     emails.set(
@@ -255,10 +440,42 @@ export async function runStage1(userId, payload) {
     }
   }
 
-  return dispatchAlertRecipients(userId, payload, emails, phones);
+  // Include all linked Family Care Circle accounts (both directions) so installed PWAs
+  // always receive Priority 1 SOS push alerts, live SOS cards, sirens, and emails.
+  const peerRelationById = new Map();
+  const peerOids = [];
+  for (const m of memberships) {
+    const peerId = m.ownerUserId === userId ? m.memberUserId : m.ownerUserId;
+    if (!peerId || peerId === userId) continue;
+    directUserIds.add(peerId);
+    peerRelationById.set(peerId, m.relation || "care circle");
+    const oid = toObjectId(peerId);
+    if (oid) peerOids.push(oid);
+  }
+
+  if (peerOids.length > 0) {
+    const peerDocs = await users
+      .find({ _id: { $in: peerOids } }, { projection: { email: 1, phone: 1 } })
+      .toArray();
+    for (const peer of peerDocs) {
+      const pid = peer._id.toString();
+      const rel = peerRelationById.get(pid);
+      if (EMAIL_RE.test(peer.email || "") && !emails.has(peer.email.toLowerCase())) {
+        emails.set(peer.email.toLowerCase(), `care circle (${rel})`);
+      }
+      if (peer.phone) {
+        const p = normalizePhone(peer.phone);
+        if (p) phones.add(p);
+      }
+    }
+  }
+
+  return dispatchAlertRecipients(userId, payload, emails, phones, directUserIds, {
+    emitFullSos: true,
+  });
 }
 
-/** Stage 2 (t=15s): Saved Emergency Contacts. */
+/** Stage 2: Saved Emergency Contacts. */
 export async function runStage2(userId, payload) {
   const { documents } = await getCollections();
   const contactsDoc = await documents.findOne({ userId, key: "healthos:emergencyContacts" });
@@ -279,12 +496,15 @@ export async function runStage2(userId, payload) {
     }
   }
 
-  return dispatchAlertRecipients(userId, payload, emails, phones);
+  return dispatchAlertRecipients(userId, payload, emails, phones, new Set(), {
+    emitFullSos: true,
+  });
 }
 
-/** Stage 3 (t=35s): Nearby online volunteers & verified nearby network members. */
+/** Stage 3 (Community Volunteers): Nearby online volunteers & verified nearby network members. */
 export async function runStage3(userId, payload, radiusKm = 5) {
   const emails = new Map();
+  const directUserIds = new Set();
   let onlineReached = 0;
 
   const volunteers = await listRawVolunteers();
@@ -296,6 +516,7 @@ export async function runStage3(userId, payload, radiusKm = 5) {
       distanceKm({ lat: payload.lat, lng: payload.lng }, v) <= radiusKm
     ) {
       onlineReached += 1;
+      if (v.userId) directUserIds.add(v.userId);
       if (EMAIL_RE.test(v.email || "")) {
         emails.set(v.email.toLowerCase(), "nearby responder");
       }
@@ -307,7 +528,14 @@ export async function runStage3(userId, payload, radiusKm = 5) {
     if (!emails.has(email)) emails.set(email, relationship);
   }
 
-  const offlineCount = await dispatchAlertRecipients(userId, payload, emails);
+  const offlineCount = await dispatchAlertRecipients(
+    userId,
+    payload,
+    emails,
+    new Set(),
+    directUserIds,
+    { emitFullSos: false }
+  );
   return { onlineReached, offlineCount };
 }
 
@@ -355,22 +583,48 @@ export async function executeEscalationStage(
   await emitToUser(doc.userId, "sos:stage", {
     id: alertId,
     stage: 3,
-    label: "Nearby Responders",
+    label: "Community Volunteers & Responders",
     reachedCount: onlineReached,
   });
   return { skipped: false, stage: 3, onlineReached, offlineCount };
 }
 
-/** Schedule Stage 2 (15s) and Stage 3 (35s) escalations via QStash (prod) or local timers (dev/test). */
-export async function scheduleSosEscalations({ alertId, radiusKm = 5, origin, excludeSocketId }) {
+/**
+ * Schedule configurable priority escalation:
+ * - Stage 2 (Emergency Contacts): half of volunteer delay (or cfg.sosStage2Ms)
+ * - Stage 3 (Community Volunteers & Responders): escalationDelaySec * 1000 (or cfg.sosStage3Ms)
+ */
+export async function scheduleSosEscalations({
+  alertId,
+  radiusKm = 5,
+  origin,
+  excludeSocketId,
+  escalationDelaySec,
+}) {
   const cfg = getConfig();
   const qstash = getQStash();
   const baseUrl = (origin || cfg.siteUrl).replace(/\/+$/, "");
   const targetUrl = `${baseUrl}/api/internal/sos/escalate`;
 
+  const stage3Ms =
+    typeof escalationDelaySec === "number" && escalationDelaySec >= 0
+      ? escalationDelaySec * 1000
+      : cfg.sosStage3Ms;
+  const stage2Ms =
+    typeof escalationDelaySec === "number" && escalationDelaySec >= 0
+      ? Math.min(cfg.sosStage2Ms, Math.floor(stage3Ms / 2))
+      : cfg.sosStage2Ms;
+
+  // Immediate community escalation if user explicitly selected 0s escalation rule
+  if (stage3Ms === 0) {
+    await executeEscalationStage(alertId, 2, { radiusKm }).catch(() => {});
+    await executeEscalationStage(alertId, 3, { radiusKm, excludeSocketId }).catch(() => {});
+    return { mode: "immediate", messageIds: [] };
+  }
+
   if (qstash && isPublicCallbackUrl(targetUrl)) {
-    const delay2 = Math.max(1, Math.ceil(cfg.sosStage2Ms / 1000));
-    const delay3 = Math.max(delay2 + 1, Math.ceil(cfg.sosStage3Ms / 1000));
+    const delay2 = Math.max(1, Math.ceil(stage2Ms / 1000));
+    const delay3 = Math.max(delay2 + 1, Math.ceil(stage3Ms / 1000));
 
     try {
       const [m2, m3] = await Promise.all([
@@ -401,24 +655,186 @@ export async function scheduleSosEscalations({ alertId, radiusKm = 5, origin, ex
     }
   }
 
-  // Local dev/test timer fallback (unconfigured QStash).
+  // Local dev/test timer fallback (unconfigured QStash or localhost).
   clearLocalTimers(alertId);
   const t2 = setTimeout(() => {
     executeEscalationStage(alertId, 2, { radiusKm }).catch((err) =>
       console.error("[sos] stage 2 failed:", err?.message || err)
     );
-  }, cfg.sosStage2Ms);
+  }, stage2Ms);
   const t3 = setTimeout(() => {
     executeEscalationStage(alertId, 3, { radiusKm, excludeSocketId })
       .catch((err) => console.error("[sos] stage 3 failed:", err?.message || err))
       .finally(() => globalSos.localTimers.delete(String(alertId)));
-  }, cfg.sosStage3Ms);
+  }, stage3Ms);
 
-  // Allow test/CLI processes to exit cleanly if unref is available.
   t2.unref?.();
   t3.unref?.();
   globalSos.localTimers.set(String(alertId), [t2, t3]);
   return { mode: "local", messageIds: [] };
+}
+
+/**
+ * Owner-only cancel: marks status="cancelled" (never hard-deletes), stops pending
+ * escalations, and notifies every recipient & responder so no one can still respond.
+ */
+export async function cancelSosAlert(alertId, ownerUserId) {
+  const oid = toObjectId(alertId);
+  if (!oid) return { ok: false, status: 400, error: "Invalid alert id" };
+
+  const { alerts } = await getCollections();
+  const now = new Date();
+  const updated = await alerts.findOneAndUpdate(
+    { _id: oid, userId: ownerUserId, status: "active" },
+    { $set: { status: "cancelled", cancelledAt: now, updatedAt: now } },
+    { returnDocument: "after" }
+  );
+  const doc = updated?.value ?? updated;
+  if (!doc) {
+    const existing = await alerts.findOne(
+      { _id: oid, userId: ownerUserId },
+      { projection: { status: 1 } }
+    );
+    if (existing?.status === "cancelled") {
+      return { ok: true, alreadyCancelled: true, id: alertId, doc: existing };
+    }
+    return { ok: false, status: 404, error: "Alert not found" };
+  }
+
+  await cancelSosEscalations(doc);
+
+  const recipientSet = new Set();
+  if (Array.isArray(doc.notifiedUserIds)) {
+    for (const uid of doc.notifiedUserIds) {
+      if (uid && uid !== ownerUserId) recipientSet.add(String(uid));
+    }
+  }
+  if (Array.isArray(doc.responders)) {
+    for (const r of doc.responders) {
+      if (r?.userId && r.userId !== ownerUserId) recipientSet.add(String(r.userId));
+    }
+  }
+  const recipientIds = [...recipientSet];
+  const cancelBody = `${doc.victim || "The caller"} cancelled their emergency SOS (${doc.reason || "Emergency"}). No response is needed.`;
+  const cancelPayload = {
+    id: alertId,
+    victim: doc.victim || "Caller",
+    reason: doc.reason || "Emergency",
+    status: "cancelled",
+    cancelledAt: now.toISOString(),
+  };
+
+  const notifyWork = async () => {
+    await Promise.all([
+      emitToAuthed("sos:cancel", cancelPayload),
+      ...recipientIds.map((uid) => emitToUser(uid, "sos:cancelled", cancelPayload)),
+      recipientIds.length > 0
+        ? createNotifications(recipientIds, {
+            category: "emergency",
+            title: `SOS Cancelled — ${doc.victim || "Emergency"}`,
+            body: cancelBody,
+            url: `/emergency/${alertId}`,
+            urgent: false,
+            meta: { alertId, cancelled: true },
+          })
+        : Promise.resolve(),
+      recipientIds.length > 0
+        ? sendPushToUsers(recipientIds, {
+            title: `SOS Cancelled — ${doc.victim || "Emergency"}`,
+            body: cancelBody,
+            url: `/emergency/${alertId}`,
+            tag: `sos-${alertId}`,
+            urgent: false,
+          }).catch(() => {})
+        : Promise.resolve(),
+    ]);
+  };
+
+  return { ok: true, id: alertId, doc, recipientIds, notifyWork };
+}
+
+/** Update live GPS coordinates on an active SOS and broadcast to authorized viewers. */
+export async function updateSosLocation(
+  alertId,
+  ownerUserId,
+  { lat, lng, accuracy = null, heading = null, speed = null }
+) {
+  const oid = toObjectId(alertId);
+  if (!oid) return { ok: false, status: 400, error: "Invalid alert id" };
+
+  const { alerts } = await getCollections();
+  const now = new Date();
+  const updated = await alerts.findOneAndUpdate(
+    { _id: oid, userId: ownerUserId, status: "active" },
+    {
+      $set: {
+        lat,
+        lng,
+        accuracy,
+        heading,
+        speed,
+        locationUpdatedAt: now,
+        updatedAt: now,
+      },
+    },
+    { returnDocument: "after" }
+  );
+  const doc = updated?.value ?? updated;
+  if (!doc) {
+    return { ok: false, status: 404, error: "Active SOS alert not found" };
+  }
+
+  const locPayload = {
+    id: alertId,
+    lat,
+    lng,
+    accuracy,
+    heading,
+    speed,
+    locationUpdatedAt: now.toISOString(),
+  };
+
+  const targetIds = new Set();
+  for (const uid of doc.notifiedUserIds || []) {
+    if (uid && uid !== ownerUserId) targetIds.add(String(uid));
+  }
+  for (const r of doc.responders || []) {
+    if (r?.userId && r.userId !== ownerUserId) targetIds.add(String(r.userId));
+  }
+
+  const broadcastWork = async () => {
+    await Promise.all([
+      rememberUserLocation(ownerUserId, lat, lng),
+      doc.stage >= 3 ? emitToAuthed("sos:location", locPayload) : Promise.resolve(),
+      ...[...targetIds].map((uid) => emitToUser(uid, "sos:location", locPayload)),
+    ]);
+  };
+
+  return { ok: true, location: locPayload, broadcastWork };
+}
+
+/** Check if an authenticated user is authorized to view a specific SOS alert. */
+export async function canViewSosAlert(alertDoc, viewerUserId) {
+  if (!alertDoc || !viewerUserId) return false;
+  if (alertDoc.userId === viewerUserId) return true;
+  if (alertDoc.stage >= 3) return true;
+  if (Array.isArray(alertDoc.notifiedUserIds) && alertDoc.notifiedUserIds.includes(viewerUserId)) {
+    return true;
+  }
+  if (
+    Array.isArray(alertDoc.responders) &&
+    alertDoc.responders.some((r) => r?.userId === viewerUserId)
+  ) {
+    return true;
+  }
+  const { careMemberships } = await getCollections();
+  const linked = await careMemberships.findOne({
+    $or: [
+      { ownerUserId: alertDoc.userId, memberUserId: viewerUserId },
+      { ownerUserId: viewerUserId, memberUserId: alertDoc.userId },
+    ],
+  });
+  return Boolean(linked);
 }
 
 export function clearLocalTimers(alertId) {
@@ -456,8 +872,8 @@ function safeEqualStr(a, b) {
   return timingSafeEqual(ba, bb);
 }
 
-/** Verify an incoming request to `/api/internal/sos/escalate` (QStash signature or internal secret). */
-export async function verifyEscalationRequest(request, rawBody) {
+/** Verify an incoming request to internal QStash webhooks (QStash signature or internal secret). */
+export async function verifyEscalationRequest(request, rawBody, expectedPath = "/api/internal/sos/escalate") {
   const cfg = getConfig();
 
   const signature = request.headers.get("upstash-signature");
@@ -469,7 +885,7 @@ export async function verifyEscalationRequest(request, rawBody) {
         devMode: false,
       });
       const expectedUrl = isPublicCallbackUrl(cfg.siteUrl)
-        ? `${cfg.siteUrl.replace(/\/+$/, "")}/api/internal/sos/escalate`
+        ? `${cfg.siteUrl.replace(/\/+$/, "")}${expectedPath}`
         : request.url;
       const valid = await receiver.verify({
         signature,

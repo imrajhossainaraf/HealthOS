@@ -2,6 +2,7 @@ import { after } from "next/server";
 import { requireAuth } from "@/server/auth.js";
 import { getCollections } from "@/server/db.js";
 import { json, parseBody, withHandler } from "@/server/http.js";
+import { createNotifications } from "@/server/notifications.js";
 import { sendPushToUsers } from "@/server/push.js";
 import { emitToUser } from "@/server/realtime.js";
 import {
@@ -107,10 +108,21 @@ export const POST = withHandler(async (request) => {
         })
       ),
       eligibleUserIds.length > 0
+        ? createNotifications(eligibleUserIds, {
+            category: "blood",
+            title: `Urgent ${d.bloodGroup} Blood Needed`,
+            body: `${d.unitsNeeded} unit(s) at ${d.hospitalName} (${d.area})`,
+            url: `/blood/${created.id}`,
+            urgent: true,
+          })
+        : Promise.resolve(),
+      eligibleUserIds.length > 0
         ? sendPushToUsers(eligibleUserIds, {
             title: `Urgent ${d.bloodGroup} Blood Needed`,
             body: `${d.unitsNeeded} unit(s) at ${d.hospitalName} (${d.area})`,
             url: `/blood/${created.id}`,
+            tag: `blood-${created.id}`,
+            urgent: true,
           }).catch(() => {})
         : Promise.resolve(),
     ]);

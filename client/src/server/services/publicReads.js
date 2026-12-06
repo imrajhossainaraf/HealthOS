@@ -3,51 +3,187 @@ import "server-only";
 // SSR pages (eliminates internal HTTP self-fetches on public shareable pages).
 import { createHash } from "node:crypto";
 import { DEFAULT_CARD_PRIVACY, getCollections, toObjectId } from "../db.js";
+import { createNotification } from "../notifications.js";
 import { emitToUser } from "../realtime.js";
 import { sendPushToUser } from "../push.js";
 import { bloodRequestToClient } from "./blood.js";
+import { vitalToClient } from "./vitals.js";
 
 const PROFILE_KEY = "healthos:profile";
 const CONTACTS_KEY = "healthos:emergencyContacts";
+const PRESCRIPTIONS_KEY = "healthos:prescriptions";
+const MED_HISTORY_KEY = "healthos:medHistory";
 
 export function hashIp(ip) {
   if (!ip) return "";
   return createHash("sha256").update(String(ip)).digest("hex").slice(0, 16);
 }
 
-/** Assemble the privacy-filtered public emergency card for a user document. */
-async function buildPublicEmergencyCard(user) {
+function calcAge(dob) {
+  if (!dob) return null;
+  const d = new Date(dob);
+  if (Number.isNaN(d.getTime())) return null;
+  const years = Math.floor((Date.now() - d.getTime()) / (365.25 * 24 * 3600 * 1000));
+  return years >= 0 && years <= 130 ? years : null;
+}
+
+function calcBmi(heightCm, weightKg) {
+  const h = parseFloat(heightCm);
+  const w = parseFloat(weightKg);
+  if (!h || !w || h <= 0 || w <= 0) return null;
+  const val = Math.round((w / (h / 100) ** 2) * 10) / 10;
+  let category = "Normal";
+  if (val < 18.5) category = "Underweight";
+  else if (val >= 30) category = "Obese";
+  else if (val >= 25) category = "Overweight";
+  return { value: val, category };
+}
+
+function sanitizePhoto(raw) {
+  if (typeof raw !== "string" || raw.length > 180_000) return "";
+  if (
+    raw.startsWith("data:image/jpeg;base64,") ||
+    raw.startsWith("data:image/png;base64,") ||
+    raw.startsWith("data:image/webp;base64,")
+  ) {
+    return raw;
+  }
+  return "";
+}
+
+/**
+ * Assemble the comprehensive digital medical identity for a user's QR Health Card
+ * (or unlocked Doctor Portal when `bypassPrivacy: true`).
+ * Sensitive government IDs (`nid`, `guardianNid`), exact street `address`, and private
+ * account credentials are ALWAYS excluded.
+ */
+export async function buildPublicEmergencyCard(user, { bypassPrivacy = false } = {}) {
   const userId = user._id.toString();
   const privacy = { ...DEFAULT_CARD_PRIVACY, ...(user.cardPrivacy || {}) };
-  const { documents } = await getCollections();
-  const [profileDoc, contactsDoc] = await Promise.all([
+  const allow = (key) => bypassPrivacy || Boolean(privacy[key]);
+
+  const { documents, vitals, medicalDocuments } = await getCollections();
+  const [profileDoc, contactsDoc, rxDoc, historyDoc, vitalRows, medDocRows] = await Promise.all([
     documents.findOne({ userId, key: PROFILE_KEY }),
     documents.findOne({ userId, key: CONTACTS_KEY }),
+    documents.findOne({ userId, key: PRESCRIPTIONS_KEY }),
+    documents.findOne({ userId, key: MED_HISTORY_KEY }),
+    vitals.find({ userId }).sort({ recordedAt: -1 }).limit(20).toArray(),
+    medicalDocuments
+      .find({ userId }, { projection: { fileDataUrl: 0 } })
+      .sort({ createdAt: -1 })
+      .limit(25)
+      .toArray(),
   ]);
+
   const p = profileDoc?.value || {};
   const list = Array.isArray(contactsDoc?.value) ? contactsDoc.value : [];
+  const rawRx = Array.isArray(rxDoc?.value) ? rxDoc.value : [];
+  const rawHistory = Array.isArray(historyDoc?.value) ? historyDoc.value : [];
+
+  const formattedVitals = allow("showVitals") ? vitalRows.map(vitalToClient) : [];
+  const latestVitals = {};
+  for (const v of formattedVitals) {
+    if (!latestVitals[v.type]) latestVitals[v.type] = v;
+  }
+
+  const prescriptions = allow("showPrescriptions")
+    ? rawRx.slice(0, 30).map((rx) => ({
+        id: rx.id || "",
+        title: rx.title || "Prescription",
+        diagnosis: rx.diagnosis || "",
+        date: rx.date || "",
+        followUpDate: rx.followUpDate || "",
+        notes: rx.notes || "",
+        source: rx.source || "patient",
+        locked: Boolean(rx.locked || rx.source === "doctor_portal"),
+        prescribedBy: rx.prescribedBy || null,
+        medicines: Array.isArray(rx.medicines)
+          ? rx.medicines.map((m) => ({
+              id: m.id || "",
+              name: m.name || "",
+              dose: m.dose || "",
+              when: m.when || "",
+              meal: m.meal || "",
+              duration: m.duration || "",
+              time: m.time || "",
+              times: Array.isArray(m.times) ? m.times : m.time ? [m.time] : [],
+            }))
+          : [],
+        createdAt: rx.createdAt || null,
+      }))
+    : [];
+
+  const medHistory = allow("showMedHistory")
+    ? rawHistory.slice(0, 30).map((h) => ({
+        id: h.id || "",
+        date: h.date || "",
+        problems: h.problems || "",
+        solutions: h.solutions || "",
+        doctor: h.doctor || "",
+        createdAt: h.createdAt || null,
+      }))
+    : [];
+
+  const docs = allow("showDocuments")
+    ? medDocRows.map((d) => ({
+        id: d._id?.toString(),
+        title: d.title || "Medical Document",
+        category: d.category || "Other",
+        date: d.date || "",
+        provider: d.provider || "",
+        summary: d.summary || "",
+        fileName: d.fileName || "",
+        mimeType: d.mimeType || "",
+        hasFile: Boolean(d.hasFile),
+        createdAt:
+          d.createdAt instanceof Date ? d.createdAt.toISOString() : d.createdAt || null,
+      }))
+    : [];
+
+  const age = allow("showPersonalInfo") ? calcAge(p.dob) : null;
+  const bmi = allow("showPersonalInfo") ? calcBmi(p.heightCm, p.weightKg) : null;
 
   return {
-    name: privacy.showName ? p.name || user.name || "" : "HealthOS Member",
-    bloodGroup: privacy.showBloodGroup ? p.bloodGroup || "" : "",
+    name: allow("showName") ? p.name || user.name || "" : "HealthORE Member",
+    photoDataUrl: allow("showPhoto") ? sanitizePhoto(p.photoDataUrl) : "",
+    age,
+    gender: allow("showPersonalInfo") ? p.gender || "" : "",
+    phone: allow("showPersonalInfo") ? p.phone || user.phone || "" : "",
+    heightCm: allow("showPersonalInfo") ? p.heightCm || "" : "",
+    weightKg: allow("showPersonalInfo") ? p.weightKg || "" : "",
+    bmi,
+    bloodGroup: allow("showBloodGroup") ? p.bloodGroup || "" : "",
     area: p.area || p.city || "",
-    allergies: privacy.showAllergies && Array.isArray(p.allergies) ? p.allergies : [],
-    conditions: privacy.showConditions && Array.isArray(p.conditions) ? p.conditions : [],
-    medications: privacy.showMedications && Array.isArray(p.medications) ? p.medications : [],
+    allergies: allow("showAllergies") && Array.isArray(p.allergies) ? p.allergies : [],
+    criticalWarnings:
+      allow("showWarnings") && Array.isArray(p.criticalWarnings) ? p.criticalWarnings : [],
+    conditions: allow("showConditions") && Array.isArray(p.conditions) ? p.conditions : [],
+    medications: allow("showMedications") && Array.isArray(p.medications) ? p.medications : [],
+    vaccinations: allow("showMedHistory") && Array.isArray(p.vaccinations) ? p.vaccinations : [],
+    familyHistory: allow("showMedHistory") ? p.familyHistory || "" : "",
+    prescriptions,
+    medHistory,
+    vitals: formattedVitals,
+    latestVitals,
+    medicalDocuments: docs,
     guardian:
-      privacy.showGuardianPhone && (p.guardianName || p.guardianPhone)
+      allow("showGuardianPhone") && (p.guardianName || p.guardianPhone)
         ? {
             name: p.guardianName || "",
             phone: p.guardianPhone || "",
           }
         : null,
-    contacts: privacy.showContacts
+    contacts: allow("showContacts")
       ? list.map((c) => ({
           name: c.name || "",
           relation: c.relation || "",
           phone: c.phone || "",
         }))
       : [],
+    hasDoctorPortal: Boolean(
+      user.doctorAccessPasswordHash && user.doctorPortalEnabled !== false
+    ),
     updatedAt: p.updatedAt || null,
   };
 }
@@ -94,10 +230,19 @@ export async function recordCardScanAndNotify(userId, ip, notifyOnScan = true) {
   if (notifyOnScan) {
     await Promise.all([
       emitToUser(userId, "card:scanned", { scannedAt: new Date().toISOString() }),
+      createNotification(userId, {
+        category: "security",
+        title: "Health ID QR Scanned",
+        body: "Someone just viewed your public digital medical identity card.",
+        url: "/profile",
+        urgent: false,
+      }),
       sendPushToUser(userId, {
         title: "Health ID Scanned",
         body: "Your public emergency Health ID QR card was just viewed.",
         url: "/profile",
+        tag: `card-scan-${userId}`,
+        urgent: false,
       }).catch(() => {}),
     ]);
   }

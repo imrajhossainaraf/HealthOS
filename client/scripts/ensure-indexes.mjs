@@ -61,6 +61,12 @@ export async function ensureIndexes(db) {
     db.collection("organizations").createIndex({ slug: 1 }, { unique: true }),
     db.collection("volunteerPresence").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     db.collection("volunteerPresence").createIndex({ location: "2dsphere" }),
+    db.collection("medicalDocuments").createIndex({ userId: 1, createdAt: -1 }),
+    db.collection("notifications").createIndex({ userId: 1, createdAt: -1 }),
+    db.collection("notifications").createIndex({ userId: 1, readAt: 1 }),
+    db.collection("notifications").createIndex({ createdAt: 1 }, { expireAfterSeconds: 30 * 86400 }),
+    db.collection("medicineReminders").createIndex({ userId: 1, medicineKey: 1 }, { unique: true }),
+    db.collection("medicineReminders").createIndex({ enabled: 1, nextFireAt: 1 }),
   ]);
 
   // Self-heal: drop empty phone strings so sparse unique index ignores them.

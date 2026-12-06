@@ -2,6 +2,7 @@ import { after } from "next/server";
 import { requireAuth } from "@/server/auth.js";
 import { getCollections } from "@/server/db.js";
 import { json, parseBody, withHandler } from "@/server/http.js";
+import { createNotifications } from "@/server/notifications.js";
 import { sendPushToUsers } from "@/server/push.js";
 import { emitToUser } from "@/server/realtime.js";
 import { checkInSchema } from "@/server/validation.js";
@@ -53,10 +54,27 @@ export const POST = withHandler(async (request) => {
         })
       ),
       peerIds.length > 0
-        ? sendPushToUsers(peerIds, {
-            title: `Care Circle: ${senderName}`,
+        ? createNotifications(peerIds, {
+            category: "family",
+            title:
+              status === "need_help"
+                ? `Urgent Care Circle: ${senderName}`
+                : `Care Circle: ${senderName}`,
             body: `${senderName} ${label}${note ? ` — "${note}"` : ""}`,
             url: "/family",
+            urgent: status === "need_help",
+          })
+        : Promise.resolve(),
+      peerIds.length > 0
+        ? sendPushToUsers(peerIds, {
+            title:
+              status === "need_help"
+                ? `Urgent Care Circle: ${senderName}`
+                : `Care Circle: ${senderName}`,
+            body: `${senderName} ${label}${note ? ` — "${note}"` : ""}`,
+            url: "/family",
+            tag: `care-checkin-${senderId}`,
+            urgent: status === "need_help",
           }).catch(() => {})
         : Promise.resolve(),
     ]);

@@ -14,6 +14,7 @@ import { SpecularTopLine, StatusBadge } from "@/components/ui/WorkspacePrimitive
 export default function HealthCard({ profile = {}, contacts = [], publicCardToken = null }) {
   const {
     name,
+    photoDataUrl,
     bloodGroup,
     dob,
     gender,
@@ -24,10 +25,12 @@ export default function HealthCard({ profile = {}, contacts = [], publicCardToke
     guardianPhone,
     guardianNid,
     allergies: rawAllergies,
+    criticalWarnings: rawWarnings,
     conditions: rawConditions,
     medications: rawMedications,
   } = profile || {};
   const allergies = Array.isArray(rawAllergies) ? rawAllergies : [];
+  const criticalWarnings = Array.isArray(rawWarnings) ? rawWarnings : [];
   const conditions = Array.isArray(rawConditions) ? rawConditions : [];
   const medications = Array.isArray(rawMedications) ? rawMedications : [];
   const safeContacts = Array.isArray(contacts) ? contacts : [];
@@ -126,20 +129,30 @@ export default function HealthCard({ profile = {}, contacts = [], publicCardToke
       // Ignore QR canvas fallback errors.
     }
 
-    // Allergies & Conditions
+    // Allergies, Critical Warnings & Conditions
     let y = 740;
     ctx.fillStyle = "#e11d48";
     ctx.font = "bold 26px sans-serif";
     ctx.fillText("ALLERGIES", 80, y);
     ctx.fillStyle = "#0a0d14";
-    ctx.font = "bold 36px sans-serif";
+    ctx.font = "bold 34px sans-serif";
     ctx.fillText(
-      (allergies.length ? allergies.join(", ") : "None recorded").slice(0, 36),
+      (allergies.length ? allergies.join(", ") : "None recorded").slice(0, 32),
       80,
-      y + 48
+      y + 46
     );
 
-    y += 140;
+    if (criticalWarnings.length > 0) {
+      y += 120;
+      ctx.fillStyle = "#b45309";
+      ctx.font = "bold 26px sans-serif";
+      ctx.fillText("CRITICAL WARNINGS", 80, y);
+      ctx.fillStyle = "#78350f";
+      ctx.font = "bold 32px sans-serif";
+      ctx.fillText(criticalWarnings.join(" · ").slice(0, 44), 80, y + 44);
+    }
+
+    y += 130;
     ctx.fillStyle = "#475569";
     ctx.font = "bold 26px sans-serif";
     ctx.fillText("CHRONIC CONDITIONS", 80, y);
@@ -148,11 +161,11 @@ export default function HealthCard({ profile = {}, contacts = [], publicCardToke
     ctx.fillText(
       (conditions.length ? conditions.join(", ") : "None recorded").slice(0, 44),
       80,
-      y + 48
+      y + 46
     );
 
     // Emergency Contacts
-    y += 150;
+    y += 135;
     ctx.fillStyle = "#0b7d73";
     ctx.font = "bold 28px sans-serif";
     ctx.fillText("EMERGENCY CONTACTS (IN CASE OF EMERGENCY)", 80, y);
@@ -217,16 +230,26 @@ export default function HealthCard({ profile = {}, contacts = [], publicCardToke
           </StatusBadge>
         </div>
 
-        {/* Identity + Blood Group + QR */}
+        {/* Identity + Photo + Blood Group + QR */}
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h3 className="truncate font-landing-headline text-[19px] font-semibold tracking-[-0.025em] text-zinc-950 dark:text-white">
-              {name || "Unnamed Member"}
-            </h3>
-            <p className="mt-0.5 text-[12.5px] text-zinc-500 dark:text-zinc-400">
-              {[gender, age != null ? `${age} yrs` : null].filter(Boolean).join(" · ") ||
-                "Complete your profile details"}
-            </p>
+          <div className="flex min-w-0 items-center gap-3">
+            {photoDataUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={photoDataUrl}
+                alt={name || "Member"}
+                className="h-12 w-12 shrink-0 rounded-xl border border-black/10 object-cover dark:border-white/15"
+              />
+            )}
+            <div className="min-w-0">
+              <h3 className="truncate font-landing-headline text-[19px] font-semibold tracking-[-0.025em] text-zinc-950 dark:text-white">
+                {name || "Unnamed Member"}
+              </h3>
+              <p className="mt-0.5 text-[12.5px] text-zinc-500 dark:text-zinc-400">
+                {[gender, age != null ? `${age} yrs` : null].filter(Boolean).join(" · ") ||
+                  "Complete your profile details"}
+              </p>
+            </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-2.5">
@@ -249,6 +272,18 @@ export default function HealthCard({ profile = {}, contacts = [], publicCardToke
             </div>
           </div>
         </div>
+
+        {/* Critical Medical Warnings */}
+        {criticalWarnings.length > 0 && (
+          <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/[0.09] px-3 py-2">
+            <span className="block text-[10.5px] font-bold uppercase tracking-wide text-amber-800 dark:text-amber-300">
+              Critical Medical Warnings
+            </span>
+            <span className="mt-0.5 block text-[12.5px] font-semibold text-amber-950 dark:text-amber-100">
+              {criticalWarnings.join(" · ")}
+            </span>
+          </div>
+        )}
 
         {/* Allergies & Privacy Tiles */}
         <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">

@@ -20,6 +20,7 @@ function isPublicPath(pathname) {
     pathname === "/terms" ||
     pathname.startsWith("/u/") ||
     pathname.startsWith("/p/") ||
+    pathname.startsWith("/doctor/") ||
     pathname.startsWith("/summary/") ||
     pathname.startsWith("/invite/") ||
     pathname.startsWith("/blood/")
@@ -38,9 +39,13 @@ export default function AuthGate({ children }) {
 
   useEffect(() => {
     if (status === "guest" && !allowed) {
-      router.replace("/");
+      const search = typeof window !== "undefined" ? window.location.search : "";
+      const next = `${pathname || ""}${search}`;
+      router.replace(
+        next && next !== "/" ? `/login?next=${encodeURIComponent(next)}` : "/"
+      );
     }
-  }, [status, allowed, router]);
+  }, [status, allowed, pathname, router]);
 
   if (allowed) return children;
   if (status === "authed") return children;

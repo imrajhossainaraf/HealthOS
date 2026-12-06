@@ -9,7 +9,16 @@ const { normalizePhone } = await import("../src/server/phone.js");
 const { getUserEntitlements } = await import("../src/server/entitlements.js");
 const { checkClinicalSafety, scanPrescription } = await import("../src/server/ai.js");
 const { normalizeGooglePlacesResponse, mergeAndDedupePlaces } = await import("../src/server/places.js");
-const { rxScanSchema, sosActivateSchema, volunteerPresenceSchema } = await import("../src/server/validation.js");
+const { isValidPushSubscription } = await import("../src/server/push.js");
+const { computeNextFireDate, extractMedicineTimes } = await import("../src/server/reminders.js");
+const { googleMapsPinUrl, googleMapsDirectionsUrl, googleMapsEmbedUrl } = await import("../src/lib/maps.js");
+const {
+  doctorPrescriptionSchema,
+  rxScanSchema,
+  sosActivateSchema,
+  sosLocationUpdateSchema,
+  volunteerPresenceSchema,
+} = await import("../src/server/validation.js");
 
 test("unit: E.164 international phone normalization", () => {
   assert.equal(normalizePhone("01730-324865"), "+8801730324865");
@@ -108,4 +117,62 @@ test("unit: validation schemas enforce Vercel Rx size cap and volunteer GPS rule
   assert.equal(volunteerPresenceSchema.safeParse({ online: true, lat: 23.8, lng: 90.4 }).success, true);
   assert.equal(volunteerPresenceSchema.safeParse({ online: false }).success, true);
   assert.equal(sosActivateSchema.safeParse({ reason: "Medical emergency", radiusKm: 5 }).success, true);
+});
+
+test("unit: Web Push subscription validator requires endpoint + encryption keys", () => {
+  assert.equal(isValidPushSubscription(null), false);
+  assert.equal(isValidPushSubscription({ endpoint: "https://fcm.googleapis.com/fcm/send/abc" }), false);
+  assert.equal(
+    isValidPushSubscription({
+      endpoint: "javascript:alert(1)",
+      keys: { p256dh: "k1", auth: "k2" },
+    }),
+    false
+  );
+  assert.equal(
+    isValidPushSubscription({
+      endpoint: "https://fcm.googleapis.com/fcm/send/abc",
+      keys: { p256dh: "BKey123", auth: "AuthSecret456" },
+    }),
+    true
+  );
+});
+
+test("unit: Google Maps URL builders (zero OpenStreetMap) & SOS location schema", () => {
+  assert.match(googleMapsPinUrl(23.8103, 90.4125), /^https:\/\/www\.google\.com\/maps\/search\//);
+  assert.match(googleMapsDirectionsUrl(23.8103, 90.4125), /^https:\/\/www\.google\.com\/maps\/dir\//);
+  assert.match(googleMapsEmbedUrl(23.8103, 90.4125, 16), /^https:\/\/maps\.google\.com\/maps\?/);
+  assert.equal(googleMapsPinUrl(null, null), null);
+  assert.equal(sosLocationUpdateSchema.safeParse({ lat: 23.81, lng: 90.41, accuracy: 12 }).success, true);
+  assert.equal(sosLocationUpdateSchema.safeParse({ lat: 200, lng: 90.41 }).success, false);
+});
+
+test("unit: timezone-aware medicine reminder next-fire calculator & doctor Rx validation", () => {
+  const base = new Date("2026-12-05T02:00:00Z"); // 08:00 Asia/Dhaka (+06:00)
+  const laterToday = computeNextFireDate("09:30", "Asia/Dhaka", base);
+  assert.equal(laterToday.dateKey, "2026-12-05");
+  assert.equal(laterToday.slot, "09:30");
+  assert.equal(laterToday.fireAt.toISOString(), "2026-12-05T03:30:00.000Z");
+
+  const nextDay = computeNextFireDate("07:00", "Asia/Dhaka", base);
+  assert.equal(nextDay.dateKey, "2026-12-06");
+  assert.equal(nextDay.fireAt.toISOString(), "2026-12-06T01:00:00.000Z");
+
+  assert.deepEqual(
+    extractMedicineTimes({ time: "08:00", times: ["20:00", "08:00", "invalid"] }),
+    ["08:00", "20:00"]
+  );
+
+  assert.equal(
+    doctorPrescriptionSchema.safeParse({
+      title: "Fever Consult",
+      diagnosis: "Viral fever",
+      medicines: [{ name: "Napa", dose: "500mg", time: "08:00" }],
+    }).success,
+    true
+  );
+  assert.equal(
+    doctorPrescriptionSchema.safeParse({ title: "Empty", medicines: [] }).success,
+    false
+  );
 });

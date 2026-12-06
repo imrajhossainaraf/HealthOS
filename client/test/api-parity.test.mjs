@@ -300,8 +300,8 @@ test("4. Public QR card hides sensitive PII, enforces cardPrivacy, rotates token
   assert.equal(card1.json.card.name, "Card Owner");
   assert.equal(card1.json.card.bloodGroup, "O+");
   assert.deepEqual(card1.json.card.allergies, ["Penicillin"]);
-  assert.deepEqual(card1.json.card.conditions, []);
-  assert.deepEqual(card1.json.card.medications, []);
+  assert.deepEqual(card1.json.card.conditions, ["Asthma"]);
+  assert.deepEqual(card1.json.card.medications, ["Salbutamol"]);
   assert.equal(card1.json.card.nid, undefined);
   assert.equal(card1.json.card.address, undefined);
   assert.equal(card1.json.card.dob, undefined);
@@ -317,13 +317,13 @@ test("4. Public QR card hides sensitive PII, enforces cardPrivacy, rotates token
   const upd = await api("/api/users/me/card-privacy", {
     method: "PUT",
     token,
-    body: { showConditions: true, showBloodGroup: false },
+    body: { showConditions: false, showBloodGroup: false },
   });
   assert.equal(upd.status, 200);
 
   const card2 = await api(`/api/users/card/${publicCardToken}`);
   assert.equal(card2.status, 200);
-  assert.deepEqual(card2.json.card.conditions, ["Asthma"]);
+  assert.deepEqual(card2.json.card.conditions, []);
   assert.equal(card2.json.card.bloodGroup, "");
 
   const rot = await api("/api/users/me/rotate-tokens", {
@@ -454,16 +454,32 @@ test("7 & 8. Serverless SOS lifecycle: auth, cancel stops escalation, Stage 1->2
   });
   assert.equal(nonOwnerCancel.status, 404);
 
+  // Creator cannot respond to their own SOS (403)
+  const selfRespond = await api(`/api/alerts/sos/${alert1Id}/respond`, {
+    method: "POST",
+    token: victimToken,
+  });
+  assert.equal(selfRespond.status, 403);
+
   const ownerCancel = await api(`/api/alerts/sos/${alert1Id}`, {
     method: "DELETE",
     token: victimToken,
   });
   assert.equal(ownerCancel.status, 200);
+  assert.equal(ownerCancel.json.status, "cancelled");
 
-  // Wait past Stage 3 delay to confirm deleted alert does not reappear
+  // Cancelled alert rejects responses (409) and remains status="cancelled"
+  const cancelledRespond = await api(`/api/alerts/sos/${alert1Id}/respond`, {
+    method: "POST",
+    token: responderToken,
+  });
+  assert.equal(cancelledRespond.status, 409);
+
+  // Wait past Stage 3 delay to confirm cancelled alert does not escalate
   await new Promise((r) => setTimeout(r, 450));
   const { alerts } = await getCollections();
-  assert.equal(await alerts.findOne({ userId: victim.id }), null);
+  const alert1Doc = await alerts.findOne({ userId: victim.id });
+  assert.equal(alert1Doc?.status, "cancelled");
 
   // Activate SOS #2 and let local escalation advance 1 -> 2 -> 3
   const sos2 = await api("/api/alerts/sos", {
@@ -991,4 +1007,155 @@ test("26. Public SSR pages (/u, /summary, /blood, /invite, /p) render complete s
   const pHtml = await pRes.text();
   assert.match(pHtml, /SSR Patient/);
   assert.match(pHtml, /Confirm &amp; Notify Emergency Contacts/);
+});
+
+test("27. PWA manifest, SW headers, and Web Push subscribe/test validation", async () => {
+  const manifestRes = await fetch(`${baseUrl}/manifest.json`);
+  assert.equal(manifestRes.status, 200);
+  const manifest = await manifestRes.json();
+  assert.equal(manifest.display, "standalone");
+  assert.equal(manifest.start_url, "/dashboard");
+  assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 2);
+
+  const swRes = await fetch(`${baseUrl}/sw.js`);
+  assert.equal(swRes.status, 200);
+  assert.match(swRes.headers.get("cache-control") || "", /no-cache/i);
+  const swText = await swRes.text();
+  assert.match(swText, /showNotification/);
+
+  const { token } = await createVerifiedUser({
+    email: "pwa-push@example.com",
+    name: "PWA Tester",
+  });
+
+  // Reject subscription missing encryption keys
+  const badSub = await api("/api/push/subscribe", {
+    method: "POST",
+    token,
+    body: { subscription: { endpoint: "https://fcm.googleapis.com/fcm/send/missing-keys" } },
+  });
+  assert.equal(badSub.status, 400);
+
+  // Accept valid push subscription
+  const goodSub = await api("/api/push/subscribe", {
+    method: "POST",
+    token,
+    body: {
+      subscription: {
+        endpoint: "https://fcm.googleapis.com/fcm/send/test-device-1",
+        keys: { p256dh: "BTestP256dhKeyValue", auth: "TestAuthSecretValue" },
+      },
+    },
+  });
+  assert.equal(goodSub.status, 200);
+  assert.equal(goodSub.json.ok, true);
+  assert.equal(goodSub.json.isNew, true);
+
+  // Unsubscribe removes device cleanly
+  const unsub = await api("/api/push/unsubscribe", {
+    method: "POST",
+    token,
+    body: { endpoint: "https://fcm.googleapis.com/fcm/send/test-device-1" },
+  });
+  assert.equal(unsub.status, 200);
+});
+
+test("28. Doctor Direct Connection Portal (accountless auth, append-only Rx, forbid edit/delete) & Notification Center", async () => {
+  const { token: patientToken } = await createVerifiedUser({
+    email: "doctor-portal-patient@example.com",
+    name: "Portal Patient",
+  });
+
+  const meta = await api("/api/users/me/card-meta", { token: patientToken });
+  const cardToken = meta.json.publicCardToken;
+
+  // Patient configures Doctor Access Password
+  const setPw = await api("/api/users/me/doctor-access", {
+    method: "PUT",
+    token: patientToken,
+    body: { password: "ExactDocPass2026", enabled: true },
+  });
+  assert.equal(setPw.status, 200);
+  assert.equal(setPw.json.enabled, true);
+
+  // Wrong doctor password rejected (401)
+  const badAuth = await api(`/api/doctor/${cardToken}/auth`, {
+    method: "POST",
+    body: { password: "WrongPassword", doctorName: "Dr. Wrong" },
+  });
+  assert.equal(badAuth.status, 401);
+
+  // Exact password grants scoped HttpOnly doctor session cookie
+  const goodAuth = await api(`/api/doctor/${cardToken}/auth`, {
+    method: "POST",
+    body: {
+      password: "ExactDocPass2026",
+      doctorName: "Dr. Farhana Rahman",
+      doctorRegNo: "BMDC-9981",
+      doctorClinic: "Dhaka Care Clinic",
+    },
+  });
+  assert.equal(goodAuth.status, 200);
+  const docCookie = goodAuth.setCookie
+    .find((c) => c.startsWith("healthos_doctor_session="))
+    ?.split(";")[0];
+  assert.ok(docCookie);
+
+  // Doctor reads full patient clinical records
+  const recs = await api(`/api/doctor/${cardToken}/records`, { cookie: docCookie });
+  assert.equal(recs.status, 200);
+  assert.equal(recs.json.permissions.writeNewPrescriptions, true);
+  assert.equal(recs.json.permissions.modifyExistingPrescriptions, false);
+  assert.equal(recs.json.permissions.deletePatientRecords, false);
+
+  // Doctor writes new prescription (saved directly to patient's record & visible on QR card)
+  const rxRes = await api(`/api/doctor/${cardToken}/prescriptions`, {
+    method: "POST",
+    cookie: docCookie,
+    body: {
+      title: "Viral Fever Rx",
+      diagnosis: "Acute viral fever",
+      medicines: [{ name: "Napa", dose: "500mg", when: "1+0+1", meal: "After meal", time: "08:00" }],
+      notes: "Hydrate well",
+    },
+  });
+  assert.equal(rxRes.status, 201);
+  assert.equal(rxRes.json.prescription.source, "doctor_portal");
+
+  // Modify & delete forbidden (403)
+  assert.equal(
+    (await api(`/api/doctor/${cardToken}/prescriptions`, { method: "PUT", cookie: docCookie })).status,
+    403
+  );
+  assert.equal(
+    (await api(`/api/doctor/${cardToken}/prescriptions`, { method: "DELETE", cookie: docCookie })).status,
+    403
+  );
+
+  // Immediately visible on public QR card
+  const qrCard = await api(`/api/users/card/${cardToken}`);
+  assert.equal(qrCard.status, 200);
+  assert.ok(qrCard.json.card.prescriptions.some((p) => p.title === "Viral Fever Rx"));
+
+  // Patient Navbar Notifications received doctor access + new prescription entries
+  await new Promise((r) => setTimeout(r, 150));
+  const notifs = await api("/api/notifications", { token: patientToken });
+  assert.equal(notifs.status, 200);
+  assert.ok(notifs.json.unreadCount >= 1);
+  const markAll = await api("/api/notifications", {
+    method: "PATCH",
+    token: patientToken,
+    body: { markAllRead: true },
+  });
+  assert.equal(markAll.status, 200);
+  assert.equal(markAll.json.unreadCount, 0);
+
+  // Revoking doctor sessions immediately invalidates the old doctor cookie
+  await api("/api/users/me/doctor-access", {
+    method: "PUT",
+    token: patientToken,
+    body: { revokeSessions: true },
+  });
+  const revoked = await api(`/api/doctor/${cardToken}/records`, { cookie: docCookie });
+  assert.equal(revoked.status, 401);
 });

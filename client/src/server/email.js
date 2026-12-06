@@ -3,6 +3,7 @@ import "server-only";
 // is set), SMTP when SMTP_USER+SMTP_PASS are set, or a dev JSON transport that
 // logs messages to the console. Lazy-initialized so env vars are read at runtime.
 import nodemailer from "nodemailer";
+import { getConfig } from "./config.js";
 
 const globalMail =
   globalThis.__healthosMail || (globalThis.__healthosMail = { transport: null, key: "" });
@@ -243,13 +244,24 @@ export async function sendPrescriptionEmail(to, prescription = {}, { patientName
 }
 
 export async function sendSosEmail(to, alert, { relationship = "contact" } = {}) {
+  const { siteUrl } = getConfig();
   const where =
     alert.area ||
     (alert.lat != null ? `${alert.lat.toFixed(4)}, ${alert.lng.toFixed(4)}` : "Location not shared");
   const mapLink =
     alert.lat != null
-      ? `https://www.openstreetmap.org/?mlat=${alert.lat}&mlon=${alert.lng}#map=16/${alert.lat}/${alert.lng}`
+      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${alert.lat},${alert.lng}`)}`
       : null;
+  const detailsLink = alert.id ? `${siteUrl}/emergency/${encodeURIComponent(alert.id)}` : null;
+  const snap = alert.medicalSnapshot || null;
+  const bloodGroup = snap?.medical?.bloodGroup || "";
+  const allergies = Array.isArray(snap?.medical?.allergies) ? snap.medical.allergies.join(", ") : "";
+  const warnings = Array.isArray(snap?.safety?.criticalWarnings)
+    ? snap.safety.criticalWarnings.join(", ")
+    : "";
+  const conditions = Array.isArray(snap?.medicalHistory?.conditions)
+    ? snap.medicalHistory.conditions.join(", ")
+    : "";
   const when = alert.createdAt
     ? new Date(alert.createdAt).toLocaleString("en-GB", {
         timeZone: "Asia/Dhaka",
@@ -274,14 +286,23 @@ export async function sendSosEmail(to, alert, { relationship = "contact" } = {})
       ${row("Reason", esc(alert.reason))}
       ${row("Location", esc(where))}
       ${when ? row("Triggered", esc(when)) : ""}
+      ${bloodGroup ? row("Blood Group", esc(bloodGroup)) : ""}
+      ${allergies ? row("Allergies", esc(allergies)) : ""}
+      ${warnings ? row("Critical Warnings", esc(warnings)) : ""}
+      ${conditions ? row("Conditions", esc(conditions)) : ""}
     </table>
-    ${
-      mapLink
-        ? `<div style="text-align:center;margin:0 0 22px;">
-            <a href="${mapLink}" style="display:inline-block;background:#0d9488;color:#ffffff;font-size:14px;font-weight:600;text-decoration:none;padding:13px 28px;border-radius:10px;">📍 Open location on map</a>
-          </div>`
-        : ""
-    }
+    <div style="text-align:center;margin:0 0 22px;">
+      ${
+        mapLink
+          ? `<a href="${mapLink}" style="display:inline-block;background:#0d9488;color:#ffffff;font-size:14px;font-weight:600;text-decoration:none;padding:12px 22px;border-radius:10px;margin:4px;">📍 Open in Google Maps</a>`
+          : ""
+      }
+      ${
+        detailsLink
+          ? `<a href="${detailsLink}" style="display:inline-block;background:#e11d48;color:#ffffff;font-size:14px;font-weight:600;text-decoration:none;padding:12px 22px;border-radius:10px;margin:4px;">View Live SOS & Medical Info</a>`
+          : ""
+      }
+    </div>
     <div style="background:#fff1f2;border:1px solid #fecdd3;border-radius:12px;padding:14px 16px;">
       <p style="margin:0;font-size:13px;line-height:1.6;color:#9f1239;">
         Please reach out to them immediately. If this is life-threatening, call the national emergency line
@@ -294,8 +315,8 @@ export async function sendSosEmail(to, alert, { relationship = "contact" } = {})
     subject: `🚨 Emergency alert: ${alert.victim} needs help`,
     text: `${alert.victim} triggered a HealthOS emergency SOS.
 Reason: ${alert.reason}
-Location: ${where}${when ? `\nTriggered: ${when}` : ""}
-${mapLink ? `Map: ${mapLink}\n` : ""}You are receiving this as their ${relationship}. Please reach out, or call local emergency services (999).`,
+Location: ${where}${when ? `\nTriggered: ${when}` : ""}${bloodGroup ? `\nBlood Group: ${bloodGroup}` : ""}${allergies ? `\nAllergies: ${allergies}` : ""}${warnings ? `\nCritical Warnings: ${warnings}` : ""}
+${mapLink ? `Google Maps: ${mapLink}\n` : ""}${detailsLink ? `Live SOS Details: ${detailsLink}\n` : ""}You are receiving this as their ${relationship}. Please reach out, or call local emergency services (999).`,
     html: renderEmailLayout({
       accent: "#e11d48",
       preheader: `${alert.victim} triggered an emergency SOS — ${where}`,

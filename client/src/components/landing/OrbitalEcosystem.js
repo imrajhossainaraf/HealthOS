@@ -104,7 +104,7 @@ const MODULES = [
     title: "Real-Time Hospitals & 24h Pharmacies",
     count: "4 core safeguards",
     summary:
-      "Locate open trauma ERs, diagnostic clinics, and 24-hour medical stores nearby using live Google Places with automatic OpenStreetMap fallback.",
+      "Locate open trauma ERs, diagnostic clinics, and 24-hour medical stores nearby using live Google Places and Google Maps turn-by-turn directions.",
     chips: ["Open Now Filter", "Trauma ERs", "24h Pharmacies", "Turn-by-Turn Maps"],
     href: "/login",
     cta: "Explore Care Finder",

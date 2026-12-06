@@ -32,6 +32,11 @@ export const metadata = {
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
   manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    title: SITE_NAME,
+    statusBarStyle: "default",
+  },
   category: "health",
   keywords: [
     SITE_NAME,
@@ -85,6 +90,7 @@ export const viewport = {
   ],
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
 };
 
 // Runs before first paint so the saved / system theme never flashes the wrong colors.

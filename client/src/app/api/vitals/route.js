@@ -2,6 +2,7 @@ import { after } from "next/server";
 import { requireAuth } from "@/server/auth.js";
 import { getCollections } from "@/server/db.js";
 import { json, parseBody, withHandler } from "@/server/http.js";
+import { createNotifications } from "@/server/notifications.js";
 import { sendPushToUsers } from "@/server/push.js";
 import { emitToUser } from "@/server/realtime.js";
 import { classifyVital, defaultUnit, vitalToClient } from "@/server/services/vitals.js";
@@ -90,10 +91,21 @@ export const POST = withHandler(async (request) => {
           emitToUser(peerId, "vital:alert", { vital: saved, memberName })
         ),
         peerIds.length > 0
+          ? createNotifications(peerIds, {
+              category: "vital",
+              title: `Urgent Vital Alert: ${auth.userDoc?.name || "Family member"}`,
+              body: riskReason || "A high-risk vital reading was just logged.",
+              url: "/family",
+              urgent: true,
+            })
+          : Promise.resolve(),
+        peerIds.length > 0
           ? sendPushToUsers(peerIds, {
               title: `Urgent Vital Alert: ${auth.userDoc?.name || "Family member"}`,
               body: riskReason || "A high-risk vital reading was just logged.",
               url: "/family",
+              tag: `vital-alert-${uid}`,
+              urgent: true,
             }).catch(() => {})
           : Promise.resolve(),
       ]);

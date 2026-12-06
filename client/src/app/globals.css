@@ -387,26 +387,6 @@ html.dark select option {
   color: #f4f4f5;
 }
 
-/* Obsidian Dark Mode map tiles (markers and popups stay un-inverted in sibling panes) */
-html.dark .leaflet-container {
-  background: #0b0d14;
-}
-html.dark .leaflet-tile-pane {
-  filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.92) saturate(0.82);
-}
-html.dark .leaflet-control-zoom a {
-  background-color: rgba(14, 16, 23, 0.92) !important;
-  color: #f4f4f5 !important;
-  border-color: rgba(255, 255, 255, 0.14) !important;
-}
-html.dark .leaflet-control-attribution {
-  background: rgba(10, 11, 16, 0.78) !important;
-  color: #a1a1aa !important;
-}
-html.dark .leaflet-control-attribution a {
-  color: #60a5fa !important;
-}
-
 /* ---------- Hero Banner Gradient Glow (Clearly Visible in Light & Dark) ---------- */
 .hero-banner-glow {
   background:

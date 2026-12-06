@@ -96,6 +96,12 @@ export const userApi = {
   updateCardPrivacy: (cardPrivacy) => apiFetch("/api/users/me/card-privacy", { method: "PUT", body: cardPrivacy }),
   rotateTokens: (target = "both") => apiFetch("/api/users/me/rotate-tokens", { method: "POST", body: { target } }),
   updateLocation: ({ lat, lng }) => apiFetch("/api/users/location", { method: "POST", body: { lat, lng } }),
+  updateTimezone: (timezone) => apiFetch("/api/users/me/timezone", { method: "PUT", body: { timezone } }),
+  getDoctorAccess: () => apiFetch("/api/users/me/doctor-access"),
+  updateDoctorAccess: (payload) =>
+    apiFetch("/api/users/me/doctor-access", { method: "PUT", body: payload }),
+  disableDoctorAccess: () =>
+    apiFetch("/api/users/me/doctor-access", { method: "DELETE" }),
 };
 
 export const storeApi = {
@@ -123,7 +129,7 @@ export const donorApi = {
   revealContact: (id) => apiFetch(`/api/donors/${encodeURIComponent(id)}/contact`, { method: "POST" }),
 };
 
-// Real-time Healthcare Places (Google Places API New / live OSM fallback).
+// Real-time Healthcare Places (Google Places API New exclusively).
 export const placesApi = {
   status: () => apiFetch("/api/places/status", { auth: false }),
   nearby: ({ lat, lng, type = "all", radius = 8000, limit = 20, q = "", openNow = false }) => {
@@ -152,8 +158,18 @@ export const alertApi = {
 // Web Push subscription.
 export const pushApi = {
   key: () => apiFetch("/api/push/key", { auth: false }),
-  subscribe: (subscription) => apiFetch("/api/push/subscribe", { method: "POST", body: { subscription } }),
-  unsubscribe: (endpoint) => apiFetch("/api/push/unsubscribe", { method: "POST", body: { endpoint } }),
+  subscribe: (subscription, { sendWelcome = false } = {}) =>
+    apiFetch("/api/push/subscribe", {
+      method: "POST",
+      body: { subscription, ...(sendWelcome ? { sendWelcome: true } : {}) },
+    }),
+  unsubscribe: (endpoint) =>
+    apiFetch("/api/push/unsubscribe", { method: "POST", body: { endpoint } }),
+  test: (endpoint) =>
+    apiFetch("/api/push/test", {
+      method: "POST",
+      body: endpoint ? { endpoint } : {},
+    }),
 };
 
 // Prescriptions — records sync via the store; this only emails a schedule.
@@ -229,8 +245,68 @@ export const waitlistApi = {
 // Serverless staged SOS & responder coordination.
 export const sosApi = {
   activate: (payload) => apiFetch("/api/alerts/sos", { method: "POST", body: payload }),
+  getById: (id) => apiFetch(`/api/alerts/sos/${encodeURIComponent(id)}`),
+  updateLocation: (id, payload) =>
+    apiFetch(`/api/alerts/sos/${encodeURIComponent(id)}/location`, {
+      method: "PATCH",
+      body: payload,
+    }),
   cancel: (id) => apiFetch(`/api/alerts/sos/${encodeURIComponent(id)}`, { method: "DELETE" }),
   respond: (id) => apiFetch(`/api/alerts/sos/${encodeURIComponent(id)}/respond`, { method: "POST" }),
+};
+
+// Unified Navbar Notification Center.
+export const notificationApi = {
+  list: ({ limit = 30, category = "all" } = {}) => {
+    const qs = new URLSearchParams({ limit: String(limit) });
+    if (category && category !== "all") qs.set("category", category);
+    return apiFetch(`/api/notifications?${qs.toString()}`);
+  },
+  markRead: (id) => apiFetch("/api/notifications", { method: "PATCH", body: { id } }),
+  markAllRead: () => apiFetch("/api/notifications", { method: "PATCH", body: { markAllRead: true } }),
+  remove: (id) => apiFetch(`/api/notifications?id=${encodeURIComponent(id)}`, { method: "DELETE" }),
+  clearRead: () => apiFetch("/api/notifications?clearRead=1", { method: "DELETE" }),
+};
+
+// Medical Documents Vault.
+export const medicalDocApi = {
+  list: () => apiFetch("/api/medical-documents"),
+  create: (payload) => apiFetch("/api/medical-documents", { method: "POST", body: payload }),
+  remove: (id) => apiFetch(`/api/medical-documents/${encodeURIComponent(id)}`, { method: "DELETE" }),
+};
+
+// Accountless QR-Based Doctor Portal (uses HttpOnly doctor session cookie).
+export const doctorPortalApi = {
+  auth: (token, payload) =>
+    apiFetch(`/api/doctor/${encodeURIComponent(token)}/auth`, {
+      method: "POST",
+      body: payload,
+      auth: false,
+    }),
+  logout: (token) =>
+    apiFetch(`/api/doctor/${encodeURIComponent(token)}/auth`, {
+      method: "DELETE",
+      auth: false,
+    }),
+  records: (token) =>
+    apiFetch(`/api/doctor/${encodeURIComponent(token)}/records`, { auth: false }),
+  createPrescription: (token, payload) =>
+    apiFetch(`/api/doctor/${encodeURIComponent(token)}/prescriptions`, {
+      method: "POST",
+      body: payload,
+      auth: false,
+    }),
+  safetyCheck: (token, medicines) =>
+    apiFetch(`/api/doctor/${encodeURIComponent(token)}/safety-check`, {
+      method: "POST",
+      body: { medicines },
+      auth: false,
+    }),
+};
+
+// Scheduled Medicine Reminders.
+export const reminderApi = {
+  checkDue: () => apiFetch("/api/reminders/check-due", { method: "POST" }),
 };
 
 // Serverless realtime volunteer presence.

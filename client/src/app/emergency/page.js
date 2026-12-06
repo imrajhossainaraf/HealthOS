@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { KEYS, useLocalState, logEmergencyEvent } from "@/lib/storage";
 import { MAP_FALLBACK_CENTER, distanceKm } from "@/lib/geo";
+import { googleMapsPinUrl } from "@/lib/maps";
 import { useLocation } from "@/lib/location";
 import { useAuth } from "@/lib/auth";
 import { fetchNearbyPlaces, directionsUrl } from "@/lib/hospitals";
@@ -41,13 +42,19 @@ import {
 
 const VOLUNTEER_RADIUS_M = 2000;
 const REASONS = ["Accident", "Chest Pain", "Breathing Difficulty", "Unconscious", "Other"];
+const ESCALATION_RULES = [
+  { sec: 15, label: "15s (Default)" },
+  { sec: 30, label: "30s" },
+  { sec: 60, label: "60s" },
+  { sec: 0, label: "Immediate" },
+];
 
 const BEACON_LEVELS = [
   {
     level: 1,
     num: "01",
-    label: "Family & Primary Guardian",
-    desc: "Instant push + email with live GPS coordinates",
+    label: "Family & Care Circle (Priority 1)",
+    desc: "Instant push, live SOS card & email with Google Maps + medical info",
     delay: 0,
     source: "family",
   },
@@ -55,16 +62,16 @@ const BEACON_LEVELS = [
     level: 2,
     num: "02",
     label: "Emergency Contacts",
-    desc: "Auto-escalates if unacknowledged",
-    delay: 15,
+    desc: "Auto-escalates halfway through the window if unanswered",
+    delay: 7,
     source: "contacts",
   },
   {
     level: 3,
     num: "03",
-    label: "Nearby Verified Responders",
-    desc: "Broadcasts revocable confirmation-gated panic link",
-    delay: 35,
+    label: "Community Volunteers & Responders (Priority 2)",
+    desc: "Alerts nearby verified volunteers with live location & medical info",
+    delay: 15,
     source: "volunteers",
   },
 ];
@@ -179,16 +186,17 @@ export default function EmergencyPage() {
     false
   );
 
-  const [arming, setArming] = useState(false);
-  const [countdown, setCountdown] = useState(3);
-  const [active, setActive] = useState(false);
+  const [escalationDelaySec, setEscalationDelaySec] = useLocalState(
+    KEYS.community + ":sosEscalationDelaySec",
+    15
+  );
   const [reason, setReason] = useState("Other");
-  const [elapsed, setElapsed] = useState(0);
-  const tickRef = useRef(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const historyIdRef = useRef(null);
 
   const {
     gpsCoords,
+    watching,
     error: geoError,
     loading: geoLoading,
     request: requestLocation,
@@ -200,6 +208,7 @@ export default function EmergencyPage() {
     cancel,
     respond,
     incomingAlert,
+    myActiveAlert,
     clearAlert,
     recentAlerts,
     onlineVolunteers,
@@ -208,6 +217,16 @@ export default function EmergencyPage() {
   const { push } = useToast();
 
   const isAuthed = status === "authed";
+  const active = Boolean(myActiveAlert && myActiveAlert.status === "active");
+  const activeReason = myActiveAlert?.reason || reason;
+  const activeDelay =
+    typeof myActiveAlert?.escalationDelaySec === "number"
+      ? myActiveAlert.escalationDelaySec
+      : Number(escalationDelaySec) || 0;
+  const elapsed =
+    active && myActiveAlert?.createdAt
+      ? Math.max(0, Math.floor((nowMs - new Date(myActiveAlert.createdAt).getTime()) / 1000))
+      : 0;
 
   const volunteers = useMemo(() => {
     const origin = gpsCoords ? [gpsCoords.lat, gpsCoords.lng] : MAP_FALLBACK_CENTER;
@@ -227,9 +246,10 @@ export default function EmergencyPage() {
   );
 
   const notified = {};
-  if (active && sosStage) {
+  const currentStage = Math.max(sosStage?.stage || 0, myActiveAlert?.stage || 0);
+  if (active && currentStage > 0) {
     BEACON_LEVELS.forEach((b) => {
-      if (sosStage.stage >= b.level) notified[b.level] = "Notified";
+      if (currentStage >= b.level) notified[b.level] = "Notified";
     });
   }
 
@@ -299,10 +319,9 @@ export default function EmergencyPage() {
   ];
 
   const fireSOS = useCallback(() => {
-    setArming(false);
-    setActive(true);
-    setElapsed(0);
+    if (!isAuthed || active) return;
     setLiveReach(null);
+    setNowMs(Date.now());
 
     const record = logEmergencyEvent({
       type: "SOS Activated",
@@ -317,78 +336,57 @@ export default function EmergencyPage() {
 
     push({
       variant: "emergency",
-      title: "Emergency beacon active",
-      body: `Stage 1 alerting guardian & family (${reason}). Escalating if uncancelled.`,
+      title: "SOS Ongoing — Family Alerted Immediately",
+      body: `Priority 1 notifying Family & Care Circle (${reason}). Escalating to community volunteers if unanswered.`,
     });
 
     activate({
       lat: gpsCoords?.lat ?? null,
       lng: gpsCoords?.lng ?? null,
+      accuracy: gpsCoords?.accuracy ?? null,
       reason,
       area: profile?.area || profile?.city || "",
       radiusKm: VOLUNTEER_RADIUS_M / 1000,
+      escalationDelaySec: Number(escalationDelaySec) >= 0 ? Number(escalationDelaySec) : 15,
     }).then((ack) => {
       setLiveReach(ack);
     });
-  }, [activate, gpsCoords, profile?.area, profile?.city, push, reason]);
+  }, [activate, active, escalationDelaySec, gpsCoords, isAuthed, profile?.area, profile?.city, push, reason]);
 
-  const beginArming = useCallback(() => {
-    if (!isAuthed) return;
-    setCountdown(3);
-    setArming(true);
-  }, [isAuthed]);
-
-  const abortArming = () => {
-    setArming(false);
-    setCountdown(3);
-  };
-
-  const cancelSOS = () => {
-    setActive(false);
+  const cancelSOS = async () => {
     setLiveReach(null);
-    if (tickRef.current) clearInterval(tickRef.current);
-    cancel();
+    await cancel(myActiveAlert?.id);
 
     const hid = historyIdRef.current;
     if (hid) {
       setHistory((list) =>
-        list.map((e) => (e.id === hid ? { ...e, outcome: "False Alarm" } : e))
+        list.map((e) => (e.id === hid ? { ...e, outcome: "Cancelled" } : e))
       );
       historyIdRef.current = null;
     }
 
     push({
       variant: "success",
-      title: "Beacon cancelled",
-      body: "Your emergency alert was withdrawn and remaining escalation stages stopped.",
+      title: "SOS Cancelled",
+      body: "Your emergency status is now Cancelled and all alerted users have been notified.",
     });
   };
 
   useEffect(() => {
-    if (!arming) return;
-    if (countdown <= 0) {
-      queueMicrotask(fireSOS);
-      return;
-    }
-    const timer = setTimeout(() => setCountdown((c) => c - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [arming, countdown, fireSOS]);
-
-  useEffect(() => {
     if (!active) return;
-    tickRef.current = setInterval(() => setElapsed((e) => e + 1), 1000);
-    return () => clearInterval(tickRef.current);
+    const timer = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(timer);
   }, [active]);
 
   const autoStartedRef = useRef(false);
   useEffect(() => {
-    if (autoStartedRef.current || !isAuthed) return;
+    if (autoStartedRef.current || !isAuthed || active) return;
     const params = new URLSearchParams(window.location.search);
     if (params.get("sos") !== "1") return;
     autoStartedRef.current = true;
     window.history.replaceState(null, "", "/emergency");
-    queueMicrotask(beginArming);
-  }, [isAuthed, beginArming]);
+    queueMicrotask(fireSOS);
+  }, [isAuthed, active, fireSOS]);
 
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6 lg:py-10">
@@ -431,7 +429,7 @@ export default function EmergencyPage() {
             </StatusBadge>
           )
         }
-        description="Staged 3-tier escalation through family, emergency contacts, and nearby verified responders with a 3-second cancel guard."
+        description="Instant one-tap SOS with zero countdown: alerts Family & Care Circle first, then escalates to nearby community volunteers with live Google Maps tracking and essential medical info."
         actions={
           <a href="tel:999" className="app-btn-danger px-4.5 py-2 text-[12.5px]">
             <PhoneCall className="h-3.5 w-3.5" />
@@ -440,15 +438,18 @@ export default function EmergencyPage() {
         }
       />
 
-      {/* Incoming Active Network Alert */}
+      {/* Incoming Active Network Alert (never shown for the creator's own SOS) */}
       {isAuthed &&
         incomingAlert &&
+        incomingAlert.userId !== user?.id &&
+        incomingAlert.status !== "cancelled" &&
         (() => {
           const responders = incomingAlert.responders || [];
           const responded = responders.length > 0;
           const iResponded = Boolean(
             user?.id && responders.some((r) => r.userId && r.userId === user.id)
           );
+          const gMapsUrl = googleMapsPinUrl(incomingAlert.lat, incomingAlert.lng);
           return (
             <div
               className={`app-panel-elevated mt-5 p-4 text-[13.5px] ${
@@ -481,7 +482,25 @@ export default function EmergencyPage() {
                     </p>
                   </div>
                 </div>
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  {incomingAlert.id && (
+                    <Link
+                      href={`/emergency/${incomingAlert.id}`}
+                      className="app-btn-secondary px-3.5 py-1.5 text-[12px]"
+                    >
+                      SOS Details
+                    </Link>
+                  )}
+                  {gMapsUrl && (
+                    <a
+                      href={gMapsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="app-btn-blue px-3.5 py-1.5 text-[12px]"
+                    >
+                      Google Maps
+                    </a>
+                  )}
                   {incomingAlert.id && !iResponded && (
                     <button
                       type="button"
@@ -521,10 +540,14 @@ export default function EmergencyPage() {
             icon={Siren}
             iconTone="rose"
             title="SOS Dispatch Console"
-            subtitle="3-second cancel guard before alert"
+            subtitle={
+              active
+                ? "SOS Ongoing — live location & medical info active"
+                : "Instant activation · No countdown"
+            }
             action={
-              <StatusBadge tone="rose" mono>
-                3-Stage
+              <StatusBadge tone="rose" dot={active} mono>
+                {active ? "SOS Ongoing" : "Instant"}
               </StatusBadge>
             }
           />
@@ -549,43 +572,10 @@ export default function EmergencyPage() {
                   <ChevronRight className="h-4 w-4" />
                 </Link>
               </div>
-            ) : arming ? (
-              <div className="w-full max-w-sm space-y-5">
-                <StatusBadge tone="rose" dot mono>
-                  Pocket-Alarm Cancel Guard
-                </StatusBadge>
-                <div className="mx-auto grid h-40 w-40 place-items-center rounded-full border-2 border-rose-500 bg-rose-500/[0.08] app-mono text-[54px] font-semibold text-rose-600 dark:text-rose-400">
-                  {countdown}
-                </div>
-                <div>
-                  <p className="font-landing-headline text-[17px] font-semibold text-zinc-950 dark:text-white">
-                    Broadcasting SOS in {countdown}s…
-                  </p>
-                  <p className="mt-1 text-[12.5px] text-zinc-500 dark:text-zinc-400">
-                    Cancel immediately if this was triggered by mistake.
-                  </p>
-                </div>
-                <div className="flex justify-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={abortArming}
-                    className="app-btn-secondary px-5 py-2.5 text-[13px]"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={fireSOS}
-                    className="app-btn-danger px-5 py-2.5 text-[13px]"
-                  >
-                    Send Now
-                  </button>
-                </div>
-              </div>
             ) : !active ? (
               <div className="flex w-full flex-col items-center">
-                <div className="mb-6 w-full">
-                  <p className="mb-2.5 text-[12px] font-medium text-zinc-500 dark:text-zinc-400">
+                <div className="mb-5 w-full">
+                  <p className="mb-2 text-[12px] font-medium text-zinc-500 dark:text-zinc-400">
                     Select emergency reason (optional)
                   </p>
                   <div className="flex flex-wrap justify-center gap-1.5">
@@ -609,41 +599,67 @@ export default function EmergencyPage() {
                   </div>
                 </div>
 
-                {/* Precision Hardware-Style SOS Trigger */}
+                {/* Precision Hardware-Style Instant SOS Trigger */}
                 <div className="mx-auto inline-flex rounded-full border border-rose-500/20 bg-rose-500/[0.045] p-3 dark:border-rose-400/20 dark:bg-rose-500/[0.06]">
                   <button
                     type="button"
-                    onClick={beginArming}
+                    onClick={fireSOS}
                     className="grid h-40 w-40 cursor-pointer place-items-center rounded-full bg-gradient-to-b from-rose-500 to-rose-600 font-landing-headline text-[32px] font-bold tracking-[-0.02em] text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),0_18px_40px_-14px_rgba(225,29,72,0.58)] transition-[transform,filter] duration-150 hover:scale-[1.02] hover:brightness-105 active:scale-[0.97]"
                   >
                     SOS
                   </button>
                 </div>
 
-                <p className="mt-5 text-[13px] font-medium text-zinc-800 dark:text-zinc-200">
-                  Press to start a 3-second cancel countdown
+                <p className="mt-4 text-[13px] font-semibold text-rose-700 dark:text-rose-400">
+                  Press to activate SOS immediately (no countdown)
                 </p>
-                <div className="mt-2.5 flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-medium">
-                  <span className="app-mono rounded-full border border-black/[0.08] bg-black/[0.03] px-2.5 py-0.5 text-zinc-700 dark:border-white/[0.1] dark:bg-white/[0.05] dark:text-zinc-300">
-                    01 Family
-                  </span>
-                  <span className="text-zinc-400">→</span>
-                  <span className="app-mono rounded-full border border-violet-500/20 bg-violet-500/[0.08] px-2.5 py-0.5 text-violet-700 dark:text-violet-300">
-                    02 Contacts
+
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-medium">
+                  <span className="app-mono rounded-full border border-rose-500/25 bg-rose-500/[0.08] px-2.5 py-0.5 text-rose-700 dark:text-rose-300">
+                    1st: Family &amp; Care Circle (0s)
                   </span>
                   <span className="text-zinc-400">→</span>
                   <span className="app-mono rounded-full border border-blue-500/20 bg-blue-500/[0.08] px-2.5 py-0.5 text-blue-700 dark:text-blue-300">
-                    03 Responders
+                    2nd: Community Volunteers
                   </span>
+                </div>
+
+                <div className="mt-4 w-full rounded-xl border border-black/[0.06] bg-black/[0.02] p-3 text-left dark:border-white/[0.08] dark:bg-white/[0.025]">
+                  <p className="mb-1.5 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                    Escalate to community volunteers if unanswered after:
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {ESCALATION_RULES.map((opt) => {
+                      const sel = Number(escalationDelaySec) === opt.sec;
+                      return (
+                        <button
+                          key={opt.sec}
+                          type="button"
+                          onClick={() => setEscalationDelaySec(opt.sec)}
+                          className={`app-mono cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                            sel
+                              ? "border-blue-500/40 bg-blue-500/[0.12] text-blue-700 dark:border-blue-400/40 dark:text-blue-300"
+                              : "border-black/[0.08] text-zinc-600 hover:text-zinc-950 dark:border-white/[0.09] dark:text-zinc-400 dark:hover:text-white"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             ) : (
               <BeaconActive
+                alertId={myActiveAlert?.id}
                 elapsed={elapsed}
                 connected={connected}
+                watching={watching}
                 notified={notified}
                 recipients={recipients}
-                reason={reason}
+                responders={myActiveAlert?.responders || []}
+                escalationDelaySec={activeDelay}
+                reason={activeReason}
                 onCancel={cancelSOS}
               />
             )}
@@ -968,14 +984,28 @@ export default function EmergencyPage() {
   );
 }
 
-function BeaconActive({ elapsed, connected, notified, recipients, reason, onCancel }) {
+function BeaconActive({
+  alertId,
+  elapsed,
+  connected,
+  watching,
+  notified,
+  recipients,
+  responders = [],
+  escalationDelaySec = 15,
+  reason,
+  onCancel,
+}) {
+  const stage2Delay = Math.floor(escalationDelaySec / 2);
+  const dynamicDelays = { 1: 0, 2: stage2Delay, 3: escalationDelaySec };
+
   return (
     <div className="w-full text-left">
       <div className="flex items-center justify-between gap-2 border-b border-slate-900/[0.07] pb-3.5 dark:border-white/[0.07]">
         <div className="flex items-center gap-2">
-          <Siren className="h-4 w-4 text-rose-600 dark:text-rose-400" />
+          <Siren className="h-4 w-4 animate-pulse text-rose-600 dark:text-rose-400" />
           <span className="font-landing-headline text-[15px] font-semibold text-rose-700 dark:text-rose-400">
-            Beacon Active · {reason}
+            SOS Ongoing · {reason}
           </span>
         </div>
         <span className="app-mono text-[12px] font-medium text-slate-500 dark:text-slate-400">
@@ -984,17 +1014,36 @@ function BeaconActive({ elapsed, connected, notified, recipients, reason, onCanc
         </span>
       </div>
 
+      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+        <StatusBadge tone="rose" dot>
+          Active · Only you can cancel
+        </StatusBadge>
+        {watching && (
+          <StatusBadge tone="blue" dot>
+            Live GPS streaming
+          </StatusBadge>
+        )}
+      </div>
+
       {!connected && (
         <p className="mt-2.5 text-[12px] text-amber-700 dark:text-amber-300">
           Offline — server escalation paused. Call 999 directly.
         </p>
       )}
 
+      {responders.length > 0 && (
+        <div className="mt-3 rounded-xl border border-emerald-500/30 bg-emerald-500/[0.09] px-3.5 py-2.5 text-[12.5px] font-medium text-emerald-800 dark:text-emerald-200">
+          🚑 {responders.length} responder{responders.length > 1 ? "s" : ""} incoming:{" "}
+          <strong>{responders.map((r) => r.name || "Responder").join(", ")}</strong>
+        </div>
+      )}
+
       <div className="mt-4 space-y-2.5">
         {BEACON_LEVELS.map((b) => {
           const reached = Boolean(notified[b.level]);
           const people = recipients[b.source] || [];
-          const remaining = Math.max(0, b.delay - elapsed);
+          const delaySec = dynamicDelays[b.level] ?? b.delay;
+          const remaining = Math.max(0, delaySec - elapsed);
           return (
             <div
               key={b.level}
@@ -1039,13 +1088,23 @@ function BeaconActive({ elapsed, connected, notified, recipients, reason, onCanc
         })}
       </div>
 
-      <button
-        type="button"
-        onClick={onCancel}
-        className="app-btn-secondary mt-5 w-full px-5 py-2.5 text-[13px]"
-      >
-        Cancel Beacon
-      </button>
+      <div className="mt-5 flex flex-wrap gap-2">
+        {alertId && (
+          <Link
+            href={`/emergency/${alertId}`}
+            className="app-btn-secondary flex-1 px-4 py-2.5 text-[12.5px]"
+          >
+            View SOS Details
+          </Link>
+        )}
+        <button
+          type="button"
+          onClick={onCancel}
+          className="app-btn-danger flex-1 px-5 py-2.5 text-[13px]"
+        >
+          Cancel SOS
+        </button>
+      </div>
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { emitToUser } from "@/server/realtime.js";
 import {
   SOS_COOLDOWN_MS,
   alertToClient,
+  buildSosMedicalSnapshot,
   rememberUserLocation,
   runStage1,
   scheduleSosEscalations,
@@ -16,7 +17,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-// POST /api/alerts/sos — initiate a staged SOS alert (Stage 1 now, Stage 2 @ 15s, Stage 3 @ 35s).
+// POST /api/alerts/sos — immediate SOS activation (no countdown):
+// Priority 1: Family & Care Circle immediately; Priority 2: Contacts & Community Volunteers.
 export const POST = withHandler(async (request) => {
   const auth = await requireAuth(request);
   if (!auth.ok) return auth.response;
@@ -24,7 +26,7 @@ export const POST = withHandler(async (request) => {
   const parsed = await parseBody(request, sosActivateSchema, { allowEmpty: true });
   if (!parsed.ok) return parsed.response;
 
-  const { lat, lng, reason, area, radiusKm, socketId } = parsed.data;
+  const { lat, lng, accuracy, reason, area, radiusKm, escalationDelaySec, socketId } = parsed.data;
   const { alerts } = await getCollections();
 
   // Enforce max 1 active alert within the cooldown window per user.
@@ -43,19 +45,26 @@ export const POST = withHandler(async (request) => {
     });
   }
 
+  const medicalSnapshot = await buildSosMedicalSnapshot(auth.user.id, auth.userDoc);
   const hasLoc = typeof lat === "number" && typeof lng === "number";
+  const now = new Date();
   const record = {
     userId: auth.user.id,
-    victim: auth.user.name || "Someone nearby",
+    victim: medicalSnapshot.identity.name || auth.user.name || "Someone nearby",
     reason: String(reason || "Emergency").slice(0, 120),
     area: String(area || "").slice(0, 80),
     lat: hasLoc ? lat : null,
     lng: hasLoc ? lng : null,
+    accuracy: typeof accuracy === "number" ? accuracy : null,
+    locationUpdatedAt: hasLoc ? now : null,
+    escalationDelaySec: typeof escalationDelaySec === "number" ? escalationDelaySec : null,
+    medicalSnapshot,
     stage: 1,
     status: "active",
+    notifiedUserIds: [],
     responders: [],
     qstashMessageIds: [],
-    createdAt: new Date(),
+    createdAt: now,
   };
 
   const result = await alerts.insertOne(record);
@@ -63,26 +72,32 @@ export const POST = withHandler(async (request) => {
   const alertId = saved._id.toString();
   const payload = alertToClient(saved);
 
-  // Stage 1 immediately
+  // Priority 1 immediately: Family Care Circle & Guardian
   const stage1Count = await runStage1(auth.user.id, payload).catch(() => 0);
 
-  // Schedule durable Stage 2 & Stage 3 callbacks before responding
-  await scheduleSosEscalations({
+  // Schedule configurable Priority 2 escalation (Emergency Contacts & Community Volunteers)
+  const sched = await scheduleSosEscalations({
     alertId,
     radiusKm,
     origin: request.nextUrl.origin,
     excludeSocketId: socketId,
+    escalationDelaySec,
   });
+
+  const finalStage = sched?.mode === "immediate" ? 3 : 1;
+  const finalAlert = finalStage === 3 ? { ...payload, stage: 3 } : payload;
 
   after(async () => {
     if (hasLoc) await rememberUserLocation(auth.user.id, lat, lng);
-    await emitToUser(auth.user.id, "sos:stage", {
-      id: alertId,
-      stage: 1,
-      label: "Family & Guardian",
-      notifiedCount: stage1Count,
-    });
+    if (finalStage === 1) {
+      await emitToUser(auth.user.id, "sos:stage", {
+        id: alertId,
+        stage: 1,
+        label: "Family & Care Circle",
+        notifiedCount: stage1Count,
+      });
+    }
   });
 
-  return json({ reachedCount: stage1Count, alert: payload, stage: 1 }, { status: 201 });
+  return json({ reachedCount: stage1Count, alert: finalAlert, stage: finalStage }, { status: 201 });
 });

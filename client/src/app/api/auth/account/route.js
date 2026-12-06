@@ -4,6 +4,8 @@ import { getCollections, toObjectId } from "@/server/db.js";
 import { json, parseBody, withHandler } from "@/server/http.js";
 import { checkRateLimit } from "@/server/ratelimit.js";
 import { removeVolunteerPresence } from "@/server/realtime.js";
+import { cancelAllUserReminders } from "@/server/reminders.js";
+import { cancelSosEscalations } from "@/server/sos.js";
 import { deleteAccountSchema } from "@/server/validation.js";
 
 export const runtime = "nodejs";
@@ -28,8 +30,22 @@ export const DELETE = withHandler(async (request) => {
   const userId = doc._id.toString();
   const oid = toObjectId(userId);
   const cols = await getCollections();
+
+  // Cancel any pending scheduled QStash/local callbacks before purging records
+  const activeAlerts = await cols.alerts
+    .find({ userId, status: "active" })
+    .toArray()
+    .catch(() => []);
+  await Promise.all([
+    ...activeAlerts.map((a) => cancelSosEscalations(a).catch(() => {})),
+    cancelAllUserReminders(userId).catch(() => {}),
+  ]);
+
   await Promise.all([
     cols.documents.deleteMany({ userId }),
+    cols.medicalDocuments.deleteMany({ userId }),
+    cols.notifications.deleteMany({ userId }),
+    cols.medicineReminders.deleteMany({ userId }),
     cols.pushSubs.deleteMany({ userId }),
     cols.donors.deleteMany({ userId }),
     cols.alerts.deleteMany({ userId }),

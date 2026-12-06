@@ -4,7 +4,7 @@ import { API_URL, placesApi } from "@/lib/api";
 
 /**
  * Fetch real-time Hospitals, Clinics, and Medical Stores from the server's
- * Google Places API (New) proxy (with live OpenStreetMap fallback if no key).
+ * Google Places API (New) proxy.
  */
 export async function fetchNearbyPlaces({
   lat,

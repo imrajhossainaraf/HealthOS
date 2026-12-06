@@ -10,10 +10,17 @@ const globalState =
 export const DEFAULT_CARD_PRIVACY = {
   enabled: true,
   showName: true,
+  showPhoto: true,
+  showPersonalInfo: true,
   showBloodGroup: true,
   showAllergies: true,
-  showConditions: false,
-  showMedications: false,
+  showWarnings: true,
+  showConditions: true,
+  showMedications: true,
+  showPrescriptions: true,
+  showVitals: true,
+  showMedHistory: true,
+  showDocuments: true,
   showContacts: true,
   showGuardianPhone: true,
   notifyOnScan: true,
@@ -79,6 +86,9 @@ export async function getCollections() {
     bloodRequests: db.collection("bloodRequests"),
     organizations: db.collection("organizations"),
     volunteerPresence: db.collection("volunteerPresence"),
+    medicalDocuments: db.collection("medicalDocuments"),
+    notifications: db.collection("notifications"),
+    medicineReminders: db.collection("medicineReminders"),
   };
 }
 

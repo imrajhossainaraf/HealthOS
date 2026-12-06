@@ -1,6 +1,8 @@
+import { after } from "next/server";
 import { requireAuth } from "@/server/auth.js";
 import { getCollections } from "@/server/db.js";
 import { json, parseBody, withHandler } from "@/server/http.js";
+import { syncMedicineReminders } from "@/server/reminders.js";
 import { docSchema } from "@/server/validation.js";
 
 export const runtime = "nodejs";
@@ -51,5 +53,14 @@ export const PUT = withHandler(async (request, { params }) => {
     { $set: { value: parsed.data.value, updatedAt: new Date().toISOString() } },
     { upsert: true }
   );
+
+  if (key === "healthos:prescriptions") {
+    const origin = request.nextUrl.origin;
+    const rxValue = parsed.data.value;
+    after(async () => {
+      await syncMedicineReminders(auth.user.id, rxValue, { origin }).catch(() => {});
+    });
+  }
+
   return json({ ok: true });
 });

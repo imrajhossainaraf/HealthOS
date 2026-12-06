@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import {
   Activity,
   AlertTriangle,
-  Bell,
   CheckCircle2,
   Cloud,
   Database,
@@ -24,7 +23,7 @@ import {
 import { useAuth } from "@/lib/auth";
 import { userApi, vitalsApi } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
-import { registerPush } from "@/lib/push";
+import PwaPushCard from "@/components/PwaPushCard";
 import {
   KEYS,
   readStorage,
@@ -49,7 +48,6 @@ export default function AccountPage() {
   const { user, status, logout, changePassword, deleteAccount } = useAuth();
   const { lang, setLang } = useI18n();
   const [msg, setMsg] = useState(null);
-  const [pushStatus, setPushStatus] = useState("");
   const [planState, setPlanState] = useState(null);
 
   const [pwForm, setPwForm] = useState({ currentPassword: "", newPassword: "" });
@@ -73,26 +71,6 @@ export default function AccountPage() {
       cancelled = true;
     };
   }, [status]);
-
-  const enablePush = async () => {
-    if (typeof window === "undefined" || !("Notification" in window)) {
-      setPushStatus("Notifications are not supported in this browser.");
-      return;
-    }
-    try {
-      if (Notification.permission === "default") {
-        await Notification.requestPermission();
-      }
-      if (Notification.permission === "denied") {
-        setPushStatus("Browser notifications are blocked in site settings.");
-        return;
-      }
-      await registerPush();
-      setPushStatus("Push alerts active on this browser (if VAPID keys are configured).");
-    } catch {
-      setPushStatus("Could not register push notifications.");
-    }
-  };
 
   const exportData = async () => {
     const data = {};
@@ -317,22 +295,7 @@ export default function AccountPage() {
           </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 text-[13.5px] text-zinc-800 dark:text-zinc-200">
-            <Bell className="h-4 w-4 text-violet-600 dark:text-violet-400" />
-            <span>Background SOS &amp; Care Circle push alerts</span>
-          </div>
-          <button
-            type="button"
-            onClick={enablePush}
-            className="app-btn-secondary px-4 py-1.5 text-[12px]"
-          >
-            Enable Push Alerts
-          </button>
-        </div>
-        {pushStatus && (
-          <p className="mt-2.5 text-[12px] text-zinc-500 dark:text-zinc-400">{pushStatus}</p>
-        )}
+        <PwaPushCard compact />
       </section>
 
       {/* Data Portability */}

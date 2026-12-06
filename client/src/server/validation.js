@@ -57,10 +57,17 @@ export const oauthExchangeSchema = z.object({
 export const cardPrivacySchema = z.object({
   enabled: z.boolean().optional(),
   showName: z.boolean().optional(),
+  showPhoto: z.boolean().optional(),
+  showPersonalInfo: z.boolean().optional(),
   showBloodGroup: z.boolean().optional(),
   showAllergies: z.boolean().optional(),
+  showWarnings: z.boolean().optional(),
   showConditions: z.boolean().optional(),
   showMedications: z.boolean().optional(),
+  showPrescriptions: z.boolean().optional(),
+  showVitals: z.boolean().optional(),
+  showMedHistory: z.boolean().optional(),
+  showDocuments: z.boolean().optional(),
   showContacts: z.boolean().optional(),
   showGuardianPhone: z.boolean().optional(),
   notifyOnScan: z.boolean().optional(),
@@ -229,10 +236,102 @@ export const prescriptionEmailSchema = z.object({
 export const sosActivateSchema = z.object({
   lat: z.number().min(-90).max(90).nullable().optional(),
   lng: z.number().min(-180).max(180).nullable().optional(),
+  accuracy: z.number().min(0).max(50_000).nullable().optional(),
   reason: z.string().trim().max(120).optional().default("Emergency"),
   area: z.string().trim().max(80).optional().default(""),
   radiusKm: z.number().min(1).max(50).optional().default(5),
+  escalationDelaySec: z.number().int().min(0).max(300).optional(),
   socketId: z.string().trim().max(128).optional(),
+});
+
+export const sosLocationUpdateSchema = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  accuracy: z.number().min(0).max(50_000).nullable().optional(),
+  heading: z.number().min(0).max(360).nullable().optional(),
+  speed: z.number().min(0).max(500).nullable().optional(),
+});
+
+export const medicalDocumentSchema = z.object({
+  title: z.string().trim().min(1, "Enter document title").max(140),
+  category: z
+    .enum(["Lab Report", "Imaging", "Discharge Summary", "Vaccination", "Clinical Note", "Other"])
+    .default("Lab Report"),
+  date: z.string().trim().max(40).optional().default(""),
+  provider: z.string().trim().max(120).optional().default(""),
+  summary: z.string().trim().max(2000).optional().default(""),
+  fileName: z.string().trim().max(160).optional().default(""),
+  mimeType: z
+    .enum(["", "image/jpeg", "image/png", "image/webp", "application/pdf"])
+    .optional()
+    .default(""),
+  fileDataUrl: z
+    .string()
+    .max(2_800_000, "Attachment too large (max ~2MB)")
+    .refine(
+      (v) =>
+        v === "" ||
+        v.startsWith("data:image/jpeg;base64,") ||
+        v.startsWith("data:image/png;base64,") ||
+        v.startsWith("data:image/webp;base64,") ||
+        v.startsWith("data:application/pdf;base64,"),
+      { message: "Attachment must be JPEG, PNG, WebP, or PDF" }
+    )
+    .optional()
+    .default(""),
+});
+
+export const doctorAccessUpdateSchema = z
+  .object({
+    password: z.string().min(6, "Doctor access password must be at least 6 characters").max(120).optional(),
+    enabled: z.boolean().optional(),
+    revokeSessions: z.boolean().optional(),
+  })
+  .refine(
+    (d) => d.password !== undefined || d.enabled !== undefined || d.revokeSessions === true,
+    { message: "Provide password, enabled state, or revokeSessions" }
+  );
+
+export const doctorPortalAuthSchema = z.object({
+  password: z.string().min(1, "Enter the patient's Doctor Access Password").max(120),
+  doctorName: z.string().trim().min(2, "Enter your name").max(100),
+  doctorRegNo: z.string().trim().max(60).optional().default(""),
+  doctorClinic: z.string().trim().max(120).optional().default(""),
+  doctorSpecialty: z.string().trim().max(80).optional().default(""),
+});
+
+const HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+export const doctorPrescriptionSchema = z.object({
+  title: z.string().trim().min(1, "Enter diagnosis or visit title").max(140),
+  diagnosis: z.string().trim().max(240).optional().default(""),
+  date: z.string().trim().max(40).optional().default(""),
+  followUpDate: z.string().trim().max(40).optional().default(""),
+  notes: z.string().trim().max(2500).optional().default(""),
+  addToHistory: z.boolean().optional().default(true),
+  medicines: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1, "Medicine name required").max(120),
+        dose: z.string().trim().max(80).optional().default(""),
+        when: z.string().trim().max(80).optional().default(""),
+        meal: z.string().trim().max(40).optional().default(""),
+        duration: z.string().trim().max(40).optional().default(""),
+        time: z.union([z.literal(""), z.string().regex(HHMM_RE)]).optional().default(""),
+        times: z.array(z.string().regex(HHMM_RE)).max(6).optional().default([]),
+      })
+    )
+    .min(1, "Add at least one medicine")
+    .max(40),
+});
+
+export const timezoneSchema = z.object({
+  timezone: z.string().trim().min(1).max(80),
+});
+
+export const notificationPatchSchema = z.object({
+  id: z.string().trim().min(1).max(64).optional(),
+  markAllRead: z.boolean().optional(),
 });
 
 export const volunteerPresenceSchema = z

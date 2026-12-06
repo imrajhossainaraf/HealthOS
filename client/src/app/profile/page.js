@@ -4,16 +4,20 @@ import { useEffect, useState } from "react";
 import {
   Activity,
   CalendarClock,
+  Camera,
   Copy,
   EyeOff,
   FileText,
   IdCard,
+  KeyRound,
   Phone,
   Plus,
   QrCode,
   RefreshCw,
   ShieldCheck,
+  Stethoscope,
   Syringe,
+  Trash2,
   User,
   UsersRound,
   X,
@@ -33,6 +37,7 @@ import {
 
 const EMPTY_PROFILE = {
   name: "",
+  photoDataUrl: "",
   dob: "",
   gender: "",
   bloodGroup: "",
@@ -43,6 +48,7 @@ const EMPTY_PROFILE = {
   heightCm: "",
   weightKg: "",
   allergies: [],
+  criticalWarnings: [],
   conditions: [],
   medications: [],
   vaccinations: [],
@@ -60,10 +66,17 @@ const GENDERS = ["Male", "Female", "Other"];
 const PRIVACY_OPTIONS = [
   { key: "enabled", label: "Enable public QR Health Card" },
   { key: "showName", label: "Show full name" },
+  { key: "showPhoto", label: "Show profile photo" },
+  { key: "showPersonalInfo", label: "Show age, gender, phone & BMI" },
   { key: "showBloodGroup", label: "Show blood group" },
   { key: "showAllergies", label: "Show allergies" },
+  { key: "showWarnings", label: "Show critical medical warnings" },
   { key: "showConditions", label: "Show chronic conditions" },
   { key: "showMedications", label: "Show current medications" },
+  { key: "showPrescriptions", label: "Show prescriptions" },
+  { key: "showVitals", label: "Show recent vitals" },
+  { key: "showMedHistory", label: "Show medical history & vaccinations" },
+  { key: "showDocuments", label: "Show uploaded medical documents" },
   { key: "showGuardianPhone", label: "Show guardian phone" },
   { key: "showContacts", label: "Show emergency contacts" },
   { key: "notifyOnScan", label: "Alert me live when QR card is scanned" },
@@ -77,19 +90,116 @@ export default function ProfilePage() {
   const [cardMeta, setCardMeta] = useState(null);
   const [cardScans, setCardScans] = useState([]);
   const [rotating, setRotating] = useState(false);
+  const [doctorAccess, setDoctorAccess] = useState(null);
+  const [doctorPw, setDoctorPw] = useState("");
+  const [savingDoctorPw, setSavingDoctorPw] = useState(false);
 
   useEffect(() => {
     if (!user?.id) return;
     let cancelled = false;
-    Promise.allSettled([userApi.cardMeta(), userApi.cardScans()]).then(([mRes, sRes]) => {
+    Promise.allSettled([
+      userApi.cardMeta(),
+      userApi.cardScans(),
+      userApi.getDoctorAccess(),
+    ]).then(([mRes, sRes, dRes]) => {
       if (cancelled) return;
       if (mRes.status === "fulfilled") setCardMeta(mRes.value);
       if (sRes.status === "fulfilled") setCardScans(sRes.value.scans || []);
+      if (dRes.status === "fulfilled") setDoctorAccess(dRes.value);
     });
     return () => {
       cancelled = true;
     };
   }, [user?.id]);
+
+  const handlePhotoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const bitmap = await createImageBitmap(file);
+      const size = 200;
+      const scale = Math.min(size / bitmap.width, size / bitmap.height, 1);
+      const w = Math.max(1, Math.round(bitmap.width * scale));
+      const h = Math.max(1, Math.round(bitmap.height * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(bitmap, 0, 0, w, h);
+        const compressed = canvas.toDataURL("image/jpeg", 0.8);
+        bitmap.close?.();
+        setProfile((p) => ({ ...p, photoDataUrl: compressed }));
+        push({ variant: "success", title: "Profile photo saved", body: "Shown on your Health ID & SOS alerts." });
+        return;
+      }
+      bitmap.close?.();
+    } catch {
+      push({ variant: "emergency", title: "Invalid image", body: "Please choose a valid JPEG, PNG, or WebP photo." });
+    }
+  };
+
+  const saveDoctorPassword = async (e) => {
+    e.preventDefault();
+    if (doctorPw.trim().length < 6) {
+      push({ variant: "emergency", title: "Password too short", body: "Use at least 6 characters." });
+      return;
+    }
+    setSavingDoctorPw(true);
+    try {
+      const res = await userApi.updateDoctorAccess({ password: doctorPw.trim(), enabled: true });
+      setDoctorAccess(res);
+      setDoctorPw("");
+      push({
+        variant: "success",
+        title: "Doctor Portal Password Saved",
+        body: "Doctors who scan your QR and enter this exact password can write prescriptions directly into your record.",
+      });
+    } catch (err) {
+      push({ variant: "emergency", title: "Save failed", body: err?.message || "Try again." });
+    } finally {
+      setSavingDoctorPw(false);
+    }
+  };
+
+  const toggleDoctorPortal = async () => {
+    if (!doctorAccess) return;
+    setSavingDoctorPw(true);
+    try {
+      const res = await userApi.updateDoctorAccess({ enabled: !doctorAccess.enabled });
+      setDoctorAccess(res);
+      push({
+        variant: "success",
+        title: res.enabled ? "Doctor Portal enabled" : "Doctor Portal paused",
+        body: res.enabled
+          ? "Doctors with your password can access the portal."
+          : "Active doctor sessions were revoked.",
+      });
+    } catch (err) {
+      push({ variant: "emergency", title: "Update failed", body: err?.message || "Set a password first." });
+    } finally {
+      setSavingDoctorPw(false);
+    }
+  };
+
+  const revokeDoctorSessions = async () => {
+    setSavingDoctorPw(true);
+    try {
+      const res = await userApi.updateDoctorAccess({ revokeSessions: true });
+      setDoctorAccess(res);
+      push({
+        variant: "success",
+        title: "Doctor sessions revoked",
+        body: "Any currently open Doctor Portal sessions will need to re-enter your password.",
+      });
+    } catch {
+      push({ variant: "emergency", title: "Revoke failed", body: "Please try again." });
+    } finally {
+      setSavingDoctorPw(false);
+    }
+  };
 
   const set = (field) => (e) => setProfile((p) => ({ ...p, [field]: e.target.value }));
 
@@ -171,6 +281,54 @@ export default function ProfilePage() {
         {/* ---------------- FORM (7 cols) ---------------- */}
         <div className="no-print space-y-5 lg:col-span-7">
           <Section icon={User} iconTone="slate" band="slate" title="Identity">
+            {/* Profile Photo Uploader (included on QR Health ID & SOS alerts) */}
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-black/[0.07] bg-black/[0.02] p-3.5 dark:border-white/[0.08] dark:bg-white/[0.025]">
+              <div className="flex items-center gap-3">
+                {profile.photoDataUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={profile.photoDataUrl}
+                    alt={profile.name || "Profile"}
+                    className="h-12 w-12 rounded-xl border border-black/10 object-cover dark:border-white/15"
+                  />
+                ) : (
+                  <span className="grid h-12 w-12 place-items-center rounded-xl bg-violet-600/15 font-landing-headline text-[15px] font-bold text-violet-700 dark:text-violet-300">
+                    {(profile.name || user?.name || "H").slice(0, 2).toUpperCase()}
+                  </span>
+                )}
+                <div>
+                  <p className="text-[13px] font-semibold text-zinc-950 dark:text-white">
+                    Profile Photo
+                  </p>
+                  <p className="text-[11.5px] text-zinc-500 dark:text-zinc-400">
+                    Helps emergency responders identify you on SOS alerts and your QR Health ID.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <label className="app-btn-secondary cursor-pointer px-3 py-1.5 text-[12px]">
+                  <Camera className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                  <span>{profile.photoDataUrl ? "Change Photo" : "Upload Photo"}</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handlePhotoUpload}
+                    className="hidden"
+                  />
+                </label>
+                {profile.photoDataUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setProfile((p) => ({ ...p, photoDataUrl: "" }))}
+                    aria-label="Remove profile photo"
+                    className="grid h-8 w-8 cursor-pointer place-items-center rounded-full text-zinc-400 hover:bg-rose-500/10 hover:text-rose-600"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+
             <div className="grid gap-3.5 sm:grid-cols-2">
               <FormField label="Full name">
                 <input
@@ -345,6 +503,13 @@ export default function ProfilePage() {
           <Section icon={ShieldCheck} iconTone="rose" band="rose" title="Medical Profile">
             <div className="space-y-4">
               <TagField
+                label="Critical Medical Warnings (shown prominently on SOS & QR)"
+                placeholder="e.g. Pacemaker implanted, Carries EpiPen, Type 1 Diabetic"
+                value={profile.criticalWarnings}
+                tone="rose"
+                onChange={(v) => setProfile((p) => ({ ...p, criticalWarnings: v }))}
+              />
+              <TagField
                 label="Allergies"
                 placeholder="e.g. Penicillin"
                 value={profile.allergies}
@@ -514,9 +679,95 @@ export default function ProfilePage() {
           {cardMeta && (
             <section className="no-print app-panel p-6">
               <PanelHeader
+                icon={Stethoscope}
+                iconTone="blue"
+                title="Doctor Direct Portal Password"
+                subtitle="Let any doctor write prescriptions directly into your records by scanning your QR and entering this exact password (no doctor account needed)."
+                action={
+                  <StatusBadge tone={doctorAccess?.enabled ? "emerald" : "neutral"} dot>
+                    {doctorAccess?.enabled ? "Enabled" : "Not Set"}
+                  </StatusBadge>
+                }
+              />
+
+              <form onSubmit={saveDoctorPassword} className="space-y-2.5">
+                <input
+                  type="password"
+                  minLength={6}
+                  autoComplete="new-password"
+                  className="app-input app-mono"
+                  placeholder={
+                    doctorAccess?.configured
+                      ? "Enter new Doctor Access Password (min 6 chars)"
+                      : "Create Doctor Access Password (min 6 chars)"
+                  }
+                  value={doctorPw}
+                  onChange={(e) => setDoctorPw(e.target.value)}
+                />
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="submit"
+                    disabled={savingDoctorPw}
+                    className="app-btn-primary flex-1 px-4 py-2 text-[12px]"
+                  >
+                    <KeyRound className="h-3.5 w-3.5" />
+                    <span>
+                      {savingDoctorPw
+                        ? "Saving…"
+                        : doctorAccess?.configured
+                        ? "Update Password"
+                        : "Set Doctor Password"}
+                    </span>
+                  </button>
+                  {doctorAccess?.configured && (
+                    <button
+                      type="button"
+                      disabled={savingDoctorPw}
+                      onClick={toggleDoctorPortal}
+                      className="app-btn-secondary px-3.5 py-2 text-[12px]"
+                    >
+                      {doctorAccess.enabled ? "Pause Portal" : "Enable Portal"}
+                    </button>
+                  )}
+                </div>
+              </form>
+
+              {doctorAccess?.configured && (
+                <div className="mt-3.5 space-y-2 border-t border-black/[0.07] pt-3.5 dark:border-white/[0.08]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[12px] text-zinc-500 dark:text-zinc-400">
+                      Direct Doctor Portal link
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        copyLink(`/doctor/${cardMeta.publicCardToken}`, "Doctor Portal link")
+                      }
+                      className="app-btn-secondary px-3 py-1 text-[11.5px]"
+                    >
+                      <Copy className="h-3 w-3 text-blue-600 dark:text-blue-400" />
+                      <span>Copy link</span>
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={savingDoctorPw}
+                    onClick={revokeDoctorSessions}
+                    className="app-btn-danger-soft w-full px-3.5 py-1.5 text-[11.5px]"
+                  >
+                    Revoke Active Doctor Sessions
+                  </button>
+                </div>
+              )}
+            </section>
+          )}
+
+          {cardMeta && (
+            <section className="no-print app-panel p-6">
+              <PanelHeader
                 icon={QrCode}
                 iconTone="blue"
-                title="Recent QR Scan & Panic Activity"
+                title="Recent QR Scan, Doctor & Panic Activity"
                 action={
                   <StatusBadge tone="neutral" mono>
                     {cardScans.length} logged
@@ -525,11 +776,11 @@ export default function ProfilePage() {
               />
               {cardScans.length === 0 ? (
                 <p className="text-[12.5px] text-slate-500 dark:text-slate-400">
-                  No public QR scans or panic link triggers logged yet.
+                  No public QR scans, Doctor Portal accesses, or panic link triggers logged yet.
                 </p>
               ) : (
                 <ul className="space-y-2">
-                  {cardScans.slice(0, 8).map((s) => (
+                  {cardScans.slice(0, 10).map((s) => (
                     <li
                       key={s.id}
                       className="app-inset flex items-center justify-between gap-2 px-3 py-2 text-[12px]"
@@ -538,11 +789,18 @@ export default function ProfilePage() {
                         className={
                           s.type === "panic_link_triggered"
                             ? "font-semibold text-rose-700 dark:text-rose-400"
+                            : s.type === "doctor_prescription_created" ||
+                              s.type === "doctor_portal_unlocked"
+                            ? "font-semibold text-blue-700 dark:text-blue-400"
                             : "font-medium text-slate-900 dark:text-slate-100"
                         }
                       >
                         {s.type === "panic_link_triggered"
                           ? "Panic link triggered"
+                          : s.type === "doctor_prescription_created"
+                          ? "Doctor added prescription"
+                          : s.type === "doctor_portal_unlocked"
+                          ? "Doctor Portal accessed"
                           : "Public QR scanned"}
                       </span>
                       <span className="app-mono text-[11px] text-slate-500 dark:text-slate-400">

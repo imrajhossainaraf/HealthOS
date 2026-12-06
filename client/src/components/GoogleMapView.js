@@ -9,6 +9,7 @@ import {
   useMap,
 } from "@vis.gl/react-google-maps";
 import { useEffect, useState } from "react";
+import { googleMapsPinUrl } from "@/lib/maps";
 
 const COLORS = {
   emergency: "#e11d48",
@@ -67,7 +68,24 @@ function MapMarker({ m, index, onClick }) {
       </AdvancedMarker>
       {open && m.popup && (
         <InfoWindow position={{ lat: m.lat, lng: m.lng }} onCloseClick={() => setOpen(false)}>
-          <div style={{ minWidth: 120, color: "#0f172a" }}>{m.popup}</div>
+          <div style={{ minWidth: 140, color: "#0f172a" }}>
+            <div style={{ fontWeight: 600, fontSize: 12.5 }}>{m.popup}</div>
+            <a
+              href={googleMapsPinUrl(m.lat, m.lng) || "#"}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                display: "inline-block",
+                marginTop: 6,
+                fontSize: 11.5,
+                fontWeight: 600,
+                color: "#2563eb",
+                textDecoration: "underline",
+              }}
+            >
+              Open in Google Maps
+            </a>
+          </div>
         </InfoWindow>
       )}
     </>
@@ -75,8 +93,8 @@ function MapMarker({ m, index, onClick }) {
 }
 
 /**
- * Google Maps renderer — drop-in replacement for the Leaflet map, same props.
- * Used automatically when NEXT_PUBLIC_GOOGLE_MAPS_API_KEY is set.
+ * Google Maps renderer used across HealthOS (emergency live tracking,
+ * care finder, blood network, and incident maps).
  */
 export default function GoogleMapView({
   apiKey,

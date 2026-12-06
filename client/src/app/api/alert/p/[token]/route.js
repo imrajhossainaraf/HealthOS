@@ -1,7 +1,8 @@
 import { after } from "next/server";
-import { getCollections } from "@/server/db.js";
+import { getCollections, toObjectId } from "@/server/db.js";
 import { sendSosEmail } from "@/server/email.js";
 import { json, parseBody, withHandler } from "@/server/http.js";
+import { createNotifications } from "@/server/notifications.js";
 import { normalizePhone } from "@/server/phone.js";
 import { sendPushToUsers } from "@/server/push.js";
 import { emitToUser } from "@/server/realtime.js";
@@ -35,7 +36,7 @@ export const POST = withHandler(async (request, { params }) => {
   const parsed = await parseBody(request, panicConfirmSchema);
   if (!parsed.ok) return parsed.response;
 
-  const { users, documents, auditLogs } = await getCollections();
+  const { users, documents, auditLogs, careMemberships } = await getCollections();
   const cutoff = new Date(Date.now() - PANIC_COOLDOWN_MS);
   const updated = await users.findOneAndUpdate(
     {
@@ -69,9 +70,12 @@ export const POST = withHandler(async (request, { params }) => {
   }
 
   const userId = owner._id.toString();
-  const [profileDoc, contactsDoc] = await Promise.all([
+  const [profileDoc, contactsDoc, memberships] = await Promise.all([
     documents.findOne({ userId, key: "healthos:profile" }),
     documents.findOne({ userId, key: "healthos:emergencyContacts" }),
+    careMemberships
+      .find({ $or: [{ ownerUserId: userId }, { memberUserId: userId }] })
+      .toArray(),
   ]);
   const profile = profileDoc?.value || {};
   const contacts = Array.isArray(contactsDoc?.value) ? contactsDoc.value : [];
@@ -92,6 +96,7 @@ export const POST = withHandler(async (request, { params }) => {
 
   const emails = new Map();
   const phones = new Set();
+  const matchedIds = new Set();
   if (EMAIL_RE.test(profile.guardianEmail || "")) {
     emails.set(
       profile.guardianEmail.toLowerCase(),
@@ -115,27 +120,54 @@ export const POST = withHandler(async (request, { params }) => {
     }
   }
 
-  if (emails.size === 0 && phones.size === 0) {
+  const peerOids = [];
+  const peerRelById = new Map();
+  for (const m of memberships) {
+    const peerId = m.ownerUserId === userId ? m.memberUserId : m.ownerUserId;
+    if (!peerId || peerId === userId) continue;
+    matchedIds.add(peerId);
+    peerRelById.set(peerId, m.relation || "care circle");
+    const oid = toObjectId(peerId);
+    if (oid) peerOids.push(oid);
+  }
+  if (peerOids.length > 0) {
+    const peerDocs = await users
+      .find({ _id: { $in: peerOids } }, { projection: { email: 1, phone: 1 } })
+      .toArray();
+    for (const peer of peerDocs) {
+      const pid = peer._id.toString();
+      if (EMAIL_RE.test(peer.email || "") && !emails.has(peer.email.toLowerCase())) {
+        emails.set(peer.email.toLowerCase(), `care circle (${peerRelById.get(pid)})`);
+      }
+      if (peer.phone) {
+        const p = normalizePhone(peer.phone);
+        if (p) phones.add(p);
+      }
+    }
+  }
+
+  if (emails.size === 0 && phones.size === 0 && matchedIds.size === 0) {
     return json({
       ok: true,
       name: ownerName,
       notified: 0,
       toasted: 0,
-      message: "No guardian or emergency contacts on file.",
+      message: "No guardian, Care Circle, or emergency contacts on file.",
     });
   }
 
-  await Promise.all(
-    [...emails].map(([email, relationship]) =>
-      sendSosEmail(email, alert, { relationship })
-    )
-  );
+  if (emails.size > 0) {
+    await Promise.all(
+      [...emails].map(([email, relationship]) =>
+        sendSosEmail(email, alert, { relationship })
+      )
+    );
+  }
 
   const queryOr = [];
   if (emails.size > 0) queryOr.push({ email: { $in: [...emails.keys()] } });
   if (phones.size > 0) queryOr.push({ phone: { $in: [...phones] } });
 
-  const matchedIds = new Set();
   if (queryOr.length > 0) {
     const matchedUsers = await users
       .find({ verified: true, $or: queryOr })
@@ -157,10 +189,21 @@ export const POST = withHandler(async (request, { params }) => {
         })
       ),
       matchedList.length > 0
+        ? createNotifications(matchedList, {
+            category: "emergency",
+            title: "🚨 Emergency Panic Link Alert",
+            body: toastBody,
+            url: "/emergency",
+            urgent: true,
+          })
+        : Promise.resolve(),
+      matchedList.length > 0
         ? sendPushToUsers(matchedList, {
             title: "🚨 Emergency alert",
             body: toastBody,
             url: "/emergency",
+            tag: `panic-${userId}`,
+            urgent: true,
           }).catch(() => {})
         : Promise.resolve(),
       auditLogs

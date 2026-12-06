@@ -10,7 +10,7 @@ export async function register() {
       cfg.pusher.enabled ? "pusher" : "pusher:off",
       cfg.upstashRedis.enabled ? "redis" : "redis:memory-fallback",
       cfg.qstash.enabled ? "qstash" : "qstash:local-fallback",
-      cfg.googlePlaces.enabled ? "places:google" : "places:osm",
+      cfg.googlePlaces.enabled ? "places:google" : "places:google-key-unset",
       cfg.ai.enabled ? "ai:openrouter" : "ai:offline",
       cfg.push.enabled ? "webpush:on" : "webpush:off",
     ];

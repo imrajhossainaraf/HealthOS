@@ -458,8 +458,8 @@ export default function HospitalsPage() {
                 </StatusBadge>
                 <span>
                   {source === "google" && googleConfigured
-                    ? "Live · Google Places"
-                    : "Live · OpenStreetMap (configure GOOGLE_PLACES_API_KEY for ratings & photos)"}
+                    ? "Live · Google Places & Google Maps"
+                    : "Google Maps · Configure GOOGLE_PLACES_API_KEY for live Care Finder results"}
                 </span>
               </div>
             </div>

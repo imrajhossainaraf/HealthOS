@@ -18,7 +18,8 @@ const LocationContext = createContext(null);
 
 /**
  * App-wide location. Uses real browser GPS (persisted in KEYS.lastCoords) or an
- * explicit user-selected geocoded location. Never spoofs hardcoded coordinates.
+ * explicit user-selected geocoded location. Supports continuous watchPosition
+ * streaming while an SOS alert is active. Never spoofs hardcoded coordinates.
  */
 export function LocationProvider({ children }) {
   const [stored] = useLocalState(KEYS.lastCoords, null);
@@ -26,7 +27,9 @@ export function LocationProvider({ children }) {
   const [manual, setManual] = useState(null); // { lat, lng, label }
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [watching, setWatching] = useState(false);
   const requestedRef = useRef(false);
+  const watchIdRef = useRef(null);
 
   const request = useCallback(() => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
@@ -37,9 +40,16 @@ export function LocationProvider({ children }) {
     setLoading(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const next = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        const next = {
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          accuracy: typeof pos.coords.accuracy === "number" ? pos.coords.accuracy : null,
+          heading: typeof pos.coords.heading === "number" ? pos.coords.heading : null,
+          speed: typeof pos.coords.speed === "number" ? pos.coords.speed : null,
+          updatedAt: Date.now(),
+        };
         setLive(next);
-        writeStorage(KEYS.lastCoords, next);
+        writeStorage(KEYS.lastCoords, { lat: next.lat, lng: next.lng });
         setLoading(false);
         setError(null);
       },
@@ -50,6 +60,41 @@ export function LocationProvider({ children }) {
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
     );
   }, []);
+
+  const stopLiveWatch = useCallback(() => {
+    if (watchIdRef.current !== null && typeof navigator !== "undefined" && navigator.geolocation) {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+    }
+    setWatching(false);
+  }, []);
+
+  const startLiveWatch = useCallback(() => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) return;
+    if (watchIdRef.current !== null) return;
+    setWatching(true);
+    watchIdRef.current = navigator.geolocation.watchPosition(
+      (pos) => {
+        const next = {
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          accuracy: typeof pos.coords.accuracy === "number" ? pos.coords.accuracy : null,
+          heading: typeof pos.coords.heading === "number" ? pos.coords.heading : null,
+          speed: typeof pos.coords.speed === "number" ? pos.coords.speed : null,
+          updatedAt: Date.now(),
+        };
+        setLive(next);
+        writeStorage(KEYS.lastCoords, { lat: next.lat, lng: next.lng });
+        setError(null);
+      },
+      (err) => {
+        setError(err?.message || "Live GPS stream unavailable");
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 }
+    );
+  }, []);
+
+  useEffect(() => () => stopLiveWatch(), [stopLiveWatch]);
 
   // Silently refresh GPS only if the user previously granted permission.
   // Never prompt for geolocation on initial page load; explicit buttons call `request()`.
@@ -80,7 +125,7 @@ export function LocationProvider({ children }) {
     const key = `${fix.lat.toFixed(4)},${fix.lng.toFixed(4)}`;
     if (sentRef.current === key) return;
     sentRef.current = key;
-    userApi.updateLocation(fix).catch(() => {});
+    userApi.updateLocation({ lat: fix.lat, lng: fix.lng }).catch(() => {});
   }, [live, stored, status]);
 
   const setManualLocation = useCallback(({ lat, lng, label = "" }) => {
@@ -104,6 +149,10 @@ export function LocationProvider({ children }) {
     return {
       coords: c,
       gpsCoords: live || stored || null,
+      liveFix: live,
+      watching,
+      startLiveWatch,
+      stopLiveWatch,
       locationLabel: label,
       isManual,
       center: c ? [lat, lng] : MAP_FALLBACK_CENTER,
@@ -114,7 +163,22 @@ export function LocationProvider({ children }) {
       clearManualLocation,
       located: Boolean(c),
     };
-  }, [lat, lng, live, stored, label, isManual, error, loading, request, setManualLocation, clearManualLocation]);
+  }, [
+    lat,
+    lng,
+    live,
+    stored,
+    watching,
+    startLiveWatch,
+    stopLiveWatch,
+    label,
+    isManual,
+    error,
+    loading,
+    request,
+    setManualLocation,
+    clearManualLocation,
+  ]);
 
   return (
     <LocationContext.Provider value={value}>{children}</LocationContext.Provider>

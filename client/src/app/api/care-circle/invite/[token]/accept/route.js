@@ -2,6 +2,8 @@ import { after } from "next/server";
 import { requireAuth } from "@/server/auth.js";
 import { getCollections } from "@/server/db.js";
 import { json, withHandler } from "@/server/http.js";
+import { createNotification } from "@/server/notifications.js";
+import { sendPushToUser } from "@/server/push.js";
 import { emitToUser } from "@/server/realtime.js";
 
 export const runtime = "nodejs";
@@ -52,10 +54,26 @@ export const POST = withHandler(async (request, { params }) => {
 
   const memberName = auth.userDoc?.name || auth.user.email;
   after(async () => {
-    await emitToUser(inv.ownerUserId, "care:joined", {
-      memberName,
-      relation: inv.relation,
-    });
+    await Promise.all([
+      emitToUser(inv.ownerUserId, "care:joined", {
+        memberName,
+        relation: inv.relation,
+      }),
+      createNotification(inv.ownerUserId, {
+        category: "family",
+        title: "Care Circle Joined",
+        body: `${memberName} joined your Family Care Circle (${inv.relation}).`,
+        url: "/family",
+        urgent: false,
+      }),
+      sendPushToUser(inv.ownerUserId, {
+        title: "Care Circle Joined",
+        body: `${memberName} joined your Family Care Circle (${inv.relation}).`,
+        url: "/family",
+        tag: `care-joined-${auth.user.id}`,
+        urgent: false,
+      }).catch(() => {}),
+    ]);
   });
 
   return json({

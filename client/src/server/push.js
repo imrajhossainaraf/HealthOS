@@ -27,14 +27,46 @@ export function isPushEnabled() {
   return ensureConfigured();
 }
 
+export function isValidPushSubscription(subscription) {
+  return Boolean(
+    subscription &&
+      typeof subscription.endpoint === "string" &&
+      /^https?:\/\//i.test(subscription.endpoint) &&
+      typeof subscription.keys?.p256dh === "string" &&
+      subscription.keys.p256dh.length > 0 &&
+      typeof subscription.keys?.auth === "string" &&
+      subscription.keys.auth.length > 0
+  );
+}
+
+function normalizeSubscription(subscription) {
+  return {
+    endpoint: String(subscription.endpoint),
+    expirationTime: subscription.expirationTime ?? null,
+    keys: {
+      p256dh: String(subscription.keys.p256dh),
+      auth: String(subscription.keys.auth),
+    },
+  };
+}
+
 export async function saveSubscription(userId, subscription) {
-  if (!subscription?.endpoint) return;
+  if (!isValidPushSubscription(subscription)) return { saved: false, isNew: false };
+  const normalized = normalizeSubscription(subscription);
   const { pushSubs } = await getCollections();
-  await pushSubs.updateOne(
-    { endpoint: subscription.endpoint },
-    { $set: { userId: String(userId), subscription, updatedAt: new Date() } },
+  const res = await pushSubs.updateOne(
+    { endpoint: normalized.endpoint },
+    {
+      $set: {
+        userId: String(userId),
+        subscription: normalized,
+        updatedAt: new Date(),
+      },
+      $setOnInsert: { createdAt: new Date() },
+    },
     { upsert: true }
   );
+  return { saved: true, isNew: Boolean(res.upsertedCount > 0) };
 }
 
 export async function removeSubscription(userId, endpoint) {
@@ -43,28 +75,48 @@ export async function removeSubscription(userId, endpoint) {
   await pushSubs.deleteOne({ userId: String(userId), endpoint });
 }
 
-export async function sendPushToUser(userId, payload) {
+export async function sendPushToSubscription(subscription, payload) {
+  if (!ensureConfigured() || !isValidPushSubscription(subscription)) {
+    return { sent: false, gone: false };
+  }
+  const urgent = Boolean(payload?.urgent);
+  const options = {
+    TTL: urgent ? 300 : 3600,
+    urgency: urgent ? "high" : "normal",
+  };
+  try {
+    await sendNotification(normalizeSubscription(subscription), JSON.stringify(payload), options);
+    return { sent: true, gone: false };
+  } catch (err) {
+    const code = err?.statusCode;
+    if (code === 404 || code === 410) {
+      return { sent: false, gone: true, statusCode: code };
+    }
+    console.error("[push] send failed:", code || "", err?.message || err);
+    return { sent: false, gone: false, statusCode: code };
+  }
+}
+
+export async function sendPushToUser(userId, payload, { endpoint } = {}) {
   if (!ensureConfigured() || !userId) return 0;
   let subs;
   let pushSubs;
   try {
     ({ pushSubs } = await getCollections());
-    subs = await pushSubs.find({ userId: String(userId) }).toArray();
+    const query = { userId: String(userId) };
+    if (endpoint) query.endpoint = String(endpoint);
+    subs = await pushSubs.find(query).toArray();
   } catch {
     return 0;
   }
   let sent = 0;
   await Promise.all(
     subs.map(async (s) => {
-      try {
-        await sendNotification(s.subscription, JSON.stringify(payload));
+      const res = await sendPushToSubscription(s.subscription, payload);
+      if (res.sent) {
         sent += 1;
-      } catch (err) {
-        if (err?.statusCode === 404 || err?.statusCode === 410) {
-          await pushSubs.deleteOne({ endpoint: s.subscription?.endpoint }).catch(() => {});
-        } else {
-          console.error("[push] send failed:", err?.message || err);
-        }
+      } else if (res.gone && s.subscription?.endpoint) {
+        await pushSubs.deleteOne({ endpoint: s.subscription.endpoint }).catch(() => {});
       }
     })
   );

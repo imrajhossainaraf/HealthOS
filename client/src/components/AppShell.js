@@ -31,6 +31,7 @@ import { useActiveMember } from "@/lib/activeMember";
 import { useCopilot } from "@/lib/copilot";
 import { useI18n } from "@/lib/i18n";
 import ThemeToggle from "@/components/ThemeToggle";
+import NotificationBell from "@/components/NotificationBell";
 import { BrandWordmark, SpecularTopLine } from "@/components/ui/WorkspacePrimitives";
 
 const CopilotDrawer = dynamic(() => import("@/components/CopilotDrawer"), {
@@ -106,6 +107,7 @@ function isShellHidden(pathname, status) {
     pathname === "/terms" ||
     pathname.startsWith("/u/") ||
     pathname.startsWith("/p/") ||
+    pathname.startsWith("/doctor/") ||
     pathname.startsWith("/summary/") ||
     pathname.startsWith("/invite/") ||
     pathname.startsWith("/blood/")
@@ -139,6 +141,7 @@ export default function AppShell({ children }) {
 
   const activeMenu = openMenu.path === pathname ? openMenu.type : null;
   const moreOpen = activeMenu === "more";
+  const notifOpen = activeMenu === "notifications";
   const profileOpen = activeMenu === "profile";
   const mobileMenuOpen = activeMenu === "mobile";
 
@@ -308,6 +311,12 @@ export default function AppShell({ children }) {
                 <Siren className="h-3.5 w-3.5" strokeWidth={2} />
                 <span>SOS</span>
               </Link>
+
+              <NotificationBell
+                open={notifOpen}
+                onToggle={() => toggleMenu("notifications")}
+                onClose={closeMenus}
+              />
 
               <ThemeToggle className="h-8.5! w-8.5!" />
 

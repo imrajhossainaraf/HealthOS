@@ -21,11 +21,16 @@ export const POST = withHandler(async (request) => {
   const doc = await ensureUserTokens(auth.userDoc);
   const { target } = parsed.data;
   const patch = {};
-  if (target === "card" || target === "both") patch.publicCardToken = newRandomToken();
+  const update = {};
+  if (target === "card" || target === "both") {
+    patch.publicCardToken = newRandomToken();
+    update.$inc = { doctorTokenVersion: 1 };
+  }
   if (target === "panic" || target === "both") patch.panicToken = newRandomToken();
+  update.$set = patch;
 
   const { users } = await getCollections();
-  await users.updateOne({ _id: doc._id }, { $set: patch });
+  await users.updateOne({ _id: doc._id }, update);
 
   return json({
     publicCardToken: patch.publicCardToken || doc.publicCardToken,

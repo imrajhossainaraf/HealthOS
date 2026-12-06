@@ -41,8 +41,8 @@ export default function AlertsPage() {
         <PanelHeader
           icon={Radio}
           iconTone="purple"
-          title="Live Incident Map"
-          subtitle="Blue pins indicate responded alerts; crimson pins await nearest volunteer."
+          title="Live Incident Map (Google Maps)"
+          subtitle="Green pins indicate responded alerts; crimson pins await nearest volunteer."
           action={
             <StatusBadge tone={recentAlerts.length > 0 ? "rose" : "blue"} dot mono>
               {recentAlerts.length} active

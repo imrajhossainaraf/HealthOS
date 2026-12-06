@@ -13,7 +13,14 @@ export const GET = withHandler(async (request) => {
   const rows = await auditLogs
     .find({
       userId: auth.user.id,
-      type: { $in: ["card_scan", "panic_link_triggered"] },
+      type: {
+        $in: [
+          "card_scan",
+          "panic_link_triggered",
+          "doctor_portal_unlocked",
+          "doctor_prescription_created",
+        ],
+      },
     })
     .sort({ createdAt: -1 })
     .limit(20)

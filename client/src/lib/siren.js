@@ -19,23 +19,17 @@ function getCtx() {
 }
 
 /**
- * Unlock audio + request notification permission on the first user gesture
- * (both are gated by browser policy). Safe to call repeatedly.
+ * Unlock Web Audio on the first user gesture (required by browser autoplay policy)
+ * and sync Web Push if notification permission is already granted.
+ * Does NOT call Notification.requestPermission() blindly on unauthenticated clicks.
  */
 export function initAlertSound() {
   if (typeof window === "undefined" || unlocked) return;
-  const signalGranted = () => window.dispatchEvent(new Event("healthos:push-ready"));
   const unlock = () => {
     const c = getCtx();
     if (c && c.state === "suspended") c.resume().catch(() => {});
-    if ("Notification" in window) {
-      if (Notification.permission === "granted") {
-        signalGranted();
-      } else if (Notification.permission === "default") {
-        Notification.requestPermission()
-          .then((p) => p === "granted" && signalGranted())
-          .catch(() => {});
-      }
+    if ("Notification" in window && Notification.permission === "granted") {
+      window.dispatchEvent(new Event("healthos:push-ready"));
     }
     unlocked = true;
     window.removeEventListener("pointerdown", unlock);

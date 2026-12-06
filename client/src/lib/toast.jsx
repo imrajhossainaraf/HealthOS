@@ -95,7 +95,7 @@ const STYLES = {
 };
 
 function ToastCard({ toast, onDismiss }) {
-  const { id, variant, title, body, href, actionLabel, duration } = toast;
+  const { id, variant, title, body, href, onAction, actionLabel, duration } = toast;
   const style = STYLES[variant] || STYLES.info;
   const { Icon } = style;
   const timer = useRef(null);
@@ -128,9 +128,20 @@ function ToastCard({ toast, onDismiss }) {
               {body}
             </p>
           )}
-          {(href || actionLabel) && (
+          {(href || onAction || actionLabel) && (
             <div className="mt-2.5 flex items-center gap-2">
-              {href && (
+              {onAction ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onDismiss(id);
+                    onAction();
+                  }}
+                  className={style.btn}
+                >
+                  {actionLabel || "Continue"}
+                </button>
+              ) : href ? (
                 <Link
                   href={href}
                   onClick={() => onDismiss(id)}
@@ -138,7 +149,7 @@ function ToastCard({ toast, onDismiss }) {
                 >
                   {actionLabel || "View"}
                 </Link>
-              )}
+              ) : null}
               <button
                 type="button"
                 onClick={() => onDismiss(id)}
@@ -149,7 +160,7 @@ function ToastCard({ toast, onDismiss }) {
             </div>
           )}
         </div>
-        {!href && !actionLabel && (
+        {!href && !onAction && !actionLabel && (
           <button
             type="button"
             onClick={() => onDismiss(id)}

@@ -20,7 +20,9 @@ export const GET = withHandler(async (request) => {
   const result = await geocodeArea(q);
   return json(result, {
     headers: {
-      "Cache-Control": "public, s-maxage=600, stale-while-revalidate=300",
+      "Cache-Control": result.error
+        ? "no-store"
+        : "public, s-maxage=600, stale-while-revalidate=300",
     },
   });
 });

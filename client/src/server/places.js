@@ -1,7 +1,6 @@
 import "server-only";
 // Real-time Healthcare Places Engine (Hospitals, Clinics, Medical Stores/Pharmacies).
-// Prefers Google Places API (New) when GOOGLE_PLACES_API_KEY is configured, and
-// falls back ONLY to live OpenStreetMap Overpass/Nominatim queries when unset.
+// Powered exclusively by Google Places API (New) when GOOGLE_PLACES_API_KEY is configured.
 // Uses Upstash Redis shared cache when available, falling back to bounded in-memory LRU.
 import { getConfig } from "./config.js";
 import { getRedis } from "./redis.js";
@@ -316,87 +315,6 @@ async function fetchGooglePlaces({ lat, lng, type, radius, limit, q, openNow, ap
   return normalizeGooglePlacesResponse(places, lat, lng, { openNow });
 }
 
-async function fetchOverpassPlaces({ lat, lng, type, radius, limit, q }) {
-  const queryParts =
-    type === "hospital"
-      ? `node["amenity"="hospital"](around:${radius},${lat},${lng});way["amenity"="hospital"](around:${radius},${lat},${lng});`
-      : type === "pharmacy"
-      ? `node["amenity"="pharmacy"](around:${radius},${lat},${lng});way["amenity"="pharmacy"](around:${radius},${lat},${lng});`
-      : type === "clinic"
-      ? `node["amenity"~"^(clinic|doctors)$"](around:${radius},${lat},${lng});way["amenity"~"^(clinic|doctors)$"](around:${radius},${lat},${lng});node["healthcare"~"^(clinic|doctor|centre|laboratory)$"](around:${radius},${lat},${lng});way["healthcare"~"^(clinic|doctor|centre|laboratory)$"](around:${radius},${lat},${lng});`
-      : `node["amenity"~"^(hospital|clinic|doctors|pharmacy)$"](around:${radius},${lat},${lng});way["amenity"~"^(hospital|clinic|doctors|pharmacy)$"](around:${radius},${lat},${lng});node["healthcare"~"^(clinic|doctor|centre|laboratory)$"](around:${radius},${lat},${lng});way["healthcare"~"^(clinic|doctor|centre|laboratory)$"](around:${radius},${lat},${lng});`;
-
-  const query = `[out:json][timeout:15];(${queryParts});out center ${limit * 4};`;
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 14_000);
-  let res;
-  try {
-    res = await fetch(
-      `https://overpass-api.de/api/interpreter?data=${encodeURIComponent(query)}`,
-      { signal: controller.signal }
-    );
-  } finally {
-    clearTimeout(timer);
-  }
-
-  if (!res.ok) throw new Error(`OpenStreetMap Overpass error (${res.status})`);
-  const data = await res.json();
-
-  const needle = String(q || "").trim().toLowerCase();
-  const seen = new Set();
-  return (data.elements || [])
-    .filter((e) => e.tags?.name)
-    .map((e) => {
-      const c = e.center || e;
-      const amenity = String(e.tags.amenity || "").toLowerCase();
-      const healthcare = String(e.tags.healthcare || "").toLowerCase();
-      const category =
-        amenity === "pharmacy"
-          ? "pharmacy"
-          : amenity === "hospital"
-          ? "hospital"
-          : "clinic";
-      const address = [
-        e.tags["addr:housenumber"],
-        e.tags["addr:street"],
-        e.tags["addr:suburb"] || e.tags["addr:city"],
-      ]
-        .filter(Boolean)
-        .join(", ");
-
-      return {
-        id: `osm-${e.type}-${e.id}`,
-        name: e.tags.name,
-        category,
-        primaryType: amenity || healthcare || category,
-        lat: c.lat,
-        lng: c.lon,
-        distanceKm: Math.round(haversineKm(lat, lng, c.lat, c.lon) * 100) / 100,
-        address,
-        phone: e.tags.phone || e.tags["contact:phone"] || "",
-        rating: null,
-        userRatingCount: null,
-        openNow: null,
-        weekdayHours: e.tags.opening_hours ? [e.tags.opening_hours] : [],
-        photoName: null,
-        mapsUrl: `https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lon}`,
-        website: e.tags.website || e.tags["contact:website"] || null,
-      };
-    })
-    .filter((p) => {
-      if (seen.has(p.id)) return false;
-      seen.add(p.id);
-      if (!needle) return true;
-      return (
-        p.name.toLowerCase().includes(needle) ||
-        p.address.toLowerCase().includes(needle)
-      );
-    })
-    .sort((a, b) => a.distanceKm - b.distanceKm)
-    .slice(0, limit);
-}
-
 export async function searchNearbyPlaces({
   lat,
   lng,
@@ -408,53 +326,39 @@ export async function searchNearbyPlaces({
 }) {
   const { googlePlaces } = getConfig();
   const cleanQ = String(q || "").trim();
-  const cacheKey = `${lat.toFixed(2)},${lng.toFixed(2)}|${type}|${radius}|${limit}|${cleanQ.toLowerCase()}|${openNow ? 1 : 0}|${googlePlaces.enabled ? "g" : "o"}`;
+  const cacheKey = `${lat.toFixed(2)},${lng.toFixed(2)}|${type}|${radius}|${limit}|${cleanQ.toLowerCase()}|${openNow ? 1 : 0}|g`;
   const cached = await getCached(cacheKey);
   if (cached) return { ...cached, cached: true };
 
-  if (googlePlaces.enabled) {
-    try {
-      const places = await fetchGooglePlaces({
-        lat,
-        lng,
-        type,
-        radius,
-        limit,
-        q: cleanQ,
-        openNow,
-        apiKey: googlePlaces.apiKey,
-      });
-      const out = { source: "google", googleConfigured: true, places };
-      await setCached(cacheKey, out);
-      return out;
-    } catch (err) {
-      return {
-        source: "google",
-        googleConfigured: true,
-        places: [],
-        error: err?.message || "Google Places request failed",
-      };
-    }
+  if (!googlePlaces.enabled) {
+    return {
+      source: "google",
+      googleConfigured: false,
+      places: [],
+      error: "Google Places API key is not configured. Set GOOGLE_PLACES_API_KEY to load nearby hospitals and pharmacies.",
+    };
   }
 
   try {
-    const places = await fetchOverpassPlaces({
+    const places = await fetchGooglePlaces({
       lat,
       lng,
       type,
       radius,
       limit,
       q: cleanQ,
+      openNow,
+      apiKey: googlePlaces.apiKey,
     });
-    const out = { source: "osm", googleConfigured: false, places };
+    const out = { source: "google", googleConfigured: true, places };
     await setCached(cacheKey, out);
     return out;
   } catch (err) {
     return {
-      source: "osm",
-      googleConfigured: false,
+      source: "google",
+      googleConfigured: true,
       places: [],
-      error: err?.message || "Live place lookup temporarily unavailable",
+      error: err?.message || "Google Places request failed",
     };
   }
 }
@@ -462,68 +366,47 @@ export async function searchNearbyPlaces({
 export async function geocodeArea(q) {
   const { googlePlaces } = getConfig();
   const clean = String(q || "").trim();
-  const cacheKey = `geo|${clean.toLowerCase()}|${googlePlaces.enabled ? "g" : "o"}`;
+  const cacheKey = `geo|${clean.toLowerCase()}|g`;
   const cached = await getCached(cacheKey);
   if (cached) return cached;
 
-  if (googlePlaces.enabled) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 10_000);
-    let res;
-    try {
-      res = await fetch("https://places.googleapis.com/v1/places:searchText", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Goog-Api-Key": googlePlaces.apiKey,
-          "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.location",
-        },
-        body: JSON.stringify({ textQuery: clean, maxResultCount: 6 }),
-        signal: controller.signal,
-      });
-    } finally {
-      clearTimeout(timer);
-    }
-    if (!res.ok) throw new Error(`Geocoding failed (${res.status})`);
-    const data = await res.json();
-    const results = (data.places || [])
-      .filter((p) => typeof p.location?.latitude === "number")
-      .map((p) => ({
-        name: p.displayName?.text || p.formattedAddress || clean,
-        address: p.formattedAddress || "",
-        lat: p.location.latitude,
-        lng: p.location.longitude,
-      }));
-    const out = { source: "google", results };
-    await setCached(cacheKey, out);
-    return out;
+  if (!googlePlaces.enabled) {
+    return {
+      source: "google",
+      googleConfigured: false,
+      results: [],
+      error: "Google Places API key is not configured. Set GOOGLE_PLACES_API_KEY to search locations.",
+    };
   }
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10_000);
   let res;
   try {
-    res = await fetch(
-      `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&q=${encodeURIComponent(clean)}`,
-      {
-        headers: { "User-Agent": "HealthOS/1.0 (community-health)" },
-        signal: controller.signal,
-      }
-    );
+    res = await fetch("https://places.googleapis.com/v1/places:searchText", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Goog-Api-Key": googlePlaces.apiKey,
+        "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.location",
+      },
+      body: JSON.stringify({ textQuery: clean, maxResultCount: 6 }),
+      signal: controller.signal,
+    });
   } finally {
     clearTimeout(timer);
   }
   if (!res.ok) throw new Error(`Geocoding failed (${res.status})`);
-  const rows = await res.json();
-  const results = (Array.isArray(rows) ? rows : [])
-    .map((r) => ({
-      name: r.name || String(r.display_name || "").split(",")[0] || clean,
-      address: r.display_name || "",
-      lat: Number(r.lat),
-      lng: Number(r.lon),
-    }))
-    .filter((r) => Number.isFinite(r.lat) && Number.isFinite(r.lng));
-  const out = { source: "osm", results };
+  const data = await res.json();
+  const results = (data.places || [])
+    .filter((p) => typeof p.location?.latitude === "number")
+    .map((p) => ({
+      name: p.displayName?.text || p.formattedAddress || clean,
+      address: p.formattedAddress || "",
+      lat: p.location.latitude,
+      lng: p.location.longitude,
+    }));
+  const out = { source: "google", googleConfigured: true, results };
   await setCached(cacheKey, out);
   return out;
 }

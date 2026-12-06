@@ -4,10 +4,12 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Activity,
   AlertTriangle,
+  Bell,
   Camera,
   ClipboardList,
   Copy,
   ExternalLink,
+  FileText,
   Mail,
   Pill,
   Plus,
@@ -16,10 +18,12 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
+  Upload,
+  UserCheck,
   X,
 } from "lucide-react";
 import { KEYS, useLocalState } from "@/lib/storage";
-import { aiApi, prescriptionApi, summaryApi, vitalsApi } from "@/lib/api";
+import { aiApi, medicalDocApi, prescriptionApi, summaryApi, vitalsApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useActiveMember } from "@/lib/activeMember";
 import { useToast } from "@/lib/toast";
@@ -202,6 +206,17 @@ export default function DocsPage() {
             <Activity className="h-3.5 w-3.5" />
             <span>Vitals Log</span>
           </button>
+          <button
+            role="tab"
+            type="button"
+            aria-selected={tab === "documents"}
+            data-active={tab === "documents"}
+            onClick={() => setTab("documents")}
+            className="app-pill-tab"
+          >
+            <FileText className="h-3.5 w-3.5" />
+            <span>Medical Documents</span>
+          </button>
         </div>
       </div>
 
@@ -223,6 +238,7 @@ export default function DocsPage() {
           />
         )}
         {tab === "vitals" && <VitalsLog push={push} />}
+        {tab === "documents" && <MedicalDocumentsVault push={push} />}
       </div>
     </div>
   );
@@ -233,7 +249,14 @@ export default function DocsPage() {
 function Prescriptions({ profile, prescriptions, setPrescriptions, onAddToHistory, push }) {
   const [form, setForm] = useState({ title: "", date: today(), notes: "" });
   const [meds, setMeds] = useState([]);
-  const [med, setMed] = useState({ name: "", dose: "", when: WHEN[0], meal: MEAL[1], time: "" });
+  const [med, setMed] = useState({
+    name: "",
+    dose: "",
+    when: WHEN[0],
+    meal: MEAL[1],
+    time: "08:00",
+    times: [],
+  });
   const [emailing, setEmailing] = useState(null);
 
   const [scanText, setScanText] = useState("");
@@ -382,10 +405,33 @@ function Prescriptions({ profile, prescriptions, setPrescriptions, onAddToHistor
     }
   };
 
+  const addReminderSlot = () => {
+    const t = String(med.time || "").trim();
+    if (!t) return;
+    setMed((cur) => ({
+      ...cur,
+      times: cur.times.includes(t) ? cur.times : [...cur.times, t].sort(),
+      time: "",
+    }));
+  };
+
   const addMed = () => {
     if (!med.name.trim()) return;
-    setMeds((m) => [...m, { ...med, id: uid(), name: med.name.trim() }]);
-    setMed({ name: "", dose: "", when: WHEN[0], meal: MEAL[1], time: "" });
+    const combinedTimes = [
+      ...new Set([...(med.times || []), ...(med.time ? [med.time] : [])].filter(Boolean)),
+    ].sort();
+    setMeds((m) => [
+      ...m,
+      {
+        ...med,
+        id: uid(),
+        name: med.name.trim(),
+        time: combinedTimes[0] || "",
+        times: combinedTimes,
+        reminderEnabled: combinedTimes.length > 0,
+      },
+    ]);
+    setMed({ name: "", dose: "", when: WHEN[0], meal: MEAL[1], time: "", times: [] });
   };
 
   const savePrescription = () => {
@@ -610,53 +656,97 @@ function Prescriptions({ profile, prescriptions, setPrescriptions, onAddToHistor
                   <option key={m}>{m}</option>
                 ))}
               </select>
-              <label className="flex items-center gap-2 text-[12.5px] text-slate-600 dark:text-slate-400">
-                <span className="shrink-0">Reminder</span>
-                <input
-                  type="time"
-                  className="app-input app-mono flex-1"
-                  value={med.time}
-                  onChange={(e) => setMed({ ...med, time: e.target.value })}
-                />
-              </label>
+              <div className="flex items-center gap-1.5 sm:col-span-2">
+                <label className="flex flex-1 items-center gap-2 text-[12.5px] text-slate-600 dark:text-slate-400">
+                  <Bell className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
+                  <span className="shrink-0">Push alert time</span>
+                  <input
+                    type="time"
+                    className="app-input app-mono flex-1"
+                    value={med.time}
+                    onChange={(e) => setMed({ ...med, time: e.target.value })}
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={addReminderSlot}
+                  className="app-btn-secondary shrink-0 px-3 py-2 text-[11.5px]"
+                >
+                  + Add time
+                </button>
+              </div>
+              {med.times?.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 sm:col-span-2">
+                  {med.times.map((slot) => (
+                    <span
+                      key={slot}
+                      className="app-mono inline-flex items-center gap-1 rounded-full border border-blue-500/25 bg-blue-500/[0.08] px-2.5 py-0.5 text-[11px] font-semibold text-blue-700 dark:text-blue-300"
+                    >
+                      <Bell className="h-2.5 w-2.5" />
+                      {slot}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setMed((cur) => ({
+                            ...cur,
+                            times: cur.times.filter((x) => x !== slot),
+                          }))
+                        }
+                        aria-label={`Remove ${slot}`}
+                        className="cursor-pointer hover:text-rose-600"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
               <button
                 type="button"
                 onClick={addMed}
-                className="app-btn-secondary px-4 py-2 text-[12.5px]"
+                className="app-btn-secondary px-4 py-2 text-[12.5px] sm:col-span-2"
               >
                 <Plus className="h-4 w-4 text-blue-600 dark:text-blue-400" />
                 <span>Add medicine</span>
               </button>
             </div>
+            <p className="mt-2 text-[11.5px] text-zinc-500 dark:text-zinc-400">
+              Selected times automatically send background Web Push &amp; Navbar reminders (skips doses already marked taken).
+            </p>
 
             {meds.length > 0 && (
               <ul className="mt-3.5 space-y-2">
-                {meds.map((m) => (
-                  <li
-                    key={m.id}
-                    className="app-tile flex items-center justify-between gap-2 px-3.5 py-2.5 text-[13px]"
-                  >
-                    <span className="min-w-0">
-                      <span className="font-semibold text-slate-950 dark:text-white">{m.name}</span>
-                      {m.dose && (
-                        <span className="app-mono ml-1.5 text-[12px] text-slate-500 dark:text-slate-400">
-                          {m.dose}
-                        </span>
-                      )}
-                      <span className="mt-0.5 block text-[11.5px] text-slate-500 dark:text-slate-400">
-                        {[m.when, m.meal, m.time].filter(Boolean).join(" · ")}
-                      </span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setMeds((x) => x.filter((y) => y.id !== m.id))}
-                      className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-full text-slate-400 hover:text-rose-600 dark:hover:text-rose-400"
-                      aria-label={`Remove ${m.name}`}
+                {meds.map((m) => {
+                  const slots = Array.isArray(m.times) && m.times.length ? m.times : m.time ? [m.time] : [];
+                  return (
+                    <li
+                      key={m.id}
+                      className="app-tile flex items-center justify-between gap-2 px-3.5 py-2.5 text-[13px]"
                     >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </li>
-                ))}
+                      <span className="min-w-0">
+                        <span className="font-semibold text-slate-950 dark:text-white">{m.name}</span>
+                        {m.dose && (
+                          <span className="app-mono ml-1.5 text-[12px] text-slate-500 dark:text-slate-400">
+                            {m.dose}
+                          </span>
+                        )}
+                        <span className="mt-0.5 block text-[11.5px] text-slate-500 dark:text-slate-400">
+                          {[m.when, m.meal, slots.length ? `Push ${slots.join(", ")}` : ""]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setMeds((x) => x.filter((y) => y.id !== m.id))}
+                        className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-full text-slate-400 hover:text-rose-600 dark:hover:text-rose-400"
+                        aria-label={`Remove ${m.name}`}
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>
@@ -693,9 +783,16 @@ function Prescriptions({ profile, prescriptions, setPrescriptions, onAddToHistor
                 <li key={p.id} className="app-panel p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="font-landing-headline text-[14.5px] font-semibold text-slate-950 dark:text-white">
-                        {p.title}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-landing-headline text-[14.5px] font-semibold text-slate-950 dark:text-white">
+                          {p.title}
+                        </p>
+                        {p.source === "doctor_portal" && (
+                          <StatusBadge tone="blue">
+                            <UserCheck className="h-3 w-3" /> Dr. {p.prescribedBy?.name || "Doctor"}
+                          </StatusBadge>
+                        )}
+                      </div>
                       <p className="app-mono mt-0.5 text-[11.5px] text-slate-500 dark:text-slate-400">
                         {p.date} · {p.medicines.length} medicine
                         {p.medicines.length === 1 ? "" : "s"}
@@ -713,19 +810,39 @@ function Prescriptions({ profile, prescriptions, setPrescriptions, onAddToHistor
 
                   {p.medicines.length > 0 && (
                     <ul className="app-inset mt-3 divide-y divide-slate-900/[0.06] px-3 text-[12.5px] dark:divide-white/[0.06]">
-                      {p.medicines.map((m) => (
-                        <li key={m.id} className="py-2 text-slate-600 dark:text-slate-400">
-                          <span className="font-semibold text-slate-950 dark:text-white">
-                            {m.name}
-                          </span>
-                          {m.dose && <span className="app-mono ml-1.5 text-[11.5px]">{m.dose}</span>}
-                          {(m.when || m.time) && (
-                            <span className="block text-[11.5px]">
-                              {[m.when, m.meal, m.time].filter(Boolean).join(" · ")}
-                            </span>
-                          )}
-                        </li>
-                      ))}
+                      {p.medicines.map((m) => {
+                        const slots =
+                          Array.isArray(m.times) && m.times.length
+                            ? m.times
+                            : m.time
+                            ? [m.time]
+                            : [];
+                        return (
+                          <li key={m.id} className="py-2 text-slate-600 dark:text-slate-400">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span>
+                                <span className="font-semibold text-slate-950 dark:text-white">
+                                  {m.name}
+                                </span>
+                                {m.dose && (
+                                  <span className="app-mono ml-1.5 text-[11.5px]">{m.dose}</span>
+                                )}
+                              </span>
+                              {slots.length > 0 && (
+                                <span className="app-mono inline-flex items-center gap-1 rounded-full bg-blue-500/[0.1] px-2 py-0.5 text-[10.5px] font-semibold text-blue-700 dark:text-blue-300">
+                                  <Bell className="h-2.5 w-2.5" />
+                                  {slots.join(", ")}
+                                </span>
+                              )}
+                            </div>
+                            {(m.when || m.meal) && (
+                              <span className="block text-[11.5px]">
+                                {[m.when, m.meal, m.duration].filter(Boolean).join(" · ")}
+                              </span>
+                            )}
+                          </li>
+                        );
+                      })}
                     </ul>
                   )}
 
@@ -1029,5 +1146,307 @@ function VitalsLog({ push }) {
         </div>
       )}
     </section>
+  );
+}
+
+/* ================= MEDICAL DOCUMENTS VAULT ================= */
+
+const DOC_CATEGORIES = [
+  "Lab Report",
+  "Imaging",
+  "Discharge Summary",
+  "Vaccination",
+  "Clinical Note",
+  "Other",
+];
+
+function MedicalDocumentsVault({ push }) {
+  const [docs, setDocs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({
+    title: "",
+    category: DOC_CATEGORIES[0],
+    date: today(),
+    provider: "",
+    summary: "",
+    fileName: "",
+    mimeType: "",
+    fileDataUrl: "",
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    medicalDocApi
+      .list()
+      .then((res) => {
+        if (!cancelled) setDocs(res.documents || []);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleFilePick = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.type.startsWith("image/")) {
+      try {
+        const bitmap = await createImageBitmap(file);
+        const maxDim = 1400;
+        const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+        const w = Math.max(1, Math.round(bitmap.width * scale));
+        const h = Math.max(1, Math.round(bitmap.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(bitmap, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.8);
+          bitmap.close?.();
+          if (dataUrl.length <= 2_700_000) {
+            setForm((f) => ({
+              ...f,
+              fileName: file.name,
+              mimeType: "image/jpeg",
+              fileDataUrl: dataUrl,
+            }));
+            return;
+          }
+        }
+        bitmap.close?.();
+      } catch {
+        /* fallback */
+      }
+    }
+
+    if (file.type !== "application/pdf" && !file.type.startsWith("image/")) {
+      push({ variant: "emergency", title: "Unsupported file", body: "Upload a JPEG, PNG, WebP, or PDF file." });
+      return;
+    }
+    if (file.size > 1.9 * 1024 * 1024) {
+      push({ variant: "emergency", title: "File too large", body: "Please upload a file under 1.9 MB." });
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setForm((f) => ({
+          ...f,
+          fileName: file.name,
+          mimeType: file.type,
+          fileDataUrl: reader.result,
+        }));
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleUpload = async (e) => {
+    e.preventDefault();
+    if (!form.title.trim()) return;
+    setSaving(true);
+    try {
+      const res = await medicalDocApi.create({
+        ...form,
+        title: form.title.trim(),
+        provider: form.provider.trim(),
+        summary: form.summary.trim(),
+      });
+      setDocs((prev) => [res.document, ...prev]);
+      setForm({
+        title: "",
+        category: DOC_CATEGORIES[0],
+        date: today(),
+        provider: "",
+        summary: "",
+        fileName: "",
+        mimeType: "",
+        fileDataUrl: "",
+      });
+      push({
+        variant: "success",
+        title: "Medical document saved",
+        body: "Available in your Care Vault, QR Health Card, and Doctor Portal.",
+      });
+    } catch (err) {
+      push({ variant: "emergency", title: "Upload failed", body: err?.message || "Try again." });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (id) => {
+    try {
+      await medicalDocApi.remove(id);
+      setDocs((prev) => prev.filter((d) => d.id !== id));
+    } catch {
+      push({ variant: "emergency", title: "Delete failed", body: "Please try again." });
+    }
+  };
+
+  return (
+    <div className="grid gap-5 lg:grid-cols-12">
+      <section className="app-panel p-6 lg:col-span-5">
+        <PanelHeader
+          icon={Upload}
+          iconTone="blue"
+          title="Upload Medical Document"
+          subtitle="Lab reports, X-rays, discharge summaries, and scans (JPEG, PNG, WebP, or PDF up to 2 MB). Visible on your QR Health Card & Doctor Portal."
+        />
+        <form onSubmit={handleUpload} className="space-y-3">
+          <FormField label="Document Title *">
+            <input
+              required
+              className="app-input"
+              placeholder="e.g. Complete Blood Count (CBC)"
+              value={form.title}
+              onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
+            />
+          </FormField>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <FormField label="Category">
+              <select
+                className="app-select"
+                value={form.category}
+                onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
+              >
+                {DOC_CATEGORIES.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </select>
+            </FormField>
+            <FormField label="Record Date">
+              <input
+                type="date"
+                className="app-input app-mono"
+                value={form.date}
+                onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
+              />
+            </FormField>
+          </div>
+          <FormField label="Hospital / Lab / Clinician" hint="Optional">
+            <input
+              className="app-input"
+              placeholder="e.g. Popular Diagnostic Centre"
+              value={form.provider}
+              onChange={(e) => setForm((f) => ({ ...f, provider: e.target.value }))}
+            />
+          </FormField>
+          <FormField label="Key Findings / Summary" hint="Optional">
+            <textarea
+              rows={2}
+              className="app-textarea"
+              placeholder="e.g. Hb 13.8 g/dL, normal WBC & platelets"
+              value={form.summary}
+              onChange={(e) => setForm((f) => ({ ...f, summary: e.target.value }))}
+            />
+          </FormField>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="app-btn-secondary cursor-pointer px-3.5 py-2 text-[12px]">
+              <FileText className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+              <span>{form.fileName ? `Attached: ${form.fileName}` : "Attach Image / PDF"}</span>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp,application/pdf"
+                onChange={handleFilePick}
+                className="hidden"
+              />
+            </label>
+            {form.fileName && (
+              <button
+                type="button"
+                onClick={() =>
+                  setForm((f) => ({ ...f, fileName: "", mimeType: "", fileDataUrl: "" }))
+                }
+                className="cursor-pointer text-[12px] text-rose-600 hover:underline"
+              >
+                Remove
+              </button>
+            )}
+          </div>
+          <button
+            type="submit"
+            disabled={saving}
+            className="app-btn-primary w-full px-5 py-2.5 text-[13px]"
+          >
+            <Upload className="h-4 w-4" />
+            <span>{saving ? "Uploading…" : "Save to Medical Vault"}</span>
+          </button>
+        </form>
+      </section>
+
+      <section className="lg:col-span-7">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="font-landing-headline text-[16px] font-semibold tracking-[-0.02em] text-slate-950 dark:text-white">
+            Saved Medical Documents
+          </h2>
+          <span className="app-mono text-[11.5px] text-slate-500 dark:text-slate-400">
+            {docs.length} saved
+          </span>
+        </div>
+
+        {loading ? (
+          <div className="app-panel h-48 animate-pulse" />
+        ) : docs.length === 0 ? (
+          <EmptyState
+            icon={FileText}
+            iconTone="blue"
+            title="No medical documents yet"
+            description="Upload lab reports, imaging results, or discharge summaries so doctors and emergency responders can access them from your QR Health Card."
+          />
+        ) : (
+          <ul className="space-y-3">
+            {docs.map((doc) => (
+              <li key={doc.id} className="app-panel flex flex-wrap items-start justify-between gap-3 p-4">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-semibold text-slate-950 dark:text-white">{doc.title}</p>
+                    <StatusBadge tone="blue">{doc.category}</StatusBadge>
+                  </div>
+                  <p className="app-mono mt-0.5 text-[11.5px] text-slate-500 dark:text-slate-400">
+                    {[doc.date, doc.provider].filter(Boolean).join(" · ")}
+                  </p>
+                  {doc.summary && (
+                    <p className="mt-1.5 text-[12.5px] text-slate-600 dark:text-slate-300">
+                      {doc.summary}
+                    </p>
+                  )}
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  {doc.hasFile && (
+                    <a
+                      href={`/api/medical-documents/${encodeURIComponent(doc.id)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="app-btn-secondary px-3 py-1.5 text-[12px]"
+                    >
+                      <span>View File</span>
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(doc.id)}
+                    aria-label={`Delete ${doc.title}`}
+                    className="grid h-8 w-8 cursor-pointer place-items-center rounded-full text-slate-400 hover:bg-rose-500/10 hover:text-rose-600"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
   );
 }
