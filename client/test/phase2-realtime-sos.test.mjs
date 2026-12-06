@@ -22,6 +22,7 @@ const {
 } = await import("../src/server/realtime.js");
 const {
   buildSosMedicalSnapshot,
+  canViewSosAlert,
   cancelSosAlert,
   executeEscalationStage,
   runStage1,
@@ -190,7 +191,11 @@ test("phase2: cancelSosAlert marks status=cancelled, notifies alerted peers, and
   });
   const alertId = ins.insertedId.toString();
 
-  // Live location update
+  // Active SOS must be viewable by any signed-in user so it appears on every /emergency map
+  const activeDoc = await alerts.findOne({ _id: ins.insertedId });
+  assert.equal(await canViewSosAlert(activeDoc, "any-other-signed-in-user"), true);
+
+  // Live location update broadcasts immediately to all signed-in users + family
   clearTestEvents();
   const locRes = await updateSosLocation(alertId, "phase2-owner", {
     lat: 23.795,
@@ -200,6 +205,9 @@ test("phase2: cancelSosAlert marks status=cancelled, notifies alerted peers, and
   assert.equal(locRes.ok, true);
   await locRes.broadcastWork();
   const locEvents = getTestEvents();
+  assert.ok(
+    locEvents.some((e) => e.channel === "private-authed" && e.event === "sos:location")
+  );
   assert.ok(
     locEvents.some(
       (e) => e.channel === "private-user-phase2-family-1" && e.event === "sos:location"

@@ -3,7 +3,7 @@ import { requireAuth } from "@/server/auth.js";
 import { getCollections } from "@/server/db.js";
 import { json, parseBody, withHandler } from "@/server/http.js";
 import { sosActivateSchema } from "@/server/validation.js";
-import { emitToUser } from "@/server/realtime.js";
+import { emitToAuthed, emitToUser } from "@/server/realtime.js";
 import {
   SOS_COOLDOWN_MS,
   alertToClient,
@@ -89,14 +89,19 @@ export const POST = withHandler(async (request) => {
 
   after(async () => {
     if (hasLoc) await rememberUserLocation(auth.user.id, lat, lng);
-    if (finalStage === 1) {
-      await emitToUser(auth.user.id, "sos:stage", {
-        id: alertId,
-        stage: 1,
-        label: "Family & Care Circle",
-        notifiedCount: stage1Count,
-      });
-    }
+    await Promise.all([
+      // Immediately publish active SOS coordinates to every signed-in user's /emergency map
+      // (while Priority 1 Family -> Priority 2 Community notification/siren escalation still applies).
+      emitToAuthed("sos:active", finalAlert, { excludeSocketId: socketId }),
+      finalStage === 1
+        ? emitToUser(auth.user.id, "sos:stage", {
+            id: alertId,
+            stage: 1,
+            label: "Family & Care Circle",
+            notifiedCount: stage1Count,
+          })
+        : Promise.resolve(),
+    ]);
   });
 
   return json({ reachedCount: stage1Count, alert: finalAlert, stage: finalStage }, { status: 201 });

@@ -805,7 +805,8 @@ export async function updateSosLocation(
   const broadcastWork = async () => {
     await Promise.all([
       rememberUserLocation(ownerUserId, lat, lng),
-      doc.stage >= 3 ? emitToAuthed("sos:location", locPayload) : Promise.resolve(),
+      // Broadcast live GPS movement to every signed-in user's /emergency map while SOS is active.
+      emitToAuthed("sos:location", locPayload),
       ...[...targetIds].map((uid) => emitToUser(uid, "sos:location", locPayload)),
     ]);
   };
@@ -817,6 +818,8 @@ export async function updateSosLocation(
 export async function canViewSosAlert(alertDoc, viewerUserId) {
   if (!alertDoc || !viewerUserId) return false;
   if (alertDoc.userId === viewerUserId) return true;
+  // While an SOS is active, every signed-in user can see it on the /emergency map and help respond.
+  if (alertDoc.status === "active") return true;
   if (alertDoc.stage >= 3) return true;
   if (Array.isArray(alertDoc.notifiedUserIds) && alertDoc.notifiedUserIds.includes(viewerUserId)) {
     return true;

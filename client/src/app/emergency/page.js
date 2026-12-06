@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { KEYS, useLocalState, logEmergencyEvent } from "@/lib/storage";
 import { MAP_FALLBACK_CENTER, distanceKm } from "@/lib/geo";
-import { googleMapsPinUrl } from "@/lib/maps";
+import { googleMapsDirectionsUrl, googleMapsPinUrl } from "@/lib/maps";
 import { useLocation } from "@/lib/location";
 import { useAuth } from "@/lib/auth";
 import { fetchNearbyPlaces, directionsUrl } from "@/lib/hospitals";
@@ -197,11 +197,13 @@ export default function EmergencyPage() {
   const {
     gpsCoords,
     watching,
+    startLiveWatch,
     error: geoError,
     loading: geoLoading,
     request: requestLocation,
   } = useLocation();
   const [liveReach, setLiveReach] = useState(null);
+  const [selectedSosId, setSelectedSosId] = useState(null);
   const {
     connected,
     activate,
@@ -259,30 +261,87 @@ export default function EmergencyPage() {
     volunteers: inRangeVolunteers.map((v) => `${v.name} · ${v.distanceKm.toFixed(1)} km`),
   };
 
+  // Merge every active SOS alert (network feed + incoming push + own active SOS)
+  // so every user's /emergency map displays live patient locations immediately.
+  const activeSosAlerts = useMemo(() => {
+    const map = new Map();
+    const sources = [
+      ...(Array.isArray(recentAlerts) ? recentAlerts : []),
+      ...(incomingAlert ? [incomingAlert] : []),
+      ...(myActiveAlert ? [myActiveAlert] : []),
+    ];
+    for (const a of sources) {
+      if (!a?.id || a.status === "cancelled") continue;
+      const prev = map.get(a.id);
+      if (!prev) {
+        map.set(a.id, a);
+      } else {
+        map.set(a.id, {
+          ...prev,
+          ...a,
+          lat: typeof a.lat === "number" ? a.lat : prev.lat,
+          lng: typeof a.lng === "number" ? a.lng : prev.lng,
+        });
+      }
+    }
+    return [...map.values()].sort(
+      (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+    );
+  }, [recentAlerts, incomingAlert, myActiveAlert]);
+
+  const activeSosWithCoords = useMemo(
+    () => activeSosAlerts.filter((a) => typeof a.lat === "number" && typeof a.lng === "number"),
+    [activeSosAlerts]
+  );
+
+  const currentUserId = user?.id || null;
+
+  // Pick which active SOS patient to focus on the map: user selection -> other active patient -> own active SOS.
+  const focusedSos = useMemo(() => {
+    if (activeSosWithCoords.length === 0) return null;
+    if (selectedSosId) {
+      const explicit = activeSosWithCoords.find((a) => a.id === selectedSosId);
+      if (explicit) return explicit;
+    }
+    const otherPatient = activeSosWithCoords.find((a) => a.userId !== currentUserId);
+    return otherPatient || activeSosWithCoords[0];
+  }, [activeSosWithCoords, selectedSosId, currentUserId]);
+
+  const focusedSosId = focusedSos?.id || null;
+
+  const sosMarkers = useMemo(
+    () =>
+      activeSosWithCoords.map((a) => {
+        const isMine = Boolean(currentUserId && a.userId === currentUserId);
+        const dist =
+          gpsCoords && typeof a.lat === "number" && typeof a.lng === "number"
+            ? `${distanceKm([gpsCoords.lat, gpsCoords.lng], [a.lat, a.lng]).toFixed(1)} km away`
+            : a.area || "";
+        return {
+          id: a.id,
+          lat: a.lat,
+          lng: a.lng,
+          color: "emergency",
+          size: 13,
+          defaultOpen: focusedSosId === a.id,
+          href: a.id ? `/emergency/${a.id}` : undefined,
+          popup: `LIVE SOS: ${a.victim || "Patient"}${isMine ? " (You)" : ""} · ${a.reason}${
+            dist ? ` · ${dist}` : ""
+          }`,
+        };
+      }),
+    [activeSosWithCoords, focusedSosId, gpsCoords, currentUserId]
+  );
+
   const volunteerMarkers = volunteers.map((v) => ({
     lat: v.lat,
     lng: v.lng,
-    color:
-      active && typeof v.distanceKm === "number" && v.distanceKm * 1000 <= VOLUNTEER_RADIUS_M
-        ? "emergency"
-        : "primary",
+    color: "primary",
     popup: v.distanceKm != null ? `${v.name} — ${v.distanceKm.toFixed(1)} km away` : v.name,
   }));
 
-  const hasAlertLocation =
-    incomingAlert && typeof incomingAlert.lat === "number" && typeof incomingAlert.lng === "number";
-  const alertMarker = hasAlertLocation
-    ? [
-        {
-          lat: incomingAlert.lat,
-          lng: incomingAlert.lng,
-          color: "emergency",
-          size: 12,
-          popup: `SOS: ${incomingAlert.victim || "Someone"} needs help — ${incomingAlert.reason}`,
-        },
-      ]
-    : [];
-  const mapMarkers = [...volunteerMarkers, ...alertMarker];
+  // Active SOS patient pins always render first (highest priority on both SDK & embed maps).
+  const mapMarkers = [...sosMarkers, ...volunteerMarkers];
 
   const [nearbyPlaces, setNearbyPlaces] = useState([]);
   const [placesLoading, setPlacesLoading] = useState(false);
@@ -320,6 +379,9 @@ export default function EmergencyPage() {
 
   const fireSOS = useCallback(() => {
     if (!isAuthed || active) return;
+    // Start continuous GPS immediately inside the click gesture so mobile/desktop browsers
+    // lock & broadcast live patient coordinates onto every user's emergency map right away.
+    startLiveWatch();
     setLiveReach(null);
     setNowMs(Date.now());
 
@@ -351,7 +413,7 @@ export default function EmergencyPage() {
     }).then((ack) => {
       setLiveReach(ack);
     });
-  }, [activate, active, escalationDelaySec, gpsCoords, isAuthed, profile?.area, profile?.city, push, reason]);
+  }, [activate, active, escalationDelaySec, gpsCoords, isAuthed, profile?.area, profile?.city, push, reason, startLiveWatch]);
 
   const cancelSOS = async () => {
     setLiveReach(null);
@@ -672,10 +734,16 @@ export default function EmergencyPage() {
         >
           <PanelHeader
             icon={Radio}
-            iconTone="blue"
-            title="Live Location & Responders"
+            iconTone={activeSosAlerts.length > 0 ? "rose" : "blue"}
+            title={
+              activeSosAlerts.length > 0
+                ? "Live Emergency Map · Active SOS"
+                : "Live Location & Responders"
+            }
             subtitle={
-              gpsCoords
+              focusedSos
+                ? `Tracking ${focusedSos.victim || "Patient"} (${focusedSos.reason}) · ${focusedSos.lat.toFixed(4)}° N, ${focusedSos.lng.toFixed(4)}° E`
+                : gpsCoords
                 ? `${gpsCoords.lat.toFixed(4)}° N · ${gpsCoords.lng.toFixed(4)}° E`
                 : "Share GPS so nearby care & responders match your coordinates"
             }
@@ -693,11 +761,95 @@ export default function EmergencyPage() {
             }
           />
 
+          {/* Live Active SOS Patient Selector & Map Tracking Strip (visible to all signed-in users) */}
+          {isAuthed && activeSosAlerts.length > 0 && (
+            <div className="mb-3 space-y-2 rounded-2xl border border-rose-500/30 bg-rose-500/[0.06] p-3 dark:border-rose-400/30 dark:bg-rose-500/[0.1]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <StatusBadge tone="rose" dot mono>
+                    {activeSosAlerts.length} Active SOS Live
+                  </StatusBadge>
+                  {activeSosAlerts.map((a) => {
+                    const hasGps = typeof a.lat === "number" && typeof a.lng === "number";
+                    const isFocused = focusedSos?.id === a.id;
+                    const isMine = Boolean(user?.id && a.userId === user.id);
+                    return (
+                      <button
+                        key={a.id}
+                        type="button"
+                        disabled={!hasGps}
+                        onClick={() => hasGps && setSelectedSosId(a.id)}
+                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11.5px] font-semibold transition-colors disabled:cursor-default disabled:opacity-70 ${
+                          isFocused
+                            ? "border-rose-600 bg-rose-600 text-white"
+                            : "border-rose-500/30 bg-white/90 text-rose-700 hover:bg-rose-50 dark:bg-zinc-900/80 dark:text-rose-300"
+                        }`}
+                      >
+                        <Siren className="h-3 w-3 shrink-0" />
+                        <span>
+                          {a.victim || "Patient"}
+                          {isMine ? " (You)" : ""}
+                        </span>
+                        {!hasGps && <span className="text-[10px] opacity-80">· GPS pending</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {focusedSos && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {focusedSos.id && (
+                      <Link
+                        href={`/emergency/${focusedSos.id}`}
+                        className="app-btn-secondary px-2.5 py-1 text-[11.5px]"
+                      >
+                        SOS Details
+                      </Link>
+                    )}
+                    {googleMapsDirectionsUrl(focusedSos.lat, focusedSos.lng, focusedSos.area) && (
+                      <a
+                        href={googleMapsDirectionsUrl(
+                          focusedSos.lat,
+                          focusedSos.lng,
+                          focusedSos.area
+                        )}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="app-btn-blue px-2.5 py-1 text-[11.5px]"
+                      >
+                        <Navigation className="h-3 w-3" />
+                        <span>Directions</span>
+                      </a>
+                    )}
+                    {focusedSos.userId !== user?.id &&
+                      !(focusedSos.responders || []).some((r) => r.userId === user?.id) && (
+                        <button
+                          type="button"
+                          onClick={() => respond(focusedSos.id)}
+                          className="app-btn-emerald px-3 py-1 text-[11.5px]"
+                        >
+                          <CheckCircle2 className="h-3 w-3" />
+                          <span>Respond</span>
+                        </button>
+                      )}
+                  </div>
+                )}
+              </div>
+
+              {!focusedSos && (
+                <p className="text-[12px] text-rose-700 dark:text-rose-300">
+                  Emergency SOS is active — waiting for patient&apos;s device GPS lock to pin their
+                  exact coordinates on the map.
+                </p>
+              )}
+            </div>
+          )}
+
           <div className="min-h-[340px] flex-1 overflow-hidden rounded-2xl border border-black/[0.08] dark:border-white/[0.09]">
             <MapView
               you={gpsCoords}
               center={gpsCoords ? [gpsCoords.lat, gpsCoords.lng] : MAP_FALLBACK_CENTER}
-              focus={hasAlertLocation ? [incomingAlert.lat, incomingAlert.lng] : null}
+              focus={focusedSos ? [focusedSos.lat, focusedSos.lng] : null}
               markers={mapMarkers}
               radiusMeters={active && gpsCoords ? VOLUNTEER_RADIUS_M : 0}
               height="100%"
@@ -705,6 +857,11 @@ export default function EmergencyPage() {
           </div>
 
           <div className="mt-4 flex flex-wrap items-center gap-2 text-[12px]">
+            {activeSosWithCoords.length > 0 && (
+              <StatusBadge tone="rose" dot mono>
+                {activeSosWithCoords.length} SOS pinned live
+              </StatusBadge>
+            )}
             {gpsCoords ? (
               <StatusBadge tone="blue" dot>
                 GPS locked

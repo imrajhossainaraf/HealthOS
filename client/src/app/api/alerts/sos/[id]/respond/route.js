@@ -69,9 +69,7 @@ export const POST = withHandler(async (request, { params }) => {
       }
     }
     await Promise.all([
-      (alert.stage || 1) >= 3
-        ? emitToAuthed("sos:responded", { id, responder: publicResponder })
-        : Promise.resolve(),
+      emitToAuthed("sos:responded", { id, responder: publicResponder }),
       ...[...directRecipientIds].map((uid) =>
         emitToUser(uid, "sos:responded", { id, responder: publicResponder })
       ),

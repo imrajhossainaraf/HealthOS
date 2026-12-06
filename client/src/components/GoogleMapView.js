@@ -26,11 +26,13 @@ const COLORS = {
 // DEMO_MAP_ID lets AdvancedMarkers render without a custom cloud Map ID.
 const MAP_ID = process.env.NEXT_PUBLIC_GOOGLE_MAP_ID || "DEMO_MAP_ID";
 
-function Recenter({ target }) {
+function Recenter({ lat, lng }) {
   const map = useMap();
   useEffect(() => {
-    if (map && target) map.panTo({ lat: target[0], lng: target[1] });
-  }, [map, target]);
+    if (map && typeof lat === "number" && typeof lng === "number") {
+      map.panTo({ lat, lng });
+    }
+  }, [map, lat, lng]);
   return null;
 }
 
@@ -53,38 +55,58 @@ function RadiusCircle({ center, radius, color }) {
 }
 
 function MapMarker({ m, index, onClick }) {
-  const [open, setOpen] = useState(false);
+  const isEmergency = m.color === "emergency";
+  const [open, setOpen] = useState(Boolean(m.defaultOpen));
   const color = COLORS[m.color] || m.color || COLORS.info;
   return (
     <>
       <AdvancedMarker
         position={{ lat: m.lat, lng: m.lng }}
+        zIndex={isEmergency ? 1000 : undefined}
         onClick={() => {
           setOpen((v) => !v);
           onClick?.(m, index);
         }}
       >
-        <Pin background={color} borderColor="#0d1117" glyphColor="#0d1117" scale={m.size ? m.size / 8 : 1} />
+        <Pin
+          background={color}
+          borderColor={isEmergency ? "#ffffff" : "#0d1117"}
+          glyphColor={isEmergency ? "#ffffff" : "#0d1117"}
+          scale={m.size ? m.size / 8 : isEmergency ? 1.3 : 1}
+        />
       </AdvancedMarker>
       {open && m.popup && (
         <InfoWindow position={{ lat: m.lat, lng: m.lng }} onCloseClick={() => setOpen(false)}>
-          <div style={{ minWidth: 140, color: "#0f172a" }}>
+          <div style={{ minWidth: 160, color: "#0f172a" }}>
             <div style={{ fontWeight: 600, fontSize: 12.5 }}>{m.popup}</div>
-            <a
-              href={googleMapsPinUrl(m.lat, m.lng) || "#"}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{
-                display: "inline-block",
-                marginTop: 6,
-                fontSize: 11.5,
-                fontWeight: 600,
-                color: "#2563eb",
-                textDecoration: "underline",
-              }}
-            >
-              Open in Google Maps
-            </a>
+            <div style={{ display: "flex", gap: 10, marginTop: 6, flexWrap: "wrap" }}>
+              <a
+                href={googleMapsPinUrl(m.lat, m.lng) || "#"}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  fontSize: 11.5,
+                  fontWeight: 600,
+                  color: "#2563eb",
+                  textDecoration: "underline",
+                }}
+              >
+                Open in Google Maps
+              </a>
+              {m.href && (
+                <a
+                  href={m.href}
+                  style={{
+                    fontSize: 11.5,
+                    fontWeight: 600,
+                    color: "#e11d48",
+                    textDecoration: "underline",
+                  }}
+                >
+                  SOS Details
+                </a>
+              )}
+            </div>
           </div>
         </InfoWindow>
       )}
@@ -121,7 +143,7 @@ export default function GoogleMapView({
           clickableIcons={false}
           style={{ width: "100%", height: "100%" }}
         >
-          <Recenter target={target} />
+          <Recenter lat={target?.[0]} lng={target?.[1]} />
 
           {you && (
             <AdvancedMarker position={{ lat: you.lat, lng: you.lng }}>
@@ -133,7 +155,7 @@ export default function GoogleMapView({
           )}
 
           {markers.map((m, i) => (
-            <MapMarker key={i} m={m} index={i} onClick={onMarkerClick} />
+            <MapMarker key={m.id || `${m.lat}-${m.lng}-${i}`} m={m} index={i} onClick={onMarkerClick} />
           ))}
         </Map>
       </APIProvider>

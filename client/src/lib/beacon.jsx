@@ -412,6 +412,17 @@ export function BeaconProvider({ children }) {
 
     refreshSnapshots();
 
+    const handleSosMapSync = (alert) => {
+      if (!alert || alert.status === "cancelled") return;
+      if (alert.userId === user.id) {
+        setMyActiveAlert(alert);
+        activeAlertRef.current = alert.id || null;
+      }
+      setRecentAlerts((list) =>
+        [alert, ...list.filter((a) => a.id !== alert.id)].slice(0, 50)
+      );
+    };
+
     const handleSosIncoming = (alert) => {
       if (!alert) return;
       // Never show the creator's own SOS as an "incoming respondable emergency".
@@ -559,6 +570,7 @@ export function BeaconProvider({ children }) {
             (Array.isArray(list) ? list : []).filter((v) => v.userId !== user.id)
           );
         });
+        authedCh.bind("sos:active", handleSosMapSync);
         authedCh.bind("sos:alert", handleSosIncoming);
         authedCh.bind("sos:location", handleSosLocation);
         authedCh.bind("sos:responded", ({ id, responder } = {}) => {
