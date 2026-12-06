@@ -31,7 +31,7 @@ import { useActiveMember } from "@/lib/activeMember";
 import { useCopilot } from "@/lib/copilot";
 import { useI18n } from "@/lib/i18n";
 import ThemeToggle from "@/components/ThemeToggle";
-import NotificationBell from "@/components/NotificationBell";
+import NotificationBell, { NotificationPopover } from "@/components/NotificationBell";
 import { BrandWordmark, SpecularTopLine } from "@/components/ui/WorkspacePrimitives";
 
 const CopilotDrawer = dynamic(() => import("@/components/CopilotDrawer"), {
@@ -128,7 +128,7 @@ function getInitials(name, fallback = "H") {
 export default function AppShell({ children }) {
   const pathname = usePathname();
   const { user, status, logout } = useAuth();
-  const { connected, recentAlerts } = useBeaconContext();
+  const { connected, recentAlerts, refreshNotifications } = useBeaconContext();
   const { members, activeMember, activeMemberId, setActiveMemberId } = useActiveMember();
   const { setOpen: setCopilotOpen } = useCopilot();
   const { lang, setLang, t } = useI18n();
@@ -314,8 +314,10 @@ export default function AppShell({ children }) {
 
               <NotificationBell
                 open={notifOpen}
-                onToggle={() => toggleMenu("notifications")}
-                onClose={closeMenus}
+                onToggle={() => {
+                  if (!notifOpen) refreshNotifications();
+                  toggleMenu("notifications");
+                }}
               />
 
               <ThemeToggle className="h-8.5! w-8.5!" />
@@ -424,6 +426,9 @@ export default function AppShell({ children }) {
               </div>
             </div>
           )}
+
+          {/* ===== Elevated Glass "Notifications" Popover ===== */}
+          {notifOpen && <NotificationPopover onClose={closeMenus} />}
 
           {/* ===== Elevated Glass "Profile & Care Context" Popover ===== */}
           {profileOpen && (
