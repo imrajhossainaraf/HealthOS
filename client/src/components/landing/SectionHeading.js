@@ -18,7 +18,7 @@ export default function SectionHeading({
         isCenter ? "mx-auto max-w-3xl items-center text-center" : "max-w-2xl items-start text-left"
       }`}
     >
-      <h2 className="font-landing-headline text-[32px] leading-[1.12] font-semibold tracking-[-0.035em] text-balance sm:text-[42px] lg:text-[48px]">
+      <h2 className="font-landing-headline text-[27px] leading-[1.14] font-semibold tracking-[-0.035em] text-balance min-[375px]:text-[31px] sm:text-[42px] sm:leading-[1.12] lg:text-[48px]">
         <span className="block text-teal-700 dark:text-teal-400">
           {accentLine}
         </span>
@@ -32,7 +32,7 @@ export default function SectionHeading({
         aria-hidden="true"
         viewBox="0 0 220 18"
         fill="none"
-        className={`gsap-underline mt-3.5 h-3.5 w-36 text-teal-600/80 sm:w-44 dark:text-teal-400/80 ${
+        className={`gsap-underline mt-3 h-3.5 w-32 text-teal-600/80 sm:mt-3.5 sm:w-44 dark:text-teal-400/80 ${
           isCenter ? "mx-auto" : ""
         }`}
       >
@@ -47,7 +47,7 @@ export default function SectionHeading({
 
       {description && (
         <p
-          className={`mt-4 max-w-[56ch] text-[15.5px] leading-[1.65] text-pretty text-slate-600 sm:text-[16.5px] dark:text-slate-400 ${
+          className={`mt-3.5 max-w-[56ch] text-[14.5px] leading-[1.62] text-pretty text-slate-600 sm:mt-4 sm:text-[16.5px] sm:leading-[1.65] dark:text-slate-400 ${
             isCenter ? "mx-auto" : ""
           }`}
         >

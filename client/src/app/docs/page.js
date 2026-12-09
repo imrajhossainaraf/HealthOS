@@ -113,7 +113,7 @@ export default function DocsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1280px] px-4 py-7 sm:px-6">
+    <div className="mx-auto max-w-[1280px] px-3.5 py-5 sm:px-6 sm:py-7">
       <PageHeader
         title="Care Vault"
         meta={
@@ -471,8 +471,8 @@ function Prescriptions({ profile, prescriptions, setPrescriptions, onAddToHistor
   return (
     <div className="space-y-5">
       {/* Top Row: AI Rx Scanner + Safety Check */}
-      <div className="grid gap-5 lg:grid-cols-2">
-        <section className="app-panel p-6">
+      <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2">
+        <section className="app-panel min-w-0 p-4.5 sm:p-6">
           <PanelHeader
             icon={Sparkles}
             iconTone="purple"
@@ -490,26 +490,28 @@ function Prescriptions({ profile, prescriptions, setPrescriptions, onAddToHistor
             onChange={(e) => setScanText(e.target.value)}
           />
 
-          <div className="mt-3.5 flex flex-wrap items-center gap-2">
-            <label className="app-btn-secondary cursor-pointer px-3.5 py-2 text-[12px]">
-              <Camera className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-              <span>{scanImage ? "Photo attached" : "Upload Rx Photo"}</span>
-              <input type="file" accept="image/*" onChange={handleImagePick} className="hidden" />
-            </label>
-            {scanImage && (
-              <button
-                type="button"
-                onClick={() => setScanImage("")}
-                className="cursor-pointer text-[12px] font-medium text-rose-600 hover:underline dark:text-rose-400"
-              >
-                Remove photo
-              </button>
-            )}
+          <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="app-btn-secondary cursor-pointer px-3.5 py-2 text-[12px]">
+                <Camera className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                <span>{scanImage ? "Photo attached" : "Upload Rx Photo"}</span>
+                <input type="file" accept="image/*" onChange={handleImagePick} className="hidden" />
+              </label>
+              {scanImage && (
+                <button
+                  type="button"
+                  onClick={() => setScanImage("")}
+                  className="cursor-pointer text-[12px] font-medium text-rose-600 hover:underline dark:text-rose-400"
+                >
+                  Remove photo
+                </button>
+              )}
+            </div>
             <button
               type="button"
               disabled={scanning}
               onClick={runScan}
-              className="app-btn-accent ml-auto px-4.5 py-2 text-[12.5px]"
+              className="app-btn-accent px-4.5 py-2 text-[12.5px]"
             >
               <Sparkles className="h-3.5 w-3.5" />
               <span>{scanning ? "Extracting…" : "Scan & Extract"}</span>
@@ -517,7 +519,7 @@ function Prescriptions({ profile, prescriptions, setPrescriptions, onAddToHistor
           </div>
         </section>
 
-        <section className="app-panel p-6">
+        <section className="app-panel min-w-0 p-4.5 sm:p-6">
           <PanelHeader
             icon={ShieldAlert}
             iconTone="blue"
@@ -583,8 +585,8 @@ function Prescriptions({ profile, prescriptions, setPrescriptions, onAddToHistor
       </div>
 
       {/* Bottom Row: Builder + Saved List */}
-      <div className="grid gap-5 lg:grid-cols-12">
-        <section className="app-panel p-6 lg:col-span-7">
+      <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-12">
+        <section className="app-panel min-w-0 p-4.5 sm:p-6 lg:col-span-7">
           <PanelHeader
             icon={Pill}
             iconTone="blue"
@@ -592,7 +594,7 @@ function Prescriptions({ profile, prescriptions, setPrescriptions, onAddToHistor
             subtitle="Structured schedule syncs directly to your Today medication checklist."
           />
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <FormField label="Title or doctor">
               <input
                 className="app-input"
@@ -625,7 +627,7 @@ function Prescriptions({ profile, prescriptions, setPrescriptions, onAddToHistor
             <p className="mb-3 text-[13px] font-semibold text-slate-950 dark:text-white">
               Add medicine to schedule
             </p>
-            <div className="grid gap-2.5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <input
                 className="app-input"
                 placeholder="Medicine name"
@@ -656,13 +658,13 @@ function Prescriptions({ profile, prescriptions, setPrescriptions, onAddToHistor
                   <option key={m}>{m}</option>
                 ))}
               </select>
-              <div className="flex items-center gap-1.5 sm:col-span-2">
-                <label className="flex flex-1 items-center gap-2 text-[12.5px] text-slate-600 dark:text-slate-400">
+              <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+                <label className="flex min-w-0 flex-1 items-center gap-2 text-[12.5px] text-slate-600 dark:text-slate-400">
                   <Bell className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
-                  <span className="shrink-0">Push alert time</span>
+                  <span className="shrink-0">Alert time</span>
                   <input
                     type="time"
-                    className="app-input app-mono flex-1"
+                    className="app-input app-mono min-w-[7rem] flex-1"
                     value={med.time}
                     onChange={(e) => setMed({ ...med, time: e.target.value })}
                   />
@@ -760,7 +762,7 @@ function Prescriptions({ profile, prescriptions, setPrescriptions, onAddToHistor
           </button>
         </section>
 
-        <section className="lg:col-span-5">
+        <section className="min-w-0 lg:col-span-5">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="font-landing-headline text-[16px] font-semibold tracking-[-0.02em] text-slate-950 dark:text-white">
               Saved Prescriptions
@@ -896,8 +898,8 @@ function History({ history, setHistory, prescriptions }) {
   const prescById = (id) => prescriptions.find((p) => p.id === id);
 
   return (
-    <div className="grid gap-5 lg:grid-cols-12">
-      <section className="app-panel h-fit overflow-hidden p-5 lg:col-span-5">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      <section className="app-panel h-fit min-w-0 overflow-hidden p-4.5 sm:p-5 lg:col-span-5">
         <PanelHeader
           icon={ClipboardList}
           iconTone="indigo"
@@ -956,7 +958,7 @@ function History({ history, setHistory, prescriptions }) {
         </div>
       </section>
 
-      <section className="lg:col-span-7">
+      <section className="min-w-0 lg:col-span-7">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="font-landing-headline text-[16px] font-semibold tracking-[-0.02em] text-slate-950 dark:text-white">
             Medical History
@@ -1294,8 +1296,8 @@ function MedicalDocumentsVault({ push }) {
   };
 
   return (
-    <div className="grid gap-5 lg:grid-cols-12">
-      <section className="app-panel p-6 lg:col-span-5">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      <section className="app-panel min-w-0 p-4.5 sm:p-6 lg:col-span-5">
         <PanelHeader
           icon={Upload}
           iconTone="blue"
@@ -1312,7 +1314,7 @@ function MedicalDocumentsVault({ push }) {
               onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
             />
           </FormField>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <FormField label="Category">
               <select
                 className="app-select"
@@ -1351,9 +1353,9 @@ function MedicalDocumentsVault({ push }) {
             />
           </FormField>
           <div className="flex flex-wrap items-center gap-2">
-            <label className="app-btn-secondary cursor-pointer px-3.5 py-2 text-[12px]">
-              <FileText className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-              <span>{form.fileName ? `Attached: ${form.fileName}` : "Attach Image / PDF"}</span>
+            <label className="app-btn-secondary max-w-full cursor-pointer px-3.5 py-2 text-[12px]">
+              <FileText className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
+              <span className="truncate">{form.fileName ? `Attached: ${form.fileName}` : "Attach Image / PDF"}</span>
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp,application/pdf"
@@ -1384,7 +1386,7 @@ function MedicalDocumentsVault({ push }) {
         </form>
       </section>
 
-      <section className="lg:col-span-7">
+      <section className="min-w-0 lg:col-span-7">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="font-landing-headline text-[16px] font-semibold tracking-[-0.02em] text-slate-950 dark:text-white">
             Saved Medical Documents

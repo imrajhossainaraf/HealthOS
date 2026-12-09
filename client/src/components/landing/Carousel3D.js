@@ -124,16 +124,80 @@ export default function Carousel3D() {
   return (
     <section
       id="moments"
-      className="scroll-mt-28 overflow-x-clip py-24 lg:py-32"
+      className="scroll-mt-24 overflow-x-clip py-14 sm:scroll-mt-28 sm:py-20 lg:py-28"
     >
       <div className="mx-auto max-w-[1160px] px-4 sm:px-6">
         <SectionHeading
           accentLine="Real-World Scenarios"
           mainLine="At home, on the road, and at 2 AM"
-          description="Drag or click any angled card to explore how HealthORE adapts seamlessly from quiet daily care to critical emergency handoffs."
+          description="Swipe or tap any scenario to explore how HealthORE adapts seamlessly from quiet daily care to critical emergency handoffs."
         />
 
-        {/* ===== 3D Rotating Perspective Card Stage ===== */}
+        <div className="gsap-carousel-stage">
+        {/* ===== Mobile Edge-Aligned Swipe Card Stage (< sm) — zero edge bleed or overflow ===== */}
+        <div
+          role="region"
+          aria-roledescription="carousel"
+          aria-label="Real HealthORE clinical scenarios"
+          tabIndex={0}
+          onKeyDown={onKeyDown}
+          onPointerDown={onPointerDown}
+          onPointerUp={onPointerUp}
+          onPointerCancel={() => {
+            dragStartX.current = null;
+          }}
+          style={{ touchAction: "pan-y" }}
+          className="relative mt-8 h-[390px] w-full select-none focus-visible:outline-none sm:hidden"
+        >
+          {SCENES.map((scene, idx) => {
+            const isCurrent = idx === active;
+            return (
+              <div
+                key={scene.id}
+                aria-hidden={!isCurrent}
+                className={`absolute inset-0 overflow-hidden rounded-[22px] border border-white/20 bg-slate-950 shadow-[0_28px_64px_-24px_rgba(7,8,12,0.58)] transition-opacity duration-300 ${
+                  isCurrent ? "z-10 opacity-100" : "pointer-events-none z-0 opacity-0"
+                }`}
+              >
+                <Image
+                  src={scene.src}
+                  alt={scene.alt}
+                  fill
+                  priority={idx === 0}
+                  sizes="(max-width: 640px) calc(100vw - 32px), 650px"
+                  className="object-cover"
+                  draggable={false}
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0"
+                  style={{
+                    background:
+                      "linear-gradient(180deg, rgba(7, 8, 12, 0.14) 0%, rgba(7, 8, 12, 0.24) 45%, rgba(7, 8, 12, 0.9) 100%)",
+                  }}
+                />
+                <div className="absolute inset-x-3.5 top-3.5 flex flex-wrap items-center justify-between gap-2">
+                  <span className="rounded-full border border-white/20 bg-slate-950/55 px-3 py-1 text-[11px] font-medium text-white backdrop-blur-md">
+                    {scene.category}
+                  </span>
+                  <span className={`${MONO} rounded-full border border-white/20 bg-slate-950/55 px-3 py-1 text-[10.5px] font-medium text-teal-300 backdrop-blur-md`}>
+                    {scene.metric}
+                  </span>
+                </div>
+                <div className="absolute inset-x-3 bottom-3 rounded-2xl border border-white/15 bg-slate-950/65 p-4 text-white backdrop-blur-xl">
+                  <h3 className="font-landing-headline text-[18px] leading-snug font-semibold tracking-[-0.02em] text-white">
+                    {scene.title}
+                  </h3>
+                  <p className="mt-1.5 text-[13px] leading-[1.55] text-slate-200/90">
+                    {scene.description}
+                  </p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* ===== Desktop & Tablet 3D Rotating Perspective Card Stage (sm+) ===== */}
         <div
           role="region"
           aria-roledescription="carousel"
@@ -144,7 +208,11 @@ export default function Carousel3D() {
           onMouseLeave={() => setHovering(false)}
           onPointerDown={onPointerDown}
           onPointerUp={onPointerUp}
-          className="carousel-3d-stage gsap-carousel-stage relative mx-auto mt-14 h-[400px] w-full cursor-grab select-none focus-visible:outline-none active:cursor-grabbing sm:h-[460px]"
+          onPointerCancel={() => {
+            dragStartX.current = null;
+          }}
+          style={{ touchAction: "pan-y" }}
+          className="carousel-3d-stage relative mx-auto mt-14 hidden h-[460px] w-full cursor-grab select-none focus-visible:outline-none active:cursor-grabbing sm:block"
         >
           <div className="carousel-3d-track relative flex h-full w-full items-center justify-center">
             {SCENES.map((scene, idx) => {
@@ -171,7 +239,7 @@ export default function Carousel3D() {
                     opacity,
                     zIndex,
                   }}
-                  className={`carousel-3d-card absolute h-[375px] w-[88vw] max-w-[650px] overflow-hidden rounded-[26px] border bg-slate-950 shadow-[0_36px_80px_-26px_rgba(7,8,12,0.58)] sm:h-[430px] sm:w-[76vw] ${
+                  className={`carousel-3d-card absolute h-[430px] w-[76vw] max-w-[650px] overflow-hidden rounded-[26px] border bg-slate-950 shadow-[0_36px_80px_-26px_rgba(7,8,12,0.58)] ${
                     isCenter
                       ? "border-white/30 dark:border-white/18"
                       : abs === 1
@@ -183,7 +251,7 @@ export default function Carousel3D() {
                     src={scene.src}
                     alt={scene.alt}
                     fill
-                    sizes="(max-width: 640px) 88vw, 650px"
+                    sizes="(max-width: 640px) 100vw, 650px"
                     className="object-cover"
                     draggable={false}
                   />
@@ -213,19 +281,19 @@ export default function Carousel3D() {
                   {/* Minimal Bottom Editorial Caption */}
                   {abs <= 1 && (
                     <div
-                      className={`absolute inset-x-4 bottom-4 rounded-2xl border border-white/15 bg-slate-950/60 text-white backdrop-blur-xl sm:inset-x-5 sm:bottom-5 ${
-                        isCenter ? "p-4 sm:p-5" : "p-3.5"
+                      className={`absolute inset-x-5 bottom-5 rounded-2xl border border-white/15 bg-slate-950/60 text-white backdrop-blur-xl ${
+                        isCenter ? "p-5" : "p-3.5"
                       }`}
                     >
                       <h3
                         className={`font-landing-headline font-semibold tracking-[-0.02em] text-white ${
-                          isCenter ? "text-[20px] sm:text-[22px]" : "text-[16.5px]"
+                          isCenter ? "text-[22px]" : "text-[16.5px]"
                         }`}
                       >
                         {scene.title}
                       </h3>
                       {isCenter && (
-                        <p className="mt-1.5 line-clamp-2 text-[13.5px] leading-[1.55] text-slate-300 sm:line-clamp-none">
+                        <p className="mt-1.5 text-[13.5px] leading-[1.55] text-slate-300">
                           {scene.description}
                         </p>
                       )}
@@ -236,67 +304,70 @@ export default function Carousel3D() {
             })}
           </div>
         </div>
+        </div>
 
         {/* Minimal Centered Bottom Controls */}
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-slate-900/[0.07] pt-5 dark:border-white/[0.07]">
-          <div className="flex items-center">
-            {SCENES.map((scene, idx) => {
-              const isCurrent = idx === active;
-              return (
-                <button
-                  key={scene.id}
-                  type="button"
-                  onClick={() => setActive(idx)}
-                  aria-label={`View ${scene.title}`}
-                  aria-current={isCurrent ? "true" : undefined}
-                  className="group inline-flex h-8 min-w-8 cursor-pointer items-center justify-center rounded-full px-1.5"
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`block h-1.5 rounded-full transition-[width,background-color] duration-300 ${
-                      isCurrent
-                        ? "w-8 bg-slate-950 dark:bg-teal-400"
-                        : "w-1.5 bg-slate-300 group-hover:bg-slate-500 dark:bg-white/20 dark:group-hover:bg-white/40"
-                    }`}
-                  />
-                </button>
-              );
-            })}
+        <div className="mt-6 flex flex-col gap-3 border-t border-slate-900/[0.07] pt-4 sm:mt-8 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:pt-5 dark:border-white/[0.07]">
+          <div className="flex items-center justify-between gap-2 sm:contents">
+            <div className="flex items-center">
+              {SCENES.map((scene, idx) => {
+                const isCurrent = idx === active;
+                return (
+                  <button
+                    key={scene.id}
+                    type="button"
+                    onClick={() => setActive(idx)}
+                    aria-label={`View ${scene.title}`}
+                    aria-current={isCurrent ? "true" : undefined}
+                    className="group inline-flex h-8 min-w-5 cursor-pointer items-center justify-center rounded-full px-1 sm:min-w-8 sm:px-1.5"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`block h-1.5 rounded-full transition-[width,background-color] duration-300 ${
+                        isCurrent
+                          ? "w-6 bg-slate-950 sm:w-8 dark:bg-teal-400"
+                          : "w-1.5 bg-slate-300 group-hover:bg-slate-500 dark:bg-white/20 dark:group-hover:bg-white/40"
+                      }`}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center gap-1.5 sm:order-3 sm:gap-2">
+              <button
+                type="button"
+                onClick={() => setPaused((v) => !v)}
+                aria-pressed={paused}
+                aria-label={paused ? "Resume automatic carousel rotation" : "Pause automatic carousel rotation"}
+                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-900/10 px-3 text-[12px] font-medium text-slate-600 transition-colors hover:text-slate-950 dark:border-white/10 dark:text-slate-300 dark:hover:text-white"
+              >
+                {paused ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
+                <span>{paused ? "Play" : "Auto"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={prev}
+                aria-label="Previous scene"
+                className="inline-grid h-8 w-8 place-items-center rounded-full border border-slate-900/10 text-slate-800 transition-colors hover:bg-slate-950/[0.05] dark:border-white/12 dark:text-slate-100 dark:hover:bg-white/[0.08]"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={next}
+                aria-label="Next scene"
+                className="inline-grid h-8 w-8 place-items-center rounded-full bg-slate-950 text-white transition-colors hover:bg-slate-800 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
           </div>
 
-          <p className={`${MONO} text-[11.5px] tabular-nums ${SUB}`}>
+          <p className={`${MONO} text-center text-[11.5px] tabular-nums sm:order-2 ${SUB}`}>
             {String(active + 1).padStart(2, "0")} / {String(SCENES.length).padStart(2, "0")} ·{" "}
             <span className={INK}>{activeScene.category}</span>
           </p>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setPaused((v) => !v)}
-              aria-pressed={paused}
-              aria-label={paused ? "Resume automatic carousel rotation" : "Pause automatic carousel rotation"}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-900/10 px-3 text-[12px] font-medium text-slate-600 transition-colors hover:text-slate-950 dark:border-white/10 dark:text-slate-300 dark:hover:text-white"
-            >
-              {paused ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
-              <span>{paused ? "Play" : "Auto"}</span>
-            </button>
-            <button
-              type="button"
-              onClick={prev}
-              aria-label="Previous scene"
-              className="inline-grid h-8 w-8 place-items-center rounded-full border border-slate-900/10 text-slate-800 transition-colors hover:bg-slate-950/[0.05] dark:border-white/12 dark:text-slate-100 dark:hover:bg-white/[0.08]"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={next}
-              aria-label="Next scene"
-              className="inline-grid h-8 w-8 place-items-center rounded-full bg-slate-950 text-white transition-colors hover:bg-slate-800 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
         </div>
       </div>
     </section>

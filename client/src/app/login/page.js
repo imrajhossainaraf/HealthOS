@@ -28,7 +28,7 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto flex min-h-screen max-w-md items-center justify-center px-4">
+        <div className="mx-auto flex min-h-dvh max-w-md items-center justify-center px-4">
           <div className="app-panel-elevated h-96 w-full animate-pulse" />
         </div>
       }
@@ -204,22 +204,22 @@ function LoginInner() {
   };
 
   return (
-    <div className="relative mx-auto flex min-h-screen max-w-md flex-col justify-center px-4 py-12">
+    <div className="relative mx-auto flex min-h-dvh max-w-md flex-col justify-center px-3.5 py-8 sm:px-4 sm:py-12">
       {/* Flagship Top Header */}
-      <div className="mb-6 flex items-center justify-between gap-3">
-        <div className="app-navbar inline-flex items-center rounded-full px-4 py-2">
+      <div className="mb-5 flex items-center justify-between gap-2 sm:mb-6 sm:gap-3">
+        <div className="app-navbar inline-flex items-center rounded-full px-3 py-1.5 sm:px-4 sm:py-2">
           <BrandWordmark href="/" size="sm" />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           <ThemeToggle className="h-8.5! w-8.5!" />
-          <Link href="/" className="app-btn-secondary px-3.5 py-1.5 text-[12px]">
+          <Link href="/" className="app-btn-secondary px-3 py-1.5 text-[12px] sm:px-3.5">
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Home</span>
           </Link>
         </div>
       </div>
 
-      <div className="app-panel-elevated relative overflow-hidden rounded-[24px] p-6 sm:p-7">
+      <div className="app-panel-elevated relative overflow-hidden rounded-[22px] p-5 sm:rounded-[24px] sm:p-7">
         <SpecularTopLine />
 
         {step === "otp" ? (

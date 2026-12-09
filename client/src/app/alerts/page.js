@@ -26,7 +26,7 @@ export default function AlertsPage() {
   }));
 
   return (
-    <div className="mx-auto max-w-[1120px] px-4 py-7 sm:px-6">
+    <div className="mx-auto max-w-[1120px] px-3.5 py-5 sm:px-6 sm:py-7">
       <PageHeader
         title="Live Network Alerts"
         meta={
@@ -37,7 +37,7 @@ export default function AlertsPage() {
         description="Real-time SOS emergencies across your community network. Tap Respond to notify the caller and nearby volunteers that help is on the way."
       />
 
-      <section className="app-panel mt-6 p-6">
+      <section className="app-panel mt-5 p-4.5 sm:mt-6 sm:p-6">
         <PanelHeader
           icon={Radio}
           iconTone="purple"
@@ -49,8 +49,8 @@ export default function AlertsPage() {
             </StatusBadge>
           }
         />
-        <div className="overflow-hidden rounded-2xl border border-black/[0.08] dark:border-white/[0.09]">
-          <MapView you={coords} center={center} markers={markers} height="340px" />
+        <div className="h-[280px] overflow-hidden rounded-2xl border border-black/[0.08] sm:h-[340px] dark:border-white/[0.09]">
+          <MapView you={coords} center={center} markers={markers} height="100%" />
         </div>
       </section>
 

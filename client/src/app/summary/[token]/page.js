@@ -56,7 +56,7 @@ export default async function DoctorSummaryPage({ params }) {
     <PublicCardShell maxWidth="max-w-3xl" headerRight={<PrintSummaryButton />}>
       <article
         id="doctor-summary"
-        className="app-panel-elevated relative space-y-6 overflow-hidden p-6 sm:p-7"
+        className="app-panel-elevated relative space-y-5 overflow-hidden p-4.5 sm:space-y-6 sm:p-7"
       >
         <SpecularTopLine />
 
@@ -89,7 +89,7 @@ export default async function DoctorSummaryPage({ params }) {
           </div>
         </header>
 
-        <section className="grid gap-3 sm:grid-cols-3">
+        <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="app-tile p-3.5 text-[12.5px]">
             <p className="font-semibold text-rose-600 dark:text-rose-400">Allergies</p>
             <p className="mt-1 font-medium text-zinc-950 dark:text-white">

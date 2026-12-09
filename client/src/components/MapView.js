@@ -88,15 +88,15 @@ export default function MapView(props) {
       )}
 
       {openUrl && (
-        <div className="pointer-events-none absolute right-3 bottom-3 z-10 flex flex-wrap items-center justify-end gap-2">
+        <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 z-10 flex flex-wrap items-center justify-end gap-1.5 sm:left-auto sm:right-3 sm:bottom-3 sm:gap-2">
           {dirsUrl && (
             <a
               href={dirsUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="app-btn-secondary pointer-events-auto bg-white/95 px-3 py-1.5 text-[11.5px] shadow-md dark:bg-zinc-900/95"
+              className="app-btn-secondary pointer-events-auto bg-white/95 px-2.5 py-1.5 text-[11px] shadow-md sm:px-3 sm:text-[11.5px] dark:bg-zinc-900/95"
             >
-              <Navigation className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+              <Navigation className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
               <span>Directions</span>
             </a>
           )}
@@ -104,11 +104,12 @@ export default function MapView(props) {
             href={openUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="app-btn-primary pointer-events-auto px-3 py-1.5 text-[11.5px] shadow-md"
+            className="app-btn-primary pointer-events-auto px-2.5 py-1.5 text-[11px] shadow-md sm:px-3 sm:text-[11.5px]"
           >
-            <MapPin className="h-3.5 w-3.5" />
-            <span>Open in Google Maps</span>
-            <ExternalLink className="h-3 w-3 opacity-80" />
+            <MapPin className="h-3.5 w-3.5 shrink-0" />
+            <span className="sm:hidden">Google Maps</span>
+            <span className="hidden sm:inline">Open in Google Maps</span>
+            <ExternalLink className="h-3 w-3 shrink-0 opacity-80" />
           </a>
         </div>
       )}

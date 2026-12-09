@@ -23,6 +23,7 @@ const MODULES = [
   {
     id: "sos-dispatch",
     short: "3-Stage SOS",
+    mobileShort: "3-Stage SOS",
     title: "Staged Emergency SOS Dispatch",
     count: "4 core safeguards",
     summary:
@@ -49,6 +50,7 @@ const MODULES = [
   {
     id: "medical-id",
     short: "Zero-PII Medical ID",
+    mobileShort: "Medical ID",
     title: "Privacy-First Opaque Medical ID",
     count: "4 core safeguards",
     summary:
@@ -75,6 +77,7 @@ const MODULES = [
   {
     id: "family-circle",
     short: "Family Care Circle",
+    mobileShort: "Family Circle",
     title: "Multi-Member Family Care Circle",
     count: "4 core safeguards",
     summary:
@@ -101,6 +104,7 @@ const MODULES = [
   {
     id: "care-finder",
     short: "Live Care Finder",
+    mobileShort: "Care Finder",
     title: "Real-Time Hospitals & 24h Pharmacies",
     count: "4 core safeguards",
     summary:
@@ -127,6 +131,7 @@ const MODULES = [
   {
     id: "blood-network",
     short: "Masked Blood Network",
+    mobileShort: "Blood Network",
     title: "Audited Community Blood Rescue",
     count: "4 core safeguards",
     summary:
@@ -153,6 +158,7 @@ const MODULES = [
   {
     id: "care-vault",
     short: "Care Vault & Copilot",
+    mobileShort: "Care Vault",
     title: "Offline Care Vault & AI Rx Safety",
     count: "4 core safeguards",
     summary:
@@ -215,7 +221,7 @@ export default function OrbitalEcosystem() {
   const ORBIT_RADIUS = 232;
 
   return (
-    <section id="ecosystem" className="scroll-mt-28 py-24 lg:py-32">
+    <section id="ecosystem" className="scroll-mt-24 py-14 sm:scroll-mt-28 sm:py-20 lg:py-28">
       <div className="mx-auto max-w-[1160px] px-4 sm:px-6">
         <SectionHeading
           accentLine="One Unified Architecture"
@@ -227,7 +233,7 @@ export default function OrbitalEcosystem() {
         <div
           onMouseEnter={() => setHovering(true)}
           onMouseLeave={() => setHovering(false)}
-          className="gsap-orbit-stage relative mt-14 overflow-hidden rounded-[32px] border border-slate-900/[0.08] bg-white/80 px-5 py-10 shadow-[0_32px_80px_-34px_rgba(10,13,20,0.16)] backdrop-blur-2xl sm:px-8 lg:px-10 lg:py-12 dark:border-white/[0.09] dark:bg-[#0b0d14]/88 dark:shadow-[0_40px_100px_-32px_rgba(0,0,0,0.92)]"
+          className="gsap-orbit-stage relative mt-8 overflow-hidden rounded-[24px] border border-slate-900/[0.08] bg-white/80 px-3.5 py-5 shadow-[0_32px_80px_-34px_rgba(10,13,20,0.16)] backdrop-blur-2xl sm:mt-14 sm:rounded-[32px] sm:px-8 sm:py-10 lg:px-10 lg:py-12 dark:border-white/[0.09] dark:bg-[#0b0d14]/88 dark:shadow-[0_40px_100px_-32px_rgba(0,0,0,0.92)]"
         >
           {/* Dynamic module-tinted top specular edge */}
           <div
@@ -239,12 +245,12 @@ export default function OrbitalEcosystem() {
           {/* Smooth color-shifting ambient orb anchored to the orbital wheel */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 -left-24 h-[520px] w-[520px] -translate-y-1/2 rounded-full opacity-70 blur-[110px] transition-[background] duration-700 dark:opacity-55"
+            className="pointer-events-none absolute top-1/2 left-0 h-[260px] w-full max-w-[260px] -translate-y-1/2 rounded-full opacity-70 blur-[90px] transition-[background] duration-700 lg:-left-24 lg:h-[520px] lg:w-[520px] lg:max-w-none lg:blur-[110px] dark:opacity-55"
             style={{ background: activeModule.ambientGlow }}
           />
 
-          {/* Mobile / Tablet Compact Pillar Selector (< lg) */}
-          <div className="mb-8 flex flex-wrap items-center justify-center gap-1.5 lg:hidden">
+          {/* Mobile / Tablet Aligned Grid Pillar Selector (< lg) */}
+          <div className="relative z-10 mb-5 grid grid-cols-2 gap-1.5 sm:mb-7 sm:grid-cols-3 sm:gap-2 lg:hidden">
             {MODULES.map((mod, idx) => {
               const isSelected = idx === active;
               return (
@@ -253,20 +259,89 @@ export default function OrbitalEcosystem() {
                   type="button"
                   onClick={() => setActive(idx)}
                   style={isSelected ? { background: mod.hubBg } : undefined}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-medium transition-[background-color,border-color,color] duration-200 ${
+                  className={`flex min-h-[40px] min-w-0 cursor-pointer items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-[11.5px] font-medium transition-[background-color,border-color,color] duration-200 sm:px-3 sm:text-[12px] ${
                     isSelected
                       ? "border-transparent text-white shadow-sm"
                       : "border-slate-900/10 bg-white/75 text-slate-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300"
                   }`}
                 >
-                  <mod.Icon className="h-3.5 w-3.5" />
-                  <span>{mod.short}</span>
+                  <mod.Icon className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate sm:hidden">{mod.mobileShort}</span>
+                  <span className="hidden truncate sm:inline">{mod.short}</span>
                 </button>
               );
             })}
           </div>
 
-          <div className="relative grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-0">
+          {/* Mobile / Tablet Full-Width Active Pillar Card (< lg) — zero clipping or mask fade */}
+          <div className="relative z-10 lg:hidden">
+            <div
+              key={activeModule.id}
+              style={{ borderColor: activeModule.borderColor }}
+              className="animate-tab-enter relative overflow-hidden rounded-[22px] border text-white shadow-[0_24px_52px_-24px_rgba(7,8,12,0.55)]"
+            >
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0"
+                style={{ background: activeModule.activeBg }}
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/35 to-transparent"
+              />
+              <div className="relative z-10 p-4.5 sm:p-6">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <span className={`${MONO} block text-[11px] font-medium ${activeModule.accentText}`}>
+                      {String(active + 1).padStart(2, "0")} / {String(MODULES.length).padStart(2, "0")} ·{" "}
+                      {activeModule.count}
+                    </span>
+                    <h3 className="mt-1.5 font-landing-headline text-[19px] leading-[1.22] font-semibold tracking-[-0.025em] text-white sm:text-[22px]">
+                      {activeModule.title}
+                    </h3>
+                  </div>
+
+                  <span
+                    style={{ background: activeModule.hubBg }}
+                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/25 text-white shadow-md sm:h-11 sm:w-11"
+                  >
+                    <activeModule.Icon className="h-5 w-5" />
+                  </span>
+                </div>
+
+                <p className="mt-3 text-[13.5px] leading-[1.6] text-slate-200/90 sm:text-[14px]">
+                  {activeModule.summary}
+                </p>
+
+                <div className="mt-4 flex flex-wrap gap-1.5 sm:mt-5 sm:gap-2">
+                  {activeModule.chips.map((chip) => (
+                    <span
+                      key={chip}
+                      className={`inline-flex items-center rounded-lg border px-2.5 py-1 text-[11.5px] font-medium sm:text-[12px] ${activeModule.chipClass}`}
+                    >
+                      {chip}
+                    </span>
+                  ))}
+                </div>
+
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/14 pt-3.5 sm:mt-5 sm:pt-4">
+                  <Link
+                    href={activeModule.href}
+                    className={`inline-flex items-center gap-1 text-[13px] font-medium transition-colors ${activeModule.accentText} hover:text-white`}
+                  >
+                    <span>{activeModule.cta}</span>
+                    <ChevronRight className="h-4 w-4" />
+                  </Link>
+
+                  <span className={`${MONO} text-[10.5px] text-slate-300/80 sm:text-[11px]`}>
+                    HealthORE Core Graph
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="relative hidden grid-cols-1 items-center gap-8 lg:grid lg:grid-cols-12 lg:gap-0">
             {/* ===== Left: True Continuous-Motion Orbital Arc Wheel (Desktop lg+) ===== */}
             <div className="relative hidden h-[620px] items-center lg:col-span-5 lg:flex">
               {/* Large sculptural concentric orbital dial emerging gracefully from left edge */}
@@ -544,7 +619,7 @@ export default function OrbitalEcosystem() {
           </div>
 
           {/* Minimal Bottom Control Bar */}
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-slate-900/[0.07] pt-5 dark:border-white/[0.07]">
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-900/[0.07] pt-4 sm:mt-6 sm:gap-4 sm:pt-5 dark:border-white/[0.07]">
             <div className="flex items-center">
               {MODULES.map((mod, idx) => (
                 <button
@@ -553,14 +628,14 @@ export default function OrbitalEcosystem() {
                   onClick={() => setActive(idx)}
                   aria-label={`Select ${mod.title}`}
                   aria-current={idx === active ? "true" : undefined}
-                  className="group inline-flex h-8 min-w-8 cursor-pointer items-center justify-center rounded-full px-1.5"
+                  className="group inline-flex h-8 min-w-5 cursor-pointer items-center justify-center rounded-full px-1 sm:min-w-8 sm:px-1.5"
                 >
                   <span
                     aria-hidden="true"
                     style={idx === active ? { backgroundColor: mod.dotColor } : undefined}
                     className={`block h-1.5 rounded-full transition-[width,background-color] duration-300 ${
                       idx === active
-                        ? "w-8"
+                        ? "w-6 sm:w-8"
                         : "w-1.5 bg-slate-300 group-hover:bg-slate-500 dark:bg-white/20 dark:group-hover:bg-white/40"
                     }`}
                   />
@@ -568,7 +643,7 @@ export default function OrbitalEcosystem() {
               ))}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
                 onClick={() => setPaused((v) => !v)}

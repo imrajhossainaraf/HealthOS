@@ -85,9 +85,9 @@ export default function ElevatedNavbar() {
   return (
     <>
       {/* Sticky wrapper carries NO transform so backdrop-filter remains native */}
-      <header className="sticky top-3 z-50 px-3 sm:px-6">
+      <header className="sticky top-[max(0.75rem,env(safe-area-inset-top))] z-50 px-3 sm:px-6">
         <div
-          className={`nav-glass relative mx-auto flex h-[54px] items-center justify-between gap-2 overflow-hidden rounded-full px-3.5 sm:h-[56px] sm:px-5 ${
+          className={`nav-glass relative mx-auto flex h-[52px] items-center justify-between gap-1.5 overflow-hidden rounded-full px-2.5 sm:h-[56px] sm:gap-2 sm:px-5 ${
             scrolled
               ? "nav-glass-elevated max-w-[960px]"
               : "max-w-[1120px]"
@@ -96,10 +96,10 @@ export default function ElevatedNavbar() {
           {/* Minimal Formal Brand */}
           <Link
             href="/"
-            className="inline-flex shrink-0 items-center gap-2 rounded-full py-1 pr-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full py-1 pr-0.5 sm:gap-2 sm:pr-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
           >
-            <BrandLogo className="h-7 w-auto shrink-0 object-contain sm:h-7.5" />
-            <span className="font-landing-headline text-[15.5px] font-semibold tracking-[-0.02em] text-slate-950 dark:text-white">
+            <BrandLogo className="h-6 w-auto shrink-0 object-contain sm:h-7.5" />
+            <span className="font-landing-headline text-[14.5px] font-semibold tracking-[-0.02em] text-slate-950 sm:text-[15.5px] dark:text-white">
               HealthORE
             </span>
           </Link>
@@ -128,7 +128,7 @@ export default function ElevatedNavbar() {
           </nav>
 
           {/* Formal Right Actions */}
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <ThemeToggle className="h-8! w-8!" />
 
             <Link
@@ -140,7 +140,7 @@ export default function ElevatedNavbar() {
 
             <Link
               href="/login"
-              className="inline-flex items-center gap-1 rounded-full bg-slate-950 px-3.5 py-1.5 text-[12.5px] font-medium text-white shadow-[0_1px_2px_rgba(0,0,0,0.2)] transition-[background-color,transform] duration-150 hover:bg-slate-800 active:scale-[0.97] sm:px-4 sm:text-[13px] dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
+              className="inline-flex items-center gap-1 rounded-full bg-slate-950 px-3 py-1.5 text-[12px] font-medium whitespace-nowrap text-white shadow-[0_1px_2px_rgba(0,0,0,0.2)] transition-[background-color,transform] duration-150 hover:bg-slate-800 active:scale-[0.97] sm:px-4 sm:text-[13px] dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
             >
               <span>Sign up</span>
               <ChevronRight className="h-3.5 w-3.5 opacity-80" />
@@ -180,31 +180,31 @@ export default function ElevatedNavbar() {
             onClick={() => setMobileOpen(false)}
             className="fixed inset-0 bg-slate-950/40 backdrop-blur-[4px]"
           />
-          <div className="nav-glass nav-glass-elevated relative z-10 mx-3 mt-20 flex flex-col gap-1 rounded-3xl p-4">
+          <div className="nav-glass nav-glass-elevated relative z-10 mx-3 mt-[calc(4.75rem+env(safe-area-inset-top))] flex max-h-[calc(100dvh-6rem)] flex-col gap-1 overflow-y-auto overscroll-contain rounded-3xl p-4">
             {NAV_LINKS.map((item) => (
               <a
                 key={item.href}
                 href={item.href}
                 onClick={() => setMobileOpen(false)}
-                className="flex items-center justify-between rounded-xl px-4 py-3 text-[14.5px] font-medium text-slate-900 transition-colors hover:bg-slate-950/[0.05] dark:text-slate-100 dark:hover:bg-white/[0.06]"
+                className="flex min-h-[44px] items-center justify-between rounded-xl px-4 py-3 text-[14.5px] font-medium text-slate-900 transition-colors hover:bg-slate-950/[0.05] dark:text-slate-100 dark:hover:bg-white/[0.06]"
               >
                 <span>{item.label}</span>
                 <ChevronRight className="h-4 w-4 opacity-50" />
               </a>
             ))}
             <div className="my-2 h-px bg-slate-900/8 dark:bg-white/10" />
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-2 min-[340px]:grid-cols-2">
               <Link
                 href="/login"
                 onClick={() => setMobileOpen(false)}
-                className="inline-flex items-center justify-center rounded-xl border border-slate-900/10 py-2.5 text-[13.5px] font-medium text-slate-900 dark:border-white/12 dark:text-slate-100"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-900/10 py-2.5 text-[13.5px] font-medium text-slate-900 dark:border-white/12 dark:text-slate-100"
               >
                 Log in
               </Link>
               <Link
                 href="/emergency"
                 onClick={() => setMobileOpen(false)}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-rose-600 py-2.5 text-[13.5px] font-medium text-white"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-rose-600 py-2.5 text-[13.5px] font-medium text-white"
               >
                 <Siren className="h-3.5 w-3.5" />
                 <span>Emergency 999</span>

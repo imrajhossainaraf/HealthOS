@@ -55,10 +55,10 @@ export default function OrganizationsSection() {
     }
   };
 
-  const inputCls = `w-full rounded-xl border border-slate-900/12 bg-white px-3.5 py-2.5 text-[14px] ${INK} placeholder:text-slate-400 transition-[border-color,background-color,box-shadow] duration-150 focus:border-teal-600 focus:ring-2 focus:ring-teal-500/18 focus:outline-none dark:border-white/10 dark:bg-white/[0.04] dark:placeholder:text-slate-500 dark:focus:border-teal-400 dark:focus:bg-[#111520]`;
+  const inputCls = `w-full rounded-xl border border-slate-900/12 bg-white px-3.5 py-2.5 text-[16px] sm:text-[14px] ${INK} placeholder:text-slate-400 transition-[border-color,background-color,box-shadow] duration-150 focus:border-teal-600 focus:ring-2 focus:ring-teal-500/18 focus:outline-none dark:border-white/10 dark:bg-white/[0.04] dark:placeholder:text-slate-500 dark:focus:border-teal-400 dark:focus:bg-[#111520]`;
 
   return (
-    <section id="organizations" className="scroll-mt-28 py-24 lg:py-32">
+    <section id="organizations" className="scroll-mt-24 py-14 sm:scroll-mt-28 sm:py-20 lg:py-28">
       <div className="mx-auto max-w-[1160px] px-4 sm:px-6">
         <SectionHeading
           accentLine="HealthORE for Organizations"
@@ -68,11 +68,11 @@ export default function OrganizationsSection() {
 
         <div
           onPointerMove={handleGlassMove}
-          className="gsap-org-card lg-prism lg-glow mt-14 overflow-hidden rounded-[28px] border border-slate-900/[0.08] p-6 sm:p-8 lg:p-10 dark:border-white/[0.08]"
+          className="gsap-org-card lg-prism lg-glow mt-8 overflow-hidden rounded-[24px] border border-slate-900/[0.08] p-4 sm:mt-14 sm:rounded-[28px] sm:p-8 lg:p-10 dark:border-white/[0.08]"
         >
-          <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-10">
+          <div className="grid grid-cols-1 items-start gap-6 sm:gap-8 lg:grid-cols-12 lg:gap-10">
             {/* Left Architectural Column */}
-            <div className="flex flex-col gap-5 lg:col-span-6">
+            <div className="flex flex-col gap-4 sm:gap-5 lg:col-span-6">
               <div className="relative overflow-hidden rounded-2xl border border-slate-900/[0.08] dark:border-white/[0.08]">
                 <Image
                   src="/images/carousel-campus-ops.jpg"
@@ -80,28 +80,31 @@ export default function OrganizationsSection() {
                   width={960}
                   height={540}
                   sizes="(max-width: 1024px) 100vw, 560px"
-                  className="h-56 w-full object-cover sm:h-64"
+                  className="h-52 w-full object-cover sm:h-64"
                 />
-                <div className="absolute right-3 bottom-3 left-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/18 bg-slate-950/65 px-3.5 py-2 text-white backdrop-blur-md">
-                  <span className="text-[12px] font-medium">
-                    Internal Dispatch Console · Real-Time GPS Pin
+                <div className="absolute right-2.5 bottom-2.5 left-2.5 flex items-center justify-between gap-2 rounded-xl border border-white/18 bg-slate-950/70 px-3 py-2 text-white backdrop-blur-md sm:right-3 sm:bottom-3 sm:left-3 sm:px-3.5">
+                  <span className="truncate text-[11.5px] font-medium sm:text-[12px]">
+                    <span className="sm:hidden">Dispatch Console · Live GPS</span>
+                    <span className="hidden sm:inline">Internal Dispatch Console · Live GPS Pin</span>
                   </span>
-                  <span className="font-landing-mono text-[11px] font-medium text-teal-300">
+                  <span className="font-landing-mono shrink-0 text-[10.5px] font-medium text-teal-300 sm:text-[11px]">
                     SLA Logged
                   </span>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:gap-3">
                 {[
                   { Icon: Activity, label: "Internal SOS Routing", detail: "Campus & security first" },
                   { Icon: BadgeCheck, label: "Bulk QR Cards", detail: "Zero-PII member IDs" },
                   { Icon: ClipboardCheck, label: "Audited SLA Logs", detail: "Timestamped handoffs" },
                 ].map(({ Icon, label, detail }) => (
-                  <div key={label} className="lg-inner rounded-xl p-3.5">
-                    <Icon className={`mb-2 h-4.5 w-4.5 ${TEAL}`} strokeWidth={1.9} />
-                    <span className={`block text-[12.5px] font-semibold ${INK}`}>{label}</span>
-                    <span className={`mt-0.5 block text-[11.5px] ${SUB}`}>{detail}</span>
+                  <div key={label} className="lg-inner flex items-center gap-3 rounded-xl p-3 sm:block sm:p-3.5">
+                    <Icon className={`h-4.5 w-4.5 shrink-0 sm:mb-2 ${TEAL}`} strokeWidth={1.9} />
+                    <div className="min-w-0">
+                      <span className={`block text-[12.5px] font-semibold ${INK}`}>{label}</span>
+                      <span className={`mt-0.5 block text-[11.5px] ${SUB}`}>{detail}</span>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -111,7 +114,7 @@ export default function OrganizationsSection() {
             <div className="lg:col-span-6">
               <form
                 onSubmit={handleWaitlist}
-                className="lg-inner flex flex-col gap-4 rounded-2xl p-5 sm:p-7"
+                className="lg-inner flex flex-col gap-4 rounded-2xl p-4 sm:p-7"
               >
                 <div className="border-b border-slate-900/[0.07] pb-4 dark:border-white/[0.07]">
                   <h3 className={`font-landing-headline text-[19px] font-semibold tracking-[-0.02em] ${INK}`}>

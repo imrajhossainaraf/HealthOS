@@ -206,9 +206,9 @@ export default function AppShell({ children }) {
 
   if (isShellHidden(pathname, status)) {
     if (pathname === "/") {
-      return <div className="min-h-screen flex-1">{children}</div>;
+      return <div className="min-h-dvh flex-1">{children}</div>;
     }
-    return <main className="min-h-screen flex-1">{children}</main>;
+    return <main className="min-h-dvh flex-1">{children}</main>;
   }
 
   const isActive = (href) =>
@@ -218,18 +218,22 @@ export default function AppShell({ children }) {
   const userInitials = getInitials(user?.name || user?.email);
 
   return (
-    <div className="flex min-h-screen flex-col bg-transparent font-landing-body text-zinc-950 dark:text-white">
+    <div className="flex min-h-dvh flex-col bg-transparent font-landing-body text-zinc-950 dark:text-white">
       {/* Full-Width Elevated Floating Navbar (mirrors Landing ElevatedNavbar) */}
-      <header ref={navRef} className="sticky top-3 z-40 px-3 sm:px-6">
+      <header
+        ref={navRef}
+        className="sticky top-[max(0.75rem,env(safe-area-inset-top))] z-40 px-3 sm:px-6"
+      >
         <div className="relative mx-auto max-w-[1280px]">
           <div
-            className={`app-navbar relative flex h-[56px] items-center justify-between gap-2 overflow-hidden rounded-full px-3 sm:px-4 ${
+            className={`app-navbar relative flex h-[52px] items-center justify-between gap-1.5 overflow-hidden rounded-full px-2.5 sm:h-[56px] sm:gap-2 sm:px-4 ${
               scrolled ? "app-navbar-elevated" : ""
             }`}
           >
             {/* Left: Brand Wordmark */}
-            <div className="flex shrink-0 items-center gap-3">
-              <BrandWordmark href="/dashboard" size="md" />
+            <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+              <BrandWordmark href="/dashboard" size="sm" className="sm:hidden" />
+              <BrandWordmark href="/dashboard" size="md" className="hidden sm:inline-flex" />
             </div>
 
             {/* Center: Whisper-Clean Horizontal Navigation + More Menu */}
@@ -288,8 +292,8 @@ export default function AppShell({ children }) {
               </button>
             </nav>
 
-            {/* Right: Copilot, SOS, Theme, Profile Icon */}
-            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {/* Right: Copilot, SOS (tablet/desktop; phones have bottom SOS dock), Notifications, Theme, Profile */}
+            <div className="flex shrink-0 items-center gap-1 sm:gap-2">
               <button
                 type="button"
                 onClick={() => {
@@ -297,7 +301,7 @@ export default function AppShell({ children }) {
                   setCopilotOpen(true);
                 }}
                 aria-label="Open AI Care Copilot"
-                className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full border border-violet-500/20 bg-violet-500/[0.07] px-2.5 text-[12px] font-medium text-violet-700 transition-colors hover:bg-violet-500/[0.13] sm:px-3 dark:border-violet-400/25 dark:bg-violet-500/[0.13] dark:text-violet-200 dark:hover:bg-violet-500/[0.2]"
+                className="inline-flex h-8.5 w-8.5 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-violet-500/20 bg-violet-500/[0.07] text-[12px] font-medium text-violet-700 transition-colors hover:bg-violet-500/[0.13] sm:w-auto sm:px-3 dark:border-violet-400/25 dark:bg-violet-500/[0.13] dark:text-violet-200 dark:hover:bg-violet-500/[0.2]"
               >
                 <Sparkles className="h-3.5 w-3.5 text-violet-600 dark:text-violet-300" />
                 <span className="hidden xl:inline">{t("shell.askCopilot", "Copilot")}</span>
@@ -306,7 +310,7 @@ export default function AppShell({ children }) {
 
               <Link
                 href="/emergency?sos=1"
-                className="app-btn-danger h-8.5 px-3 text-[12px]"
+                className="app-btn-danger hidden h-8.5 px-3 text-[12px] sm:inline-flex"
               >
                 <Siren className="h-3.5 w-3.5" strokeWidth={2} />
                 <span>SOS</span>
@@ -435,7 +439,7 @@ export default function AppShell({ children }) {
             <div
               role="menu"
               aria-label="Profile and account options"
-              className="app-panel-elevated animate-enter absolute right-0 top-[calc(100%+10px)] z-50 w-[308px] max-w-[calc(100vw-24px)] overflow-hidden p-3"
+              className="app-panel-elevated animate-enter absolute right-0 top-[calc(100%+10px)] z-50 max-h-[calc(100dvh-6rem)] w-[308px] max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain p-3"
             >
               <SpecularTopLine />
 
@@ -583,7 +587,7 @@ export default function AppShell({ children }) {
       </header>
 
       {/* Main Full-Width Editorial Workspace */}
-      <main className="flex-1 pb-24 lg:pb-12">{children}</main>
+      <main className="flex-1 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-12">{children}</main>
 
       {/* Minimal Architectural Footer (mirrors Landing.js) */}
       <footer className="hidden border-t border-black/[0.07] lg:block dark:border-white/[0.075]">
@@ -608,7 +612,7 @@ export default function AppShell({ children }) {
       {/* Floating Mobile Pill Bottom Dock */}
       <nav
         aria-label="Mobile navigation"
-        className="app-navbar app-navbar-elevated fixed inset-x-3 bottom-3 z-40 grid grid-cols-5 rounded-full px-2 py-1.5 lg:hidden"
+        className="app-navbar app-navbar-elevated fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 grid grid-cols-5 rounded-full px-1.5 py-1.5 lg:hidden"
       >
         <MobileTab
           href="/dashboard"
@@ -624,7 +628,7 @@ export default function AppShell({ children }) {
         />
         <Link
           href="/emergency"
-          className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-rose-600 dark:text-rose-400"
+          className="flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-rose-600 dark:text-rose-400"
         >
           <span
             className={`grid h-8 w-11 place-items-center rounded-full transition-colors ${
@@ -642,7 +646,7 @@ export default function AppShell({ children }) {
           type="button"
           onClick={() => toggleMenu("mobile")}
           aria-expanded={mobileMenuOpen}
-          className={`flex cursor-pointer flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
+          className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
             mobileMenuOpen || isMoreRouteActive
               ? "text-violet-600 dark:text-violet-400"
               : "text-zinc-500 dark:text-zinc-400"
@@ -664,8 +668,12 @@ export default function AppShell({ children }) {
             onClick={closeMenus}
             className="fixed inset-0 bg-black/50 backdrop-blur-[4px]"
           />
-          <div className="app-panel-elevated relative z-10 overflow-hidden rounded-t-[28px] rounded-b-none border-x-0 border-b-0 p-5">
+          <div className="app-panel-elevated relative z-10 max-h-[85dvh] overflow-y-auto overscroll-contain rounded-t-[28px] rounded-b-none border-x-0 border-b-0 px-4 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:px-5">
             <SpecularTopLine />
+            <div
+              aria-hidden="true"
+              className="mx-auto mb-3 h-1 w-10 rounded-full bg-zinc-900/15 dark:bg-white/20"
+            />
             <div className="mb-4 flex items-center justify-between border-b border-black/[0.07] pb-3.5 dark:border-white/[0.08]">
               <BrandWordmark size="sm" suffix="Workspaces" />
               <button
@@ -685,7 +693,7 @@ export default function AppShell({ children }) {
               <select
                 value={activeMemberId}
                 onChange={(e) => setActiveMemberId(e.target.value)}
-                className="app-select text-[13px]"
+                className="app-select sm:text-[13px]"
               >
                 {members.map((m) => (
                   <option key={m.id} value={m.id}>
@@ -703,7 +711,7 @@ export default function AppShell({ children }) {
                     key={item.href}
                     href={item.href}
                     onClick={closeMenus}
-                    className={`flex items-center gap-2.5 rounded-2xl border px-3 py-2.5 text-[12.5px] font-medium transition-colors ${
+                    className={`flex min-h-[44px] items-center gap-2 rounded-2xl border px-3 py-2.5 text-[12.5px] font-medium transition-colors ${
                       active
                         ? "border-blue-500/30 bg-blue-500/[0.08] text-zinc-950 dark:border-violet-400/35 dark:bg-violet-500/[0.14] dark:text-white"
                         : "app-tile text-zinc-800 dark:text-zinc-200"
@@ -741,16 +749,16 @@ export default function AppShell({ children }) {
               </div>
             </div>
 
-            <div className="mt-3.5 flex gap-2">
+            <div className="mt-3.5 grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
               <button
                 type="button"
                 onClick={() => {
                   closeMenus();
                   setCopilotOpen(true);
                 }}
-                className="app-btn-accent flex-1 px-4 py-2.5 text-[13px]"
+                className="app-btn-accent px-4 py-2.5 text-[13px]"
               >
-                <Sparkles className="h-4 w-4" />
+                <Sparkles className="h-4 w-4 shrink-0" />
                 <span>AI Care Copilot</span>
               </button>
               <button
@@ -761,7 +769,7 @@ export default function AppShell({ children }) {
                 }}
                 className="app-btn-secondary px-4 py-2.5 text-[13px]"
               >
-                <LogOut className="h-4 w-4" />
+                <LogOut className="h-4 w-4 shrink-0" />
                 <span>Sign out</span>
               </button>
             </div>
@@ -778,7 +786,7 @@ function MobileTab({ href, label, Icon, active }) {
   return (
     <Link
       href={href}
-      className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors ${
+      className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors ${
         active
           ? "text-blue-600 dark:text-blue-400"
           : "text-zinc-500 dark:text-zinc-400"

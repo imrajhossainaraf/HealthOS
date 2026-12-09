@@ -172,7 +172,7 @@ export default function FamilyPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1280px] px-4 py-7 sm:px-6">
+    <div className="mx-auto max-w-[1280px] px-3.5 py-5 sm:px-6 sm:py-7">
       <PageHeader
         title="Family Care Circle"
         meta={
@@ -208,7 +208,7 @@ export default function FamilyPage() {
       />
 
       {/* Connected Care Circle Accounts */}
-      <section className="app-panel mt-6 p-6">
+      <section className="app-panel mt-5 p-4.5 sm:mt-6 sm:p-6">
         <PanelHeader
           icon={UsersRound}
           iconTone="purple"
@@ -225,8 +225,8 @@ export default function FamilyPage() {
 
         <PwaPushCard />
 
-        <div className="grid gap-5 lg:grid-cols-2">
-          <div>
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <div className="min-w-0">
             {circle.members.length === 0 ? (
               <EmptyState
                 icon={UsersRound}
@@ -275,12 +275,12 @@ export default function FamilyPage() {
             )}
           </div>
 
-          <div className="app-inset p-4.5">
+          <div className="app-inset min-w-0 p-4 sm:p-4.5">
             <p className="flex items-center gap-2 text-[13px] font-semibold text-zinc-950 dark:text-white">
               <UserPlus className="h-4 w-4 text-violet-600 dark:text-violet-400" />
               <span>Invite a Family Member or Caregiver</span>
             </p>
-            <div className="mt-3 grid gap-2.5 sm:grid-cols-3">
+            <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
               <select
                 value={inviteForm.relation}
                 onChange={(e) => setInviteForm((f) => ({ ...f, relation: e.target.value }))}
@@ -304,7 +304,7 @@ export default function FamilyPage() {
               type="button"
               disabled={inviting}
               onClick={createInvite}
-              className="app-btn-accent mt-3 px-4.5 py-2 text-[12.5px]"
+              className="app-btn-accent mt-3 w-full px-4.5 py-2.5 text-[12.5px] sm:w-auto sm:py-2"
             >
               <Link2 className="h-3.5 w-3.5" />
               <span>{inviting ? "Creating…" : "Create Invite Link"}</span>
@@ -381,8 +381,8 @@ export default function FamilyPage() {
       )}
 
       {/* Dependent Profiles Grid + Add Form + Sticky Member Card */}
-      <div className="mt-6 grid gap-6 lg:grid-cols-12">
-        <div className="space-y-5 lg:col-span-7">
+      <div className="mt-6 grid grid-cols-1 gap-5 sm:gap-6 lg:grid-cols-12">
+        <div className="min-w-0 space-y-5 lg:col-span-7">
           <section>
             <div className="mb-3 flex items-center justify-between">
               <h2 className="font-landing-headline text-[16px] font-semibold tracking-[-0.02em] text-slate-950 dark:text-white">
@@ -400,7 +400,7 @@ export default function FamilyPage() {
                 description="Add a child or elderly parent without a smartphone below to keep their emergency card handy."
               />
             ) : (
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {family.map((m) => (
                   <FamilyMemberCard
                     key={m.id}
@@ -422,7 +422,7 @@ export default function FamilyPage() {
               title="Add a Dependent Member"
               subtitle="Add an email address to alert this family member automatically when you trigger an SOS."
             />
-            <div className="grid gap-2.5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <input
                 className="app-input"
                 placeholder="Name"
@@ -503,7 +503,7 @@ export default function FamilyPage() {
           </section>
         </div>
 
-        <div className="lg:sticky lg:top-22 lg:col-span-5 lg:self-start">
+        <div className="min-w-0 lg:sticky lg:top-22 lg:col-span-5 lg:self-start">
           <h2 className="mb-3 flex items-center gap-2 font-landing-headline text-[16px] font-semibold tracking-[-0.02em] text-zinc-950 dark:text-white">
             <IdCard className="h-4.5 w-4.5 text-blue-600 dark:text-blue-400" />
             <span>Member Card Preview</span>

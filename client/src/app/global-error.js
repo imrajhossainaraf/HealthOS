@@ -13,7 +13,9 @@ export default function GlobalError({ reset }) {
       <body
         style={{
           margin: 0,
-          minHeight: "100vh",
+          minHeight: "100dvh",
+          padding: 16,
+          boxSizing: "border-box",
           display: "grid",
           placeItems: "center",
           background: "linear-gradient(180deg, #fafafc 0%, #f4f6fa 100%)",
@@ -25,8 +27,9 @@ export default function GlobalError({ reset }) {
           style={{
             width: "100%",
             maxWidth: 440,
+            boxSizing: "border-box",
             margin: "0 auto",
-            padding: 32,
+            padding: 24,
             borderRadius: 24,
             background: "rgba(255,255,255,0.9)",
             border: "1px solid rgba(10,13,20,0.085)",

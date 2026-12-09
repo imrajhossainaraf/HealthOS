@@ -451,11 +451,11 @@ export default function EmergencyPage() {
   }, [isAuthed, active, fireSOS]);
 
   return (
-    <div className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6 lg:py-10">
+    <div className="mx-auto max-w-[1280px] px-3.5 py-5 sm:px-6 sm:py-8 lg:py-10">
       {/* Guest Flagship Floating Pill Navbar */}
       {!isAuthed && (
-        <div className="app-navbar mb-7 flex flex-wrap items-center justify-between gap-3 rounded-full px-4 py-2.5">
-          <div className="flex items-center gap-3">
+        <div className="app-navbar mb-5 flex items-center justify-between gap-2 rounded-full px-3 py-2 sm:mb-7 sm:gap-3 sm:px-4 sm:py-2.5">
+          <div className="flex shrink-0 items-center gap-2.5 sm:gap-3">
             <BrandWordmark href="/" size="sm" />
             <Link
               href="/"
@@ -465,13 +465,14 @@ export default function EmergencyPage() {
               <span>Home</span>
             </Link>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <span className="hidden text-[12px] text-zinc-500 md:inline dark:text-zinc-400">
               Guest mode: 999, Hospitals &amp; Offline First Aid ready
             </span>
             <ThemeToggle className="h-8! w-8!" />
-            <Link href="/login" className="app-btn-primary px-3.5 py-1.5 text-[12px]">
-              <span>Sign in for Live SOS</span>
+            <Link href="/login" className="app-btn-primary px-3 py-1.5 text-[12px] sm:px-3.5">
+              <span className="sm:hidden">Sign in</span>
+              <span className="hidden sm:inline">Sign in for Live SOS</span>
               <ChevronRight className="h-3.5 w-3.5" />
             </Link>
           </div>
@@ -595,8 +596,8 @@ export default function EmergencyPage() {
         })()}
 
       {/* Main Split: SOS Control Console (5 cols) + Live Responder Map (7 cols) */}
-      <div className="mt-6 grid gap-5 lg:grid-cols-12 lg:items-stretch">
-        <section className="app-panel-elevated relative flex flex-col overflow-hidden p-6 lg:col-span-5">
+      <div className="mt-5 grid grid-cols-1 gap-4 sm:mt-6 sm:gap-5 lg:grid-cols-12 lg:items-stretch">
+        <section className="app-panel-elevated relative flex min-w-0 flex-col overflow-hidden p-4.5 sm:p-6 lg:col-span-5">
           <SpecularTopLine tone="rose" />
           <PanelHeader
             icon={Siren}
@@ -616,20 +617,20 @@ export default function EmergencyPage() {
 
           <div className="flex flex-1 flex-col items-center justify-center py-4 text-center">
             {!isAuthed ? (
-              <div className="max-w-sm space-y-5">
-                <div className="mx-auto inline-flex rounded-full border border-rose-500/20 bg-rose-500/[0.04] p-3">
+              <div className="w-full max-w-sm space-y-5">
+                <div className="mx-auto inline-flex rounded-full border border-rose-500/20 bg-rose-500/[0.04] p-2.5 sm:p-3">
                   <a
                     href="tel:999"
-                    className="grid h-40 w-40 place-items-center rounded-full bg-gradient-to-b from-rose-500 to-rose-600 font-landing-headline text-[22px] font-bold tracking-[-0.02em] text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),0_18px_38px_-14px_rgba(225,29,72,0.6)] transition-transform hover:scale-[1.02] active:scale-[0.97]"
+                    className="grid h-36 w-36 place-items-center rounded-full bg-gradient-to-b from-rose-500 to-rose-600 font-landing-headline text-[21px] font-bold tracking-[-0.02em] text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),0_18px_38px_-14px_rgba(225,29,72,0.6)] transition-transform hover:scale-[1.02] active:scale-[0.97] sm:h-40 sm:w-40 sm:text-[22px]"
                   >
                     CALL 999
                   </a>
                 </div>
-                <p className="text-[13.5px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+                <p className="text-[13px] leading-relaxed text-zinc-500 sm:text-[13.5px] dark:text-zinc-400">
                   Live multi-stage SOS beacons require a free account so responders can verify alerts
                   and notify your saved family &amp; contacts.
                 </p>
-                <Link href="/login" className="app-btn-primary px-5 py-2.5 text-[13px]">
+                <Link href="/login" className="app-btn-primary w-full px-5 py-2.5 text-[13px] sm:w-auto">
                   <span>Sign in to enable Live SOS</span>
                   <ChevronRight className="h-4 w-4" />
                 </Link>
@@ -662,11 +663,11 @@ export default function EmergencyPage() {
                 </div>
 
                 {/* Precision Hardware-Style Instant SOS Trigger */}
-                <div className="mx-auto inline-flex rounded-full border border-rose-500/20 bg-rose-500/[0.045] p-3 dark:border-rose-400/20 dark:bg-rose-500/[0.06]">
+                <div className="mx-auto inline-flex rounded-full border border-rose-500/20 bg-rose-500/[0.045] p-2.5 sm:p-3 dark:border-rose-400/20 dark:bg-rose-500/[0.06]">
                   <button
                     type="button"
                     onClick={fireSOS}
-                    className="grid h-40 w-40 cursor-pointer place-items-center rounded-full bg-gradient-to-b from-rose-500 to-rose-600 font-landing-headline text-[32px] font-bold tracking-[-0.02em] text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),0_18px_40px_-14px_rgba(225,29,72,0.58)] transition-[transform,filter] duration-150 hover:scale-[1.02] hover:brightness-105 active:scale-[0.97]"
+                    className="grid h-36 w-36 cursor-pointer place-items-center rounded-full bg-gradient-to-b from-rose-500 to-rose-600 font-landing-headline text-[30px] font-bold tracking-[-0.02em] text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),0_18px_40px_-14px_rgba(225,29,72,0.58)] transition-[transform,filter] duration-150 hover:scale-[1.02] hover:brightness-105 active:scale-[0.97] sm:h-40 sm:w-40 sm:text-[32px]"
                   >
                     SOS
                   </button>
@@ -730,7 +731,7 @@ export default function EmergencyPage() {
 
         <section
           id="live-map"
-          className="app-panel flex scroll-mt-24 flex-col p-6 lg:col-span-7"
+          className="app-panel flex min-w-0 scroll-mt-24 flex-col p-4.5 sm:p-6 lg:col-span-7"
         >
           <PanelHeader
             icon={Radio}
@@ -845,7 +846,7 @@ export default function EmergencyPage() {
             </div>
           )}
 
-          <div className="min-h-[340px] flex-1 overflow-hidden rounded-2xl border border-black/[0.08] dark:border-white/[0.09]">
+          <div className="h-[280px] min-h-[280px] w-full flex-1 overflow-hidden rounded-2xl border border-black/[0.08] sm:h-auto sm:min-h-[340px] dark:border-white/[0.09]">
             <MapView
               you={gpsCoords}
               center={gpsCoords ? [gpsCoords.lat, gpsCoords.lng] : MAP_FALLBACK_CENTER}
@@ -887,45 +888,45 @@ export default function EmergencyPage() {
       </div>
 
       {/* Quick Action 4-Tile Strip — Seamless Monochrome Glass with Refined Icon Accents */}
-      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
         <a
           href="tel:999"
-          className="app-panel flex items-center justify-center gap-2.5 p-4 text-[13px] font-medium text-zinc-950 transition-colors hover:border-rose-500/35 dark:text-white dark:hover:border-rose-400/35"
+          className="app-panel flex items-center justify-center gap-2 p-3.5 text-[12.5px] font-medium text-zinc-950 transition-colors hover:border-rose-500/35 sm:gap-2.5 sm:p-4 sm:text-[13px] dark:text-white dark:hover:border-rose-400/35"
         >
-          <PhoneCall className="h-4 w-4 text-rose-600 dark:text-rose-400" />
-          <span>Call 999</span>
+          <PhoneCall className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+          <span className="truncate">Call 999</span>
         </a>
         <button
           type="button"
           onClick={requestLocation}
-          className="app-panel flex cursor-pointer items-center justify-center gap-2.5 p-4 text-[13px] font-medium text-zinc-950 transition-colors hover:border-blue-500/35 dark:text-white dark:hover:border-blue-400/35"
+          className="app-panel flex cursor-pointer items-center justify-center gap-2 p-3.5 text-[12.5px] font-medium text-zinc-950 transition-colors hover:border-blue-500/35 sm:gap-2.5 sm:p-4 sm:text-[13px] dark:text-white dark:hover:border-blue-400/35"
         >
-          <LocateFixed className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-          <span>Share GPS</span>
+          <LocateFixed className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" />
+          <span className="truncate">Share GPS</span>
         </button>
         {isAuthed ? (
           <a
             href="#health-card"
-            className="app-panel flex items-center justify-center gap-2.5 p-4 text-[13px] font-medium text-zinc-950 transition-colors hover:border-violet-500/35 dark:text-white dark:hover:border-violet-400/35"
+            className="app-panel flex items-center justify-center gap-2 p-3.5 text-[12.5px] font-medium text-zinc-950 transition-colors hover:border-violet-500/35 sm:gap-2.5 sm:p-4 sm:text-[13px] dark:text-white dark:hover:border-violet-400/35"
           >
-            <IdCard className="h-4 w-4 text-violet-600 dark:text-violet-400" />
-            <span>Health Card</span>
+            <IdCard className="h-4 w-4 shrink-0 text-violet-600 dark:text-violet-400" />
+            <span className="truncate">Health Card</span>
           </a>
         ) : (
           <Link
             href="/login"
-            className="app-panel flex items-center justify-center gap-2.5 p-4 text-[13px] font-medium text-zinc-950 transition-colors hover:border-violet-500/35 dark:text-white dark:hover:border-violet-400/35"
+            className="app-panel flex items-center justify-center gap-2 p-3.5 text-[12.5px] font-medium text-zinc-950 transition-colors hover:border-violet-500/35 sm:gap-2.5 sm:p-4 sm:text-[13px] dark:text-white dark:hover:border-violet-400/35"
           >
-            <ShieldCheck className="h-4 w-4 text-violet-600 dark:text-violet-400" />
-            <span>Sign in</span>
+            <ShieldCheck className="h-4 w-4 shrink-0 text-violet-600 dark:text-violet-400" />
+            <span className="truncate">Sign in</span>
           </Link>
         )}
         <a
           href="#first-aid"
-          className="app-panel flex items-center justify-center gap-2.5 p-4 text-[13px] font-medium text-zinc-950 transition-colors hover:border-blue-500/35 dark:text-white dark:hover:border-blue-400/35"
+          className="app-panel flex items-center justify-center gap-2 p-3.5 text-[12.5px] font-medium text-zinc-950 transition-colors hover:border-blue-500/35 sm:gap-2.5 sm:p-4 sm:text-[13px] dark:text-white dark:hover:border-blue-400/35"
         >
-          <HeartPulse className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-          <span>First Aid Guide</span>
+          <HeartPulse className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" />
+          <span className="truncate">First Aid Guide</span>
         </a>
       </div>
 
@@ -1001,10 +1002,10 @@ export default function EmergencyPage() {
       )}
 
       {/* Emergency Profile + Nearby Care */}
-      <div className="mt-8 grid gap-6 lg:grid-cols-2">
+      <div className="mt-7 grid grid-cols-1 gap-5 sm:mt-8 sm:gap-6 lg:grid-cols-2">
         {isAuthed && (
-          <section>
-            <h2 className="mb-3 font-landing-headline text-[18px] font-semibold tracking-[-0.02em] text-slate-950 dark:text-white">
+          <section className="min-w-0">
+            <h2 className="mb-3 font-landing-headline text-[17px] font-semibold tracking-[-0.02em] text-slate-950 sm:text-[18px] dark:text-white">
               Emergency Profile
             </h2>
             <HealthCard profile={profile} contacts={contacts} />
@@ -1020,14 +1021,14 @@ export default function EmergencyPage() {
           </section>
         )}
 
-        <section className={isAuthed ? "" : "lg:col-span-2"}>
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 className="font-landing-headline text-[18px] font-semibold tracking-[-0.02em] text-slate-950 dark:text-white">
+        <section className={`min-w-0 ${isAuthed ? "" : "lg:col-span-2"}`}>
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-landing-headline text-[17px] leading-snug font-semibold tracking-[-0.02em] text-slate-950 sm:text-[18px] dark:text-white">
               Nearby Hospitals, Clinics &amp; Pharmacies
             </h2>
             <Link
               href="/hospitals"
-              className="inline-flex items-center gap-1 text-[12.5px] font-medium text-blue-600 hover:underline dark:text-blue-400"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[12.5px] font-medium text-blue-600 hover:underline dark:text-blue-400"
             >
               <span>Full Care Finder</span>
               <ChevronRight className="h-3.5 w-3.5" />
@@ -1035,7 +1036,7 @@ export default function EmergencyPage() {
           </div>
 
           {!gpsCoords ? (
-            <div className="app-panel p-6">
+            <div className="app-panel p-4.5 sm:p-6">
               <div className="flex items-start gap-3">
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800/80 dark:bg-blue-950/80 dark:text-blue-300">
                   <Hospital className="h-4.5 w-4.5" />
@@ -1076,7 +1077,7 @@ export default function EmergencyPage() {
               {careList.map((h) => (
                 <div
                   key={h.id}
-                  className="app-panel flex items-center justify-between gap-3 px-4 py-3.5"
+                  className="app-panel flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-3 sm:flex-nowrap sm:gap-3 sm:px-4 sm:py-3.5"
                 >
                   <div className="min-w-0">
                     <p className="truncate text-[13.5px] font-semibold text-slate-950 dark:text-white">
@@ -1131,7 +1132,7 @@ export default function EmergencyPage() {
           </h2>
           <StatusBadge tone="teal">Offline Ready</StatusBadge>
         </div>
-        <div className="grid items-start gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-2.5 sm:grid-cols-2 sm:gap-3">
           {FIRST_AID.map((item) => (
             <FirstAidCard key={item.name} item={item} />
           ))}
@@ -1222,10 +1223,10 @@ function BeaconActive({
                     {b.num}
                   </span>
                   <div className="min-w-0">
-                    <p className="truncate text-[13px] font-semibold text-slate-950 dark:text-white">
+                    <p className="text-[13px] leading-snug font-semibold text-slate-950 dark:text-white">
                       {b.label}
                     </p>
-                    <p className="truncate text-[11.5px] text-slate-500 dark:text-slate-400">
+                    <p className="mt-0.5 text-[11.5px] leading-snug text-slate-500 dark:text-slate-400">
                       {reached && people.length ? people.join(", ") : b.desc}
                     </p>
                   </div>

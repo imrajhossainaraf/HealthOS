@@ -136,10 +136,10 @@ export default function BentoShowcase() {
       : CARE_PLACES.filter((p) => p.category === placeFilter);
 
   const cardSurface =
-    "bento-card lg-surface lg-glow relative overflow-hidden rounded-[24px] border border-slate-900/[0.08] p-6 sm:p-7 dark:border-white/[0.08]";
+    "bento-card lg-surface lg-glow relative overflow-hidden rounded-[22px] border border-slate-900/[0.08] p-4.5 sm:rounded-[24px] sm:p-7 dark:border-white/[0.08]";
 
   return (
-    <section id="bento" className="scroll-mt-28 py-24 lg:py-32">
+    <section id="bento" className="scroll-mt-24 py-14 sm:scroll-mt-28 sm:py-20 lg:py-28">
       <div className="mx-auto max-w-[1160px] px-4 sm:px-6">
         <SectionHeading
           accentLine="Precision Platform"
@@ -148,7 +148,7 @@ export default function BentoShowcase() {
         />
 
         {/* Formal Asymmetric 12-Column Hairline Bento Grid */}
-        <div className="mt-14 grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="mt-8 grid grid-cols-1 gap-3.5 sm:mt-14 sm:gap-4 lg:grid-cols-12">
           {/* ===== Bento 1 (7 cols): Family Care Circle ===== */}
           <article onPointerMove={handleGlassMove} className={`${cardSurface} group lg:col-span-7`}>
             <div className="grid grid-cols-1 items-center gap-6 md:grid-cols-12">
@@ -211,13 +211,13 @@ export default function BentoShowcase() {
             onPointerMove={handleGlassMove}
             className={`${cardSurface} flex flex-col justify-between gap-5 lg:col-span-5`}
           >
-            <div className="flex items-start justify-between gap-3">
-              <div>
+            <div className="flex flex-wrap items-start justify-between gap-2.5 sm:flex-nowrap sm:gap-3">
+              <div className="min-w-0">
                 <span className={`${MONO} inline-flex items-center gap-1.5 text-[11px] font-medium ${ROSE}`}>
                   <Timer className="h-3.5 w-3.5" />
                   Pocket-Alarm Guard
                 </span>
-                <h3 className={`mt-1.5 font-landing-headline text-[21px] leading-[1.2] font-semibold tracking-[-0.025em] ${INK}`}>
+                <h3 className={`mt-1.5 font-landing-headline text-[19px] leading-[1.2] font-semibold tracking-[-0.025em] sm:text-[21px] ${INK}`}>
                   3-Second Cancel SOS Dispatch
                 </h3>
               </div>
@@ -231,7 +231,7 @@ export default function BentoShowcase() {
               </button>
             </div>
 
-            <div className="lg-inner relative overflow-hidden rounded-xl p-4">
+            <div className="lg-inner relative overflow-hidden rounded-xl p-3.5 sm:p-4">
               <div
                 className="absolute bottom-0 left-0 h-[2px] bg-rose-500 transition-[width] duration-100"
                 style={{
@@ -246,17 +246,17 @@ export default function BentoShowcase() {
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <span className={`block text-[11px] font-medium ${SUB}`}>Incident Timeline</span>
-                  <span className={`${MONO} mt-0.5 block truncate text-[12px] font-medium tabular-nums ${INK}`}>
+                  <span className={`${MONO} mt-0.5 block text-[11.5px] leading-snug font-medium tabular-nums sm:text-[12px] ${INK}`}>
                     {sosStatusText}
                   </span>
                 </div>
-                <span className={`font-landing-headline shrink-0 text-[28px] font-semibold tabular-nums ${ROSE}`}>
+                <span className={`font-landing-headline shrink-0 text-[25px] font-semibold tabular-nums sm:text-[28px] ${ROSE}`}>
                   {(tenthsLeft / 10).toFixed(1)}s
                 </span>
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
               {[
                 { s: "Stage 1", n: "Family", on: sosPhase === "dispatched" },
                 { s: "Stage 2", n: "Contacts", on: false },
@@ -264,16 +264,18 @@ export default function BentoShowcase() {
               ].map((st) => (
                 <div
                   key={st.s}
-                  className={`rounded-xl border px-2.5 py-2.5 text-center transition-colors duration-200 ${
+                  className={`rounded-xl border px-1.5 py-2 text-center transition-colors duration-200 sm:px-2.5 sm:py-2.5 ${
                     st.on
                       ? "border-rose-500/40 bg-rose-500/10"
                       : "border-slate-900/[0.07] bg-white/50 dark:border-white/[0.07] dark:bg-white/[0.02]"
                   }`}
                 >
-                  <span className={`${MONO} block text-[10.5px] font-medium ${st.on ? ROSE : SUB}`}>
+                  <span className={`${MONO} block text-[10px] font-medium sm:text-[10.5px] ${st.on ? ROSE : SUB}`}>
                     {st.s}
                   </span>
-                  <span className={`mt-0.5 block text-[12px] font-medium ${INK}`}>{st.n}</span>
+                  <span className={`mt-0.5 block truncate text-[11px] font-medium sm:text-[12px] ${INK}`}>
+                    {st.n}
+                  </span>
                 </div>
               ))}
             </div>
@@ -285,13 +287,13 @@ export default function BentoShowcase() {
             className={`${cardSurface} flex flex-col justify-between gap-5 lg:col-span-4`}
           >
             <div>
-              <div className="flex items-center justify-between gap-2">
-                <QrCode className={`h-5 w-5 ${TEAL}`} strokeWidth={1.85} />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <QrCode className={`h-5 w-5 shrink-0 ${TEAL}`} strokeWidth={1.85} />
                 <div className="inline-flex rounded-full border border-slate-900/[0.08] bg-slate-950/[0.03] p-0.5 dark:border-white/[0.08] dark:bg-white/[0.04]">
                   <button
                     type="button"
                     onClick={() => setQrView("responder")}
-                    className={`rounded-full px-3 py-1.5 text-[11.5px] font-medium transition-colors ${
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors sm:px-3 sm:py-1.5 sm:text-[11.5px] ${
                       qrView === "responder"
                         ? "bg-white text-slate-950 shadow-xs dark:bg-white/[0.12] dark:text-white"
                         : SUB
@@ -302,7 +304,7 @@ export default function BentoShowcase() {
                   <button
                     type="button"
                     onClick={() => setQrView("private")}
-                    className={`rounded-full px-3 py-1.5 text-[11.5px] font-medium transition-colors ${
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors sm:px-3 sm:py-1.5 sm:text-[11.5px] ${
                       qrView === "private"
                         ? "bg-white text-slate-950 shadow-xs dark:bg-white/[0.12] dark:text-white"
                         : SUB
@@ -457,7 +459,7 @@ export default function BentoShowcase() {
 
           {/* ===== Bento 6 (12 cols): Live Care Finder ===== */}
           <article onPointerMove={handleGlassMove} className={`${cardSurface} group lg:col-span-12`}>
-            <div className="grid grid-cols-1 items-center gap-7 lg:grid-cols-12">
+            <div className="grid grid-cols-1 items-center gap-5 sm:gap-7 lg:grid-cols-12">
               <div className="relative overflow-hidden rounded-2xl border border-slate-900/[0.08] lg:col-span-5 dark:border-white/[0.08]">
                 <Image
                   src="/images/workflow-clinic.jpg"
@@ -465,26 +467,26 @@ export default function BentoShowcase() {
                   width={960}
                   height={540}
                   sizes="(max-width: 1024px) 100vw, 480px"
-                  className="h-64 w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-[1.03] lg:h-[290px]"
+                  className="h-52 w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-[1.03] sm:h-64 lg:h-[290px]"
                 />
-                <div className="absolute bottom-3 left-3 rounded-full border border-white/20 bg-slate-950/65 px-3.5 py-1 text-[12px] font-medium text-white backdrop-blur-md">
+                <div className="absolute bottom-3 left-3 rounded-full border border-white/20 bg-slate-950/65 px-3 py-1 text-[11.5px] font-medium text-white backdrop-blur-md sm:px-3.5 sm:text-[12px]">
                   Hospitals &amp; 24h Pharmacies
                 </div>
               </div>
 
-              <div className="flex flex-col gap-5 lg:col-span-7">
+              <div className="flex flex-col gap-4 sm:gap-5 lg:col-span-7">
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <div>
-                    <h3 className={`font-landing-headline text-[23px] leading-[1.2] font-semibold tracking-[-0.025em] ${INK}`}>
+                    <h3 className={`font-landing-headline text-[20px] leading-[1.2] font-semibold tracking-[-0.025em] sm:text-[23px] ${INK}`}>
                       Real-Time Local Care Finder
                     </h3>
-                    <p className={`mt-1.5 max-w-[52ch] text-[14px] leading-[1.6] ${SUB}`}>
+                    <p className={`mt-1.5 max-w-[52ch] text-[13.5px] leading-[1.6] sm:text-[14px] ${SUB}`}>
                       Locate open trauma hospitals, diagnostic labs, and 24-hour pharmacies nearby
                       with live distance and turn-by-turn directions.
                     </p>
                   </div>
 
-                  <div className="inline-flex flex-wrap gap-1 rounded-full border border-slate-900/[0.08] bg-slate-950/[0.03] p-0.5 dark:border-white/[0.08] dark:bg-white/[0.04]">
+                  <div className="inline-flex max-w-full flex-wrap gap-1 rounded-2xl border border-slate-900/[0.08] bg-slate-950/[0.03] p-0.5 sm:rounded-full dark:border-white/[0.08] dark:bg-white/[0.04]">
                     {[
                       { id: "all", label: "All" },
                       { id: "emergency", label: "Emergency ER" },
@@ -494,7 +496,7 @@ export default function BentoShowcase() {
                         key={tab.id}
                         type="button"
                         onClick={() => setPlaceFilter(tab.id)}
-                        className={`rounded-full px-3 py-1 text-[12px] font-medium transition-colors ${
+                        className={`rounded-full px-2.5 py-1 text-[11.5px] font-medium transition-colors sm:px-3 sm:text-[12px] ${
                           placeFilter === tab.id
                             ? "bg-white text-slate-950 shadow-xs dark:bg-white/[0.12] dark:text-white"
                             : SUB

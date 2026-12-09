@@ -206,7 +206,7 @@ export default function DoctorPortalClient({
   if (!authorized || !record) {
     return (
       <PublicCardShell maxWidth="max-w-lg">
-        <div className="app-panel-elevated relative overflow-hidden p-6 sm:p-8">
+        <div className="app-panel-elevated relative overflow-hidden p-5 sm:p-8">
           <SpecularTopLine tone="blue" />
           <div className="flex items-center justify-between gap-2">
             <Link
@@ -247,7 +247,7 @@ export default function DoctorPortalClient({
               />
             </FormField>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <FormField label="Registration / License No." hint="Optional">
                 <input
                   className="app-input app-mono"
@@ -375,9 +375,9 @@ export default function DoctorPortalClient({
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* LEFT 7 COLS: READ-ONLY COMPREHENSIVE PATIENT RECORD */}
-        <div className="space-y-5 lg:col-span-7">
+        <div className="min-w-0 space-y-5 lg:col-span-7">
           {/* Patient Identity + Warnings + Allergies */}
           <section className="app-panel p-5">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.07] pb-4 dark:border-white/[0.08]">
@@ -432,7 +432,7 @@ export default function DoctorPortalClient({
               </div>
             )}
 
-            <div className="mt-4 grid gap-2.5 sm:grid-cols-3">
+            <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
               <div className="app-tile border-rose-500/20 p-3">
                 <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
                   Allergies
@@ -463,7 +463,7 @@ export default function DoctorPortalClient({
                 <Activity className="h-4 w-4 text-blue-600 dark:text-blue-400" />
                 <span>Patient Vitals</span>
               </h2>
-              <div className="mt-3 grid gap-2.5 sm:grid-cols-3">
+              <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                 {latestVitalsList.map((v) => (
                   <div key={v.type} className="app-inset p-3">
                     <div className="flex items-center justify-between">
@@ -632,7 +632,7 @@ export default function DoctorPortalClient({
         </div>
 
         {/* RIGHT 5 COLS: WRITE NEW PRESCRIPTION PAD (APPEND-ONLY) */}
-        <div className="no-print lg:sticky lg:top-6 lg:col-span-5 lg:self-start">
+        <div className="no-print min-w-0 lg:sticky lg:top-6 lg:col-span-5 lg:self-start">
           <section className="app-panel-elevated relative overflow-hidden p-5">
             <SpecularTopLine tone="blue" />
             <div className="flex items-center justify-between gap-2 border-b border-black/[0.07] pb-3.5 dark:border-white/[0.08]">
@@ -667,7 +667,7 @@ export default function DoctorPortalClient({
                 />
               </FormField>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <FormField label="Date">
                   <input
                     type="date"
@@ -691,7 +691,7 @@ export default function DoctorPortalClient({
                 <p className="mb-2.5 text-[12.5px] font-semibold text-zinc-950 dark:text-white">
                   Add Medicine
                 </p>
-                <div className="grid gap-2 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <input
                     className="app-input"
                     placeholder="Medicine name *"

@@ -321,14 +321,14 @@ export default function DashboardPage() {
 
   if (!hp) {
     return (
-      <div className="mx-auto max-w-[1280px] space-y-6 px-4 py-8 sm:px-6">
-        <div className="h-14 w-72 animate-pulse rounded-2xl bg-slate-950/[0.06] dark:bg-white/[0.06]" />
-        <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+      <div className="mx-auto max-w-[1280px] space-y-6 px-3.5 py-6 sm:px-6 sm:py-8">
+        <div className="h-14 w-72 max-w-full animate-pulse rounded-2xl bg-slate-950/[0.06] dark:bg-white/[0.06]" />
+        <div className="grid grid-cols-2 gap-3 sm:gap-3.5 lg:grid-cols-4">
           {[1, 2, 3, 4].map((n) => (
             <div key={n} className="app-panel h-28 animate-pulse" />
           ))}
         </div>
-        <div className="grid gap-5 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           <div className="app-panel h-80 animate-pulse lg:col-span-7" />
           <div className="app-panel h-80 animate-pulse lg:col-span-5" />
         </div>
@@ -351,7 +351,7 @@ export default function DashboardPage() {
   });
 
   return (
-    <div className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6 lg:py-10">
+    <div className="mx-auto max-w-[1280px] px-3.5 py-5 sm:px-6 sm:py-8 lg:py-10">
       {/* Live Network Alert Banner */}
       {recentAlerts.length > 0 && (
         <div className="app-panel mb-6 flex flex-wrap items-center justify-between gap-3 border-rose-500/30 px-5 py-3.5">
@@ -505,7 +505,7 @@ export default function DashboardPage() {
       )}
 
       {/* 4-Column Clinical KPI Telemetry Strip */}
-      <section aria-label="Daily care summary" className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <section aria-label="Daily care summary" className="mt-5 grid grid-cols-2 gap-3 sm:mt-6 sm:gap-4 lg:grid-cols-4">
         <MetricTile
           icon={Pill}
           tone="blue"
@@ -589,11 +589,11 @@ export default function DashboardPage() {
       </section>
 
       {/* Main 12-Column Asymmetric Clinical Bento Grid */}
-      <div className="mt-6 grid gap-5 lg:grid-cols-12">
+      <div className="mt-5 grid grid-cols-1 gap-4 sm:mt-6 sm:gap-5 lg:grid-cols-12">
         {/* Left 7 Cols: Medications + Clinical Vitals */}
-        <div className="space-y-5 lg:col-span-7">
+        <div className="min-w-0 space-y-4 sm:space-y-5 lg:col-span-7">
           {/* Today's Medications */}
-          <section className="app-panel p-6">
+          <section className="app-panel p-4.5 sm:p-6">
             <PanelHeader
               icon={Pill}
               iconTone="blue"
@@ -640,7 +640,7 @@ export default function DashboardPage() {
                           : "hover:bg-white/70 dark:hover:bg-white/[0.03]"
                       }`}
                     >
-                      <label className="flex flex-1 cursor-pointer items-center gap-3">
+                      <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
                         <span
                           className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border transition-colors ${
                             checked
@@ -688,7 +688,7 @@ export default function DashboardPage() {
           </section>
 
           {/* Clinical Vitals Quick Log + Trend */}
-          <section className="app-panel p-6">
+          <section className="app-panel p-4.5 sm:p-6">
             <PanelHeader
               icon={Activity}
               iconTone="blue"
@@ -726,12 +726,12 @@ export default function DashboardPage() {
               </div>
             )}
 
-            <form onSubmit={submitVital} className="grid gap-2.5 sm:grid-cols-4">
+            <form onSubmit={submitVital} className="grid grid-cols-1 gap-2.5 sm:grid-cols-4">
               <select
                 value={vitalForm.type}
                 onChange={(e) => setVitalForm((f) => ({ ...f, type: e.target.value }))}
                 aria-label="Vital type"
-                className="app-select text-[13px]"
+                className="app-select sm:text-[13px]"
               >
                 {Object.entries(VITAL_META).map(([k, v]) => (
                   <option key={k} value={k}>
@@ -741,9 +741,10 @@ export default function DashboardPage() {
               </select>
 
               {vitalForm.type === "bp" ? (
-                <>
+                <div className="grid grid-cols-2 gap-2.5 sm:contents">
                   <input
                     type="number"
+                    inputMode="numeric"
                     required
                     min="40"
                     max="280"
@@ -751,10 +752,11 @@ export default function DashboardPage() {
                     aria-label="Systolic blood pressure (mmHg)"
                     value={vitalForm.systolic}
                     onChange={(e) => setVitalForm((f) => ({ ...f, systolic: e.target.value }))}
-                    className="app-input app-mono text-[13px]"
+                    className="app-input app-mono sm:text-[13px]"
                   />
                   <input
                     type="number"
+                    inputMode="numeric"
                     required
                     min="20"
                     max="180"
@@ -762,38 +764,39 @@ export default function DashboardPage() {
                     aria-label="Diastolic blood pressure (mmHg)"
                     value={vitalForm.diastolic}
                     onChange={(e) => setVitalForm((f) => ({ ...f, diastolic: e.target.value }))}
-                    className="app-input app-mono text-[13px]"
+                    className="app-input app-mono sm:text-[13px]"
                   />
-                </>
+                </div>
               ) : (
-                <>
+                <div className="grid grid-cols-2 gap-2.5 sm:contents">
                   <input
                     type="number"
+                    inputMode="decimal"
                     step="0.1"
                     required
                     placeholder={`Value (${VITAL_META[vitalForm.type]?.unit})`}
                     value={vitalForm.value}
                     onChange={(e) => setVitalForm((f) => ({ ...f, value: e.target.value }))}
-                    className="app-input app-mono text-[13px]"
+                    className="app-input app-mono sm:text-[13px]"
                   />
                   <select
                     value={vitalForm.context}
                     onChange={(e) => setVitalForm((f) => ({ ...f, context: e.target.value }))}
                     aria-label="Reading context"
-                    className="app-select text-[13px]"
+                    className="app-select sm:text-[13px]"
                   >
                     <option value="resting">Resting</option>
                     <option value="fasting">Fasting</option>
                     <option value="post_meal">After meal</option>
                     <option value="active">Active</option>
                   </select>
-                </>
+                </div>
               )}
 
               <button
                 type="submit"
                 disabled={savingVital}
-                className="app-btn-blue px-4 py-2 text-[12.5px]"
+                className="app-btn-blue px-4 py-2.5 text-[12.5px] sm:py-2"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>{savingVital ? "Saving…" : "Log Vital"}</span>
@@ -803,9 +806,9 @@ export default function DashboardPage() {
         </div>
 
         {/* Right 5 Cols: Care Circle + Clinical Properties */}
-        <div className="space-y-5 lg:col-span-5">
+        <div className="min-w-0 space-y-4 sm:space-y-5 lg:col-span-5">
           {/* Care Circle Status */}
-          <section className="app-panel p-6">
+          <section className="app-panel p-4.5 sm:p-6">
             <PanelHeader
               icon={HeartPulse}
               iconTone="purple"
@@ -886,12 +889,12 @@ export default function DashboardPage() {
               </ul>
             )}
 
-            <div className="mt-4 flex gap-2">
+            <div className="mt-4 grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
               <button
                 type="button"
                 disabled={checkingIn}
                 onClick={() => sendCheckIn("unwell")}
-                className="app-btn-secondary flex-1 px-3 py-2 text-[12px]"
+                className="app-btn-secondary w-full px-3 py-2 text-[12px]"
               >
                 Feeling Unwell
               </button>
@@ -899,7 +902,7 @@ export default function DashboardPage() {
                 type="button"
                 disabled={checkingIn}
                 onClick={() => sendCheckIn("need_help")}
-                className="app-btn-danger-soft flex-1 px-3 py-2 text-[12px]"
+                className="app-btn-danger-soft w-full px-3 py-2 text-[12px]"
               >
                 Request Family Help
               </button>
@@ -907,7 +910,7 @@ export default function DashboardPage() {
           </section>
 
           {/* Clinical Properties Snapshot */}
-          <section className="app-panel p-6">
+          <section className="app-panel p-4.5 sm:p-6">
             <PanelHeader
               icon={ClipboardCheck}
               iconTone="blue"
@@ -962,7 +965,7 @@ export default function DashboardPage() {
       </div>
 
       {/* Full-Width 6-Column Quick Workspaces Strip */}
-      <section className="app-panel mt-5 p-6">
+      <section className="app-panel mt-4 p-4.5 sm:mt-5 sm:p-6">
         <div className="mb-4 flex items-center justify-between border-b border-black/[0.065] pb-3.5 dark:border-white/[0.07]">
           <h2 className="font-landing-headline text-[15.5px] font-semibold tracking-[-0.02em] text-zinc-950 dark:text-white">
             Workspaces
@@ -971,12 +974,12 @@ export default function DashboardPage() {
             Synced
           </StatusBadge>
         </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-6">
           {QUICK_WORKSPACES.map((item) => (
             <Link
               key={item.href}
               href={item.href}
-              className="app-tile app-tile-interactive group p-4"
+              className="app-tile app-tile-interactive group min-w-0 p-3.5 sm:p-4"
             >
               <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-black/[0.07] bg-white dark:border-white/[0.08] dark:bg-white/[0.04]">
                 <item.Icon className={`h-4 w-4 ${item.iconTone}`} strokeWidth={1.85} />

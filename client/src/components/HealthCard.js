@@ -212,12 +212,12 @@ export default function HealthCard({ profile = {}, contacts = [], publicCardToke
     <div className="space-y-3">
       <div
         id="health-card"
-        className="printable app-panel-elevated relative overflow-hidden p-5 text-[13.5px]"
+        className="printable app-panel-elevated relative overflow-hidden p-4 text-[13.5px] sm:p-5"
       >
         <SpecularTopLine />
 
         {/* Minimal Flagship Header (mirrors FloatingHeroStage MedicalIdView) */}
-        <div className="mb-4 flex items-center justify-between gap-2 border-b border-black/[0.07] pb-3.5 dark:border-white/[0.08]">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.07] pb-3.5 dark:border-white/[0.08]">
           <div className="flex items-center gap-2">
             <BrandLogo className="h-4.5 w-auto shrink-0 object-contain" />
             <BadgeCheck className="h-4 w-4 text-blue-600 dark:text-blue-400" />
@@ -231,40 +231,40 @@ export default function HealthCard({ profile = {}, contacts = [], publicCardToke
         </div>
 
         {/* Identity + Photo + Blood Group + QR */}
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
             {photoDataUrl && (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={photoDataUrl}
                 alt={name || "Member"}
-                className="h-12 w-12 shrink-0 rounded-xl border border-black/10 object-cover dark:border-white/15"
+                className="h-11 w-11 shrink-0 rounded-xl border border-black/10 object-cover sm:h-12 sm:w-12 dark:border-white/15"
               />
             )}
             <div className="min-w-0">
-              <h3 className="truncate font-landing-headline text-[19px] font-semibold tracking-[-0.025em] text-zinc-950 dark:text-white">
+              <h3 className="truncate font-landing-headline text-[17.5px] font-semibold tracking-[-0.025em] text-zinc-950 sm:text-[19px] dark:text-white">
                 {name || "Unnamed Member"}
               </h3>
-              <p className="mt-0.5 text-[12.5px] text-zinc-500 dark:text-zinc-400">
+              <p className="mt-0.5 text-[12px] text-zinc-500 sm:text-[12.5px] dark:text-zinc-400">
                 {[gender, age != null ? `${age} yrs` : null].filter(Boolean).join(" · ") ||
                   "Complete your profile details"}
               </p>
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2.5">
-            <div className="flex flex-col items-center rounded-xl border border-rose-500/22 bg-rose-500/[0.08] px-3 py-1.5">
+          <div className="flex shrink-0 items-center gap-2">
+            <div className="flex flex-col items-center rounded-xl border border-rose-500/22 bg-rose-500/[0.08] px-2.5 py-1.5 sm:px-3">
               <span className="text-[10px] font-medium text-rose-600 dark:text-rose-400">
                 Blood
               </span>
-              <span className="app-mono font-landing-headline text-[19px] leading-tight font-bold text-rose-600 dark:text-rose-400">
+              <span className="app-mono font-landing-headline text-[18px] leading-tight font-bold text-rose-600 sm:text-[19px] dark:text-rose-400">
                 {bloodGroup || "—"}
               </span>
             </div>
 
             <div className="flex flex-col items-center gap-1">
               <div className="rounded-xl border border-black/10 bg-white p-1 shadow-2xs dark:border-white/15">
-                <QrSvg text={qrText} size={58} />
+                <QrSvg text={qrText} size={54} />
               </div>
               <span className="app-mono text-[9px] leading-none text-zinc-500 dark:text-zinc-400">
                 {publicUrl ? "Scan info" : "Offline"}
@@ -391,21 +391,21 @@ export default function HealthCard({ profile = {}, contacts = [], publicCardToke
         </p>
       </div>
 
-      <div className="no-print flex flex-wrap gap-2">
+      <div className="no-print grid grid-cols-1 gap-2 min-[380px]:grid-cols-2">
         <button
           type="button"
           onClick={print}
-          className="app-btn-secondary flex-1 px-4 py-2.5 text-[13px]"
+          className="app-btn-secondary w-full px-4 py-2.5 text-[13px]"
         >
-          <Printer className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+          <Printer className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" />
           <span>Print Health Card</span>
         </button>
         <button
           type="button"
           onClick={downloadLockScreen}
-          className="app-btn-primary flex-1 px-4 py-2.5 text-[13px]"
+          className="app-btn-primary w-full px-4 py-2.5 text-[13px]"
         >
-          <Download className="h-4 w-4" />
+          <Download className="h-4 w-4 shrink-0" />
           <span>Lock-Screen PNG</span>
         </button>
       </div>

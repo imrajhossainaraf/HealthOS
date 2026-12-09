@@ -295,6 +295,8 @@ html {
   color-scheme: light;
   scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: clip;
 }
 
 body {
@@ -304,6 +306,28 @@ body {
   caret-color: var(--color-primary);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  overflow-x: clip;
+}
+
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+button,
+[role="button"] {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+@media (max-width: 639px), (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
 }
 
 h1, h2, h3 {
@@ -543,12 +567,14 @@ html.dark .landing-optical-veil {
     border: 1px solid rgba(10, 22, 35, 0.085);
     transition: background-color 180ms ease, border-color 180ms ease;
   }
-  .glass-chip:hover { background: rgba(255, 255, 255, 0.96); }
   html.dark .glass-chip {
     background: rgba(255, 255, 255, 0.06);
     border-color: rgba(255, 255, 255, 0.11);
   }
-  html.dark .glass-chip:hover { background: rgba(255, 255, 255, 0.12); }
+  @media (hover: hover) and (pointer: fine) {
+    .glass-chip:hover { background: rgba(255, 255, 255, 0.96); }
+    html.dark .glass-chip:hover { background: rgba(255, 255, 255, 0.12); }
+  }
 
   .glass-sidebar {
     background: rgba(255, 255, 255, 0.68);
@@ -894,14 +920,22 @@ html.dark .landing-optical-veil {
   .app-select,
   .app-textarea {
     width: 100%;
+    min-width: 0;
     border-radius: 12px;
     border: 1px solid rgba(9, 9, 11, 0.12);
     background-color: #ffffff;
     padding: 0.6rem 0.9rem;
-    font-size: 0.875rem;
+    font-size: 1rem;
     line-height: 1.4;
     color: #09090b;
     transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+  }
+  @media (min-width: 640px) and (pointer: fine) {
+    .app-input,
+    .app-select,
+    .app-textarea {
+      font-size: 0.875rem;
+    }
   }
   .app-input::placeholder,
   .app-textarea::placeholder {
@@ -940,6 +974,7 @@ html.dark .landing-optical-veil {
     align-items: center;
     justify-content: center;
     gap: 0.45rem;
+    max-width: 100%;
     border-radius: 9999px;
     background-color: #09090b;
     color: #ffffff;
@@ -949,9 +984,11 @@ html.dark .landing-optical-veil {
     box-shadow: 0 1px 2px rgba(9, 9, 11, 0.16), 0 6px 16px -8px rgba(9, 9, 11, 0.35);
     transition: background-color 150ms ease, transform 150ms var(--ease-out), opacity 150ms ease, box-shadow 180ms ease;
   }
-  .app-btn-primary:hover:not(:disabled),
-  .app-btn-emerald:hover:not(:disabled) {
-    background-color: #27272a;
+  @media (hover: hover) and (pointer: fine) {
+    .app-btn-primary:hover:not(:disabled),
+    .app-btn-emerald:hover:not(:disabled) {
+      background-color: #27272a;
+    }
   }
   .app-btn-primary:active:not(:disabled),
   .app-btn-emerald:active:not(:disabled) {
@@ -968,9 +1005,11 @@ html.dark .landing-optical-veil {
     color: #09090b;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 8px 20px -10px rgba(255, 255, 255, 0.25);
   }
-  html.dark .app-btn-primary:hover:not(:disabled),
-  html.dark .app-btn-emerald:hover:not(:disabled) {
-    background-color: #e4e4e7;
+  @media (hover: hover) and (pointer: fine) {
+    html.dark .app-btn-primary:hover:not(:disabled),
+    html.dark .app-btn-emerald:hover:not(:disabled) {
+      background-color: #e4e4e7;
+    }
   }
 
   .app-btn-accent,
@@ -979,6 +1018,7 @@ html.dark .landing-optical-veil {
     align-items: center;
     justify-content: center;
     gap: 0.45rem;
+    max-width: 100%;
     border-radius: 9999px;
     background-color: #6d28d9;
     color: #ffffff;
@@ -990,9 +1030,11 @@ html.dark .landing-optical-veil {
       0 8px 20px -10px rgba(109, 40, 217, 0.52);
     transition: background-color 150ms ease, transform 150ms var(--ease-out), opacity 150ms ease;
   }
-  .app-btn-accent:hover:not(:disabled),
-  .app-btn-indigo:hover:not(:disabled) {
-    background-color: #5b21b6;
+  @media (hover: hover) and (pointer: fine) {
+    .app-btn-accent:hover:not(:disabled),
+    .app-btn-indigo:hover:not(:disabled) {
+      background-color: #5b21b6;
+    }
   }
   .app-btn-accent:active:not(:disabled),
   .app-btn-indigo:active:not(:disabled) {
@@ -1007,9 +1049,11 @@ html.dark .landing-optical-veil {
   html.dark .app-btn-indigo {
     background-color: #7c3aed;
   }
-  html.dark .app-btn-accent:hover:not(:disabled),
-  html.dark .app-btn-indigo:hover:not(:disabled) {
-    background-color: #6d28d9;
+  @media (hover: hover) and (pointer: fine) {
+    html.dark .app-btn-accent:hover:not(:disabled),
+    html.dark .app-btn-indigo:hover:not(:disabled) {
+      background-color: #6d28d9;
+    }
   }
 
   .app-btn-blue {
@@ -1017,6 +1061,7 @@ html.dark .landing-optical-veil {
     align-items: center;
     justify-content: center;
     gap: 0.45rem;
+    max-width: 100%;
     border-radius: 9999px;
     background-color: #2563eb;
     color: #ffffff;
@@ -1028,8 +1073,10 @@ html.dark .landing-optical-veil {
       0 8px 20px -10px rgba(37, 99, 235, 0.5);
     transition: background-color 150ms ease, transform 150ms var(--ease-out), opacity 150ms ease;
   }
-  .app-btn-blue:hover:not(:disabled) {
-    background-color: #1d4ed8;
+  @media (hover: hover) and (pointer: fine) {
+    .app-btn-blue:hover:not(:disabled) {
+      background-color: #1d4ed8;
+    }
   }
   .app-btn-blue:active:not(:disabled) {
     transform: scale(0.97);
@@ -1044,6 +1091,7 @@ html.dark .landing-optical-veil {
     align-items: center;
     justify-content: center;
     gap: 0.45rem;
+    max-width: 100%;
     border-radius: 9999px;
     border: 1px solid rgba(9, 9, 11, 0.11);
     background-color: rgba(255, 255, 255, 0.9);
@@ -1054,9 +1102,11 @@ html.dark .landing-optical-veil {
     box-shadow: 0 1px 2px rgba(9, 9, 11, 0.04);
     transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease, transform 150ms var(--ease-out), opacity 150ms ease;
   }
-  .app-btn-secondary:hover:not(:disabled) {
-    border-color: rgba(9, 9, 11, 0.22);
-    background-color: #ffffff;
+  @media (hover: hover) and (pointer: fine) {
+    .app-btn-secondary:hover:not(:disabled) {
+      border-color: rgba(9, 9, 11, 0.22);
+      background-color: #ffffff;
+    }
   }
   .app-btn-secondary:active:not(:disabled) {
     transform: scale(0.97);
@@ -1071,10 +1121,12 @@ html.dark .landing-optical-veil {
     color: #e4e4e7;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
   }
-  html.dark .app-btn-secondary:hover:not(:disabled) {
-    border-color: rgba(255, 255, 255, 0.22);
-    background-color: rgba(255, 255, 255, 0.085);
-    color: #ffffff;
+  @media (hover: hover) and (pointer: fine) {
+    html.dark .app-btn-secondary:hover:not(:disabled) {
+      border-color: rgba(255, 255, 255, 0.22);
+      background-color: rgba(255, 255, 255, 0.085);
+      color: #ffffff;
+    }
   }
 
   .app-btn-danger {
@@ -1082,6 +1134,7 @@ html.dark .landing-optical-veil {
     align-items: center;
     justify-content: center;
     gap: 0.45rem;
+    max-width: 100%;
     border-radius: 9999px;
     background-color: #e11d48;
     color: #ffffff;
@@ -1093,8 +1146,10 @@ html.dark .landing-optical-veil {
       0 8px 20px -10px rgba(225, 29, 72, 0.55);
     transition: background-color 150ms ease, transform 150ms var(--ease-out), opacity 150ms ease;
   }
-  .app-btn-danger:hover:not(:disabled) {
-    background-color: #be123c;
+  @media (hover: hover) and (pointer: fine) {
+    .app-btn-danger:hover:not(:disabled) {
+      background-color: #be123c;
+    }
   }
   .app-btn-danger:active:not(:disabled) {
     transform: scale(0.97);
@@ -1109,6 +1164,7 @@ html.dark .landing-optical-veil {
     align-items: center;
     justify-content: center;
     gap: 0.45rem;
+    max-width: 100%;
     border-radius: 9999px;
     border: 1px solid rgba(225, 29, 72, 0.22);
     background-color: rgba(225, 29, 72, 0.06);
@@ -1118,9 +1174,11 @@ html.dark .landing-optical-veil {
     cursor: pointer;
     transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease, transform 150ms var(--ease-out);
   }
-  .app-btn-danger-soft:hover:not(:disabled) {
-    border-color: rgba(225, 29, 72, 0.36);
-    background-color: rgba(225, 29, 72, 0.11);
+  @media (hover: hover) and (pointer: fine) {
+    .app-btn-danger-soft:hover:not(:disabled) {
+      border-color: rgba(225, 29, 72, 0.36);
+      background-color: rgba(225, 29, 72, 0.11);
+    }
   }
   .app-btn-danger-soft:active:not(:disabled) {
     transform: scale(0.97);
@@ -1130,9 +1188,27 @@ html.dark .landing-optical-veil {
     background-color: rgba(244, 63, 94, 0.1);
     color: #fda4af;
   }
-  html.dark .app-btn-danger-soft:hover:not(:disabled) {
-    border-color: rgba(244, 63, 94, 0.42);
-    background-color: rgba(244, 63, 94, 0.16);
+  @media (hover: hover) and (pointer: fine) {
+    html.dark .app-btn-danger-soft:hover:not(:disabled) {
+      border-color: rgba(244, 63, 94, 0.42);
+      background-color: rgba(244, 63, 94, 0.16);
+    }
+  }
+
+  /* Allow full-width buttons to wrap gracefully on narrow phones instead of overflowing */
+  @media (max-width: 480px) {
+    .app-btn-primary.w-full,
+    .app-btn-emerald.w-full,
+    .app-btn-accent.w-full,
+    .app-btn-indigo.w-full,
+    .app-btn-blue.w-full,
+    .app-btn-secondary.w-full,
+    .app-btn-danger.w-full,
+    .app-btn-danger-soft.w-full {
+      white-space: normal;
+      text-align: center;
+      line-height: 1.3;
+    }
   }
 
   .app-pill-tabs {
@@ -1140,7 +1216,8 @@ html.dark .landing-optical-veil {
     flex-wrap: wrap;
     align-items: center;
     gap: 0.25rem;
-    border-radius: 9999px;
+    max-width: 100%;
+    border-radius: 20px;
     border: 1px solid rgba(9, 9, 11, 0.08);
     background-color: rgba(9, 9, 11, 0.035);
     padding: 0.25rem;
@@ -1155,21 +1232,28 @@ html.dark .landing-optical-veil {
     align-items: center;
     gap: 0.4rem;
     border-radius: 9999px;
-    padding: 0.42rem 0.95rem;
+    padding: 0.42rem 0.85rem;
     font-size: 0.8125rem;
     font-weight: 500;
     color: #52525b;
     cursor: pointer;
     transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
   }
-  .app-pill-tab:hover {
-    color: #09090b;
+  @media (min-width: 640px) {
+    .app-pill-tab {
+      padding: 0.42rem 0.95rem;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .app-pill-tab:hover {
+      color: #09090b;
+    }
+    html.dark .app-pill-tab:hover {
+      color: #ffffff;
+    }
   }
   html.dark .app-pill-tab {
     color: #a1a1aa;
-  }
-  html.dark .app-pill-tab:hover {
-    color: #ffffff;
   }
   .app-pill-tab[data-active="true"] {
     background-color: #ffffff;

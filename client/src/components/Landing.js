@@ -229,7 +229,7 @@ export default function Landing() {
   return (
     <div
       ref={rootRef}
-      className={`relative min-h-screen overflow-x-clip font-landing-body ${INK}`}
+      className={`relative min-h-dvh overflow-x-clip font-landing-body ${INK}`}
     >
       <LandingBackdrop />
       <ElevatedNavbar />
@@ -238,7 +238,7 @@ export default function Landing() {
         {/* ===== Monumental Centered Linear / Apple Formal Hero ===== */}
         <section
           id="hero-section"
-          className="relative overflow-x-clip pt-14 pb-12 sm:pt-20 sm:pb-16 lg:pt-24 lg:pb-20"
+          className="relative overflow-x-clip pt-8 pb-10 sm:pt-18 sm:pb-16 lg:pt-24 lg:pb-20"
         >
           {/* Dedicated Hero Banner (Head) Gradient Glow Layer */}
           <div
@@ -259,15 +259,15 @@ export default function Landing() {
               {/* Whisper-thin centered release pill (Linear style) */}
               <Link
                 href="/login"
-                className="hero-pill group inline-flex items-center gap-2 rounded-full border border-slate-900/[0.09] bg-white/80 px-3.5 py-1 text-[12px] font-medium text-slate-600 shadow-xs backdrop-blur-md transition-[border-color,color] duration-150 hover:border-slate-900/20 hover:text-slate-950 dark:border-white/[0.1] dark:bg-white/[0.04] dark:text-slate-300 dark:hover:border-white/20 dark:hover:text-white"
+                className="hero-pill group inline-flex max-w-full items-center gap-1.5 rounded-full border border-slate-900/[0.09] bg-white/80 px-3 py-1 text-[11.5px] font-medium text-slate-600 shadow-xs backdrop-blur-md transition-[border-color,color] duration-150 hover:border-slate-900/20 hover:text-slate-950 sm:gap-2 sm:px-3.5 sm:text-[12px] dark:border-white/[0.1] dark:bg-white/[0.04] dark:text-slate-300 dark:hover:border-white/20 dark:hover:text-white"
               >
-                <span className="h-1.5 w-1.5 rounded-full bg-teal-500" />
-                <span>HealthORE Early Access · Zero-PII Family OS</span>
-                <ChevronRight className="h-3.5 w-3.5 opacity-60 transition-transform duration-150 group-hover:translate-x-0.5" />
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-teal-500" />
+                <span className="truncate">HealthORE Early Access · Zero-PII Family OS</span>
+                <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-60 transition-transform duration-150 group-hover:translate-x-0.5" />
               </Link>
 
               {/* Monumental 2-line formal display headline */}
-              <h1 className="hero-lead mt-7 font-landing-headline text-[38px] leading-[1.06] font-semibold tracking-[-0.04em] text-balance sm:text-[56px] lg:text-[66px]">
+              <h1 className="hero-lead mt-5 font-landing-headline text-[32px] leading-[1.08] font-semibold tracking-[-0.04em] text-balance min-[375px]:text-[36px] sm:mt-7 sm:text-[56px] sm:leading-[1.06] lg:text-[66px]">
                 <span className="block text-slate-950 dark:text-white">
                   Your family&apos;s medical memory.
                 </span>
@@ -278,17 +278,17 @@ export default function Landing() {
 
               {/* Restrained 2-line centered subtitle */}
               <p
-                className={`hero-support mt-6 max-w-[54ch] text-[16px] leading-[1.65] text-pretty sm:text-[18px] ${SUB}`}
+                className={`hero-support mt-4 max-w-[54ch] text-[15px] leading-[1.62] text-pretty sm:mt-6 sm:text-[18px] sm:leading-[1.65] ${SUB}`}
               >
                 Meet the new standard for family health and emergency response. Organize daily
                 prescriptions, opaque medical QR cards, 3-stage SOS dispatch, and live local care.
               </p>
 
               {/* Clean Formal CTA Row (Linear primary pill + Apple-style quiet link) */}
-              <div className="hero-support mt-8 flex flex-wrap items-center justify-center gap-4">
+              <div className="hero-support mt-6 flex w-full max-w-[290px] flex-col items-stretch justify-center gap-3 sm:mt-8 sm:w-auto sm:max-w-none sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
                 <Link
                   href="/login"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-slate-950 px-6 py-3 text-[14px] font-medium text-white shadow-[0_14px_34px_-12px_rgba(10,13,20,0.45)] transition-[background-color,transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:bg-slate-800 active:scale-[0.97] dark:bg-teal-500 dark:text-slate-950 dark:shadow-[0_12px_36px_-8px_rgba(20,184,166,0.55)] dark:hover:bg-teal-400"
+                  className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-full bg-slate-950 px-6 py-3 text-[14px] font-medium text-white shadow-[0_14px_34px_-12px_rgba(10,13,20,0.45)] transition-[background-color,transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:bg-slate-800 active:scale-[0.97] dark:bg-teal-500 dark:text-slate-950 dark:shadow-[0_12px_36px_-8px_rgba(20,184,166,0.55)] dark:hover:bg-teal-400"
                 >
                   <span>Get started free</span>
                   <ChevronRight className="h-4 w-4" />
@@ -296,15 +296,15 @@ export default function Landing() {
 
                 <Link
                   href="/emergency"
-                  className="group inline-flex items-center gap-2 rounded-full border border-slate-900/[0.1] bg-white/75 px-5 py-3 text-[14px] font-medium text-slate-800 backdrop-blur-md transition-[border-color,background-color,color] duration-150 hover:border-rose-500/35 hover:text-rose-700 dark:border-white/[0.1] dark:bg-white/[0.04] dark:text-slate-200 dark:hover:border-rose-400/40 dark:hover:text-rose-300"
+                  className="group inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full border border-slate-900/[0.1] bg-white/75 px-5 py-3 text-[14px] font-medium text-slate-800 backdrop-blur-md transition-[border-color,background-color,color] duration-150 hover:border-rose-500/35 hover:text-rose-700 dark:border-white/[0.1] dark:bg-white/[0.04] dark:text-slate-200 dark:hover:border-rose-400/40 dark:hover:text-rose-300"
                 >
-                  <span className="h-2 w-2 rounded-full bg-rose-500" />
+                  <span className="h-2 w-2 shrink-0 rounded-full bg-rose-500" />
                   <span>Emergency 999 &amp; First Aid</span>
-                  <ChevronRight className="h-4 w-4 opacity-60 transition-transform duration-150 group-hover:translate-x-0.5" />
+                  <ChevronRight className="h-4 w-4 shrink-0 opacity-60 transition-transform duration-150 group-hover:translate-x-0.5" />
                 </Link>
               </div>
 
-              <p className={`hero-support mt-4 text-[12.5px] ${SUB}`}>
+              <p className={`hero-support mt-4 text-[12px] leading-relaxed sm:text-[12.5px] ${SUB}`}>
                 Free during early access · No account required for 999 dialing or offline First Aid
               </p>
             </div>

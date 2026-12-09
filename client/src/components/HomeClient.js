@@ -18,7 +18,7 @@ export default function HomeClient() {
 
   if (status === "authed") {
     return (
-      <div className="grid min-h-screen place-items-center text-primary">
+      <div className="grid min-h-dvh place-items-center text-primary">
         <span className="inline-flex animate-pulse items-center gap-2.5 font-display text-lg font-bold">
           <BrandLogo className="h-7 w-auto shrink-0 object-contain" />
           HealthORE

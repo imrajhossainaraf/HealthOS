@@ -181,7 +181,7 @@ export function NotificationPopover({ onClose }) {
     <div
       role="menu"
       aria-label="Notification Center"
-      className="app-panel-elevated animate-enter absolute right-0 top-[calc(100%+10px)] z-50 w-[360px] max-w-[calc(100vw-24px)] overflow-hidden p-3"
+      className="app-panel-elevated animate-enter absolute right-0 top-[calc(100%+10px)] z-50 flex max-h-[calc(100dvh-6rem)] w-[360px] max-w-[calc(100vw-24px)] flex-col overflow-hidden p-3"
     >
       <SpecularTopLine tone={unreadUrgentCount > 0 ? "rose" : "blue"} />
 
@@ -231,7 +231,7 @@ export function NotificationPopover({ onClose }) {
       </div>
 
       {/* Feed */}
-      <div className="mt-2.5 max-h-[360px] space-y-1.5 overflow-y-auto overscroll-contain pr-0.5">
+      <div className="mt-2.5 min-h-0 flex-1 max-h-[360px] space-y-1.5 overflow-y-auto overscroll-contain pr-0.5">
         {visible.length === 0 ? (
           <div className="py-8 text-center text-[12.5px] text-zinc-500 dark:text-zinc-400">
             <Bell className="mx-auto mb-2 h-5 w-5 opacity-45" />

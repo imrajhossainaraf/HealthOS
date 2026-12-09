@@ -130,12 +130,12 @@ export default function AIAssistantPage() {
   const empty = messages.length === 0;
 
   return (
-    <div className="mx-auto max-w-[920px] px-4 py-6 sm:px-6">
-      <div className="app-panel-elevated relative flex h-[calc(100vh-8.5rem)] max-h-[820px] min-h-[500px] flex-col overflow-hidden rounded-[20px]">
+    <div className="mx-auto max-w-[920px] px-3 py-3 sm:px-6 sm:py-6">
+      <div className="app-panel-elevated relative flex h-[calc(100dvh-10.75rem-env(safe-area-inset-bottom,0px))] max-h-[820px] min-h-[420px] flex-col overflow-hidden rounded-[20px] lg:h-[calc(100dvh-8.5rem)]">
         <SpecularTopLine />
 
         {/* Clean Liquid-Glass Header */}
-        <div className="flex items-center gap-3 border-b border-black/[0.07] px-5 py-4 dark:border-white/[0.08]">
+        <div className="flex items-center gap-2.5 border-b border-black/[0.07] px-3.5 py-3 sm:gap-3 sm:px-5 sm:py-4 dark:border-white/[0.08]">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-violet-500/20 bg-violet-500/[0.08] dark:border-violet-400/25 dark:bg-violet-500/[0.14]">
             <BrandLogo className="h-6 w-auto shrink-0 object-contain" />
           </span>
@@ -185,26 +185,26 @@ export default function AIAssistantPage() {
         )}
 
         {/* Messages */}
-        <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
+        <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-3.5 py-4 sm:px-5 sm:py-5">
           {empty ? (
-            <div className="flex h-full flex-col items-center justify-center text-center">
-              <span className="grid h-14 w-14 place-items-center rounded-2xl border border-slate-900/[0.08] bg-white shadow-xs dark:border-white/[0.1] dark:bg-white/[0.05]">
-                <BrandLogo className="h-8 w-auto shrink-0 object-contain" />
+            <div className="flex min-h-full flex-col items-center justify-center py-2 text-center">
+              <span className="grid h-12 w-12 place-items-center rounded-2xl border border-slate-900/[0.08] bg-white shadow-xs sm:h-14 sm:w-14 dark:border-white/[0.1] dark:bg-white/[0.05]">
+                <BrandLogo className="h-7 w-auto shrink-0 object-contain sm:h-8" />
               </span>
-              <h2 className="mt-4 font-landing-headline text-[21px] font-semibold tracking-[-0.025em] text-slate-950 dark:text-white">
+              <h2 className="mt-3.5 font-landing-headline text-[19px] font-semibold tracking-[-0.025em] text-slate-950 sm:mt-4 sm:text-[21px] dark:text-white">
                 How can I help you today?
               </h2>
-              <p className="mt-1.5 max-w-[48ch] text-[13.5px] leading-relaxed text-slate-500 dark:text-slate-400">
+              <p className="mt-1.5 max-w-[48ch] text-[13px] leading-relaxed text-slate-500 sm:text-[13.5px] dark:text-slate-400">
                 Ask about first aid steps, emergency precautions, your saved prescriptions, or your
                 family health profile.
               </p>
-              <div className="mt-6 grid w-full max-w-2xl gap-2.5 sm:grid-cols-2">
+              <div className="mt-5 grid w-full max-w-2xl grid-cols-1 gap-2 sm:mt-6 sm:grid-cols-2 sm:gap-2.5">
                 {SUGGESTIONS.map((s) => (
                   <button
                     key={s.text}
                     type="button"
                     onClick={() => send(s.text)}
-                    className="app-tile app-tile-interactive flex cursor-pointer items-center gap-3 px-4 py-3 text-left text-[13px] font-medium text-slate-800 dark:text-slate-200"
+                    className="app-tile app-tile-interactive flex cursor-pointer items-center gap-2.5 px-3.5 py-2.5 text-left text-[12.5px] font-medium text-slate-800 sm:gap-3 sm:px-4 sm:py-3 sm:text-[13px] dark:text-slate-200"
                   >
                     <span
                       className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg border ${s.tone}`}
@@ -237,7 +237,7 @@ export default function AIAssistantPage() {
         </div>
 
         {/* Composer */}
-        <div className="border-t border-black/[0.07] px-4 py-3.5 sm:px-5 dark:border-white/[0.08]">
+        <div className="border-t border-black/[0.07] px-3 py-3 sm:px-5 sm:py-3.5 dark:border-white/[0.08]">
           <div className="flex items-end gap-2.5">
             <textarea
               value={input}

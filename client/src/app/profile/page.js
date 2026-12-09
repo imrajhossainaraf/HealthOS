@@ -265,7 +265,7 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1280px] px-4 py-7 sm:px-6">
+    <div className="mx-auto max-w-[1280px] px-3.5 py-5 sm:px-6 sm:py-7">
       <PageHeader
         className="no-print"
         title="Personal Health ID"
@@ -277,9 +277,9 @@ export default function ProfilePage() {
         description="Powers your opaque Emergency QR Card, lock-screen wallpaper, Family Care Circle, and 24-hour Doctor Summaries."
       />
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-12">
+      <div className="mt-5 grid grid-cols-1 gap-5 sm:mt-6 sm:gap-6 lg:grid-cols-12">
         {/* ---------------- FORM (7 cols) ---------------- */}
-        <div className="no-print space-y-5 lg:col-span-7">
+        <div className="no-print min-w-0 space-y-4 sm:space-y-5 lg:col-span-7">
           <Section icon={User} iconTone="slate" band="slate" title="Identity">
             {/* Profile Photo Uploader (included on QR Health ID & SOS alerts) */}
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-black/[0.07] bg-black/[0.02] p-3.5 dark:border-white/[0.08] dark:bg-white/[0.025]">
@@ -329,7 +329,7 @@ export default function ProfilePage() {
               </div>
             </div>
 
-            <div className="grid gap-3.5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
               <FormField label="Full name">
                 <input
                   className="app-input"
@@ -417,7 +417,7 @@ export default function ProfilePage() {
             title="Parent or Guardian"
             subtitle="Automatically notified when you trigger an emergency SOS."
           >
-            <div className="grid gap-3.5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
               <FormField label="Guardian name">
                 <input
                   className="app-input"
@@ -462,7 +462,7 @@ export default function ProfilePage() {
           </Section>
 
           <Section icon={Activity} iconTone="blue" band="blue" title="Baseline Vitals & BMI">
-            <div className="grid gap-3.5 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
               <FormField label="Height (cm)">
                 <input
                   type="number"
@@ -575,7 +575,7 @@ export default function ProfilePage() {
         </div>
 
         {/* ---------------- HEALTH CARD & PRIVACY (5 cols) ---------------- */}
-        <div className="space-y-5 lg:sticky lg:top-22 lg:col-span-5 lg:self-start">
+        <div className="min-w-0 space-y-5 lg:sticky lg:top-22 lg:col-span-5 lg:self-start">
           <div>
             <div className="no-print mb-3 flex items-center justify-between">
               <h2 className="flex items-center gap-2 font-landing-headline text-[16px] font-semibold tracking-[-0.02em] text-zinc-950 dark:text-white">
@@ -593,7 +593,7 @@ export default function ProfilePage() {
           </div>
 
           {cardMeta && (
-            <section className="no-print app-panel p-6">
+            <section className="no-print app-panel p-4.5 sm:p-6">
               <PanelHeader
                 icon={EyeOff}
                 iconTone="purple"
@@ -677,7 +677,7 @@ export default function ProfilePage() {
           )}
 
           {cardMeta && (
-            <section className="no-print app-panel p-6">
+            <section className="no-print app-panel p-4.5 sm:p-6">
               <PanelHeader
                 icon={Stethoscope}
                 iconTone="blue"
@@ -763,7 +763,7 @@ export default function ProfilePage() {
           )}
 
           {cardMeta && (
-            <section className="no-print app-panel p-6">
+            <section className="no-print app-panel p-4.5 sm:p-6">
               <PanelHeader
                 icon={QrCode}
                 iconTone="blue"
@@ -781,10 +781,10 @@ export default function ProfilePage() {
               ) : (
                 <ul className="space-y-2">
                   {cardScans.slice(0, 10).map((s) => (
-                    <li
-                      key={s.id}
-                      className="app-inset flex items-center justify-between gap-2 px-3 py-2 text-[12px]"
-                    >
+                  <li
+                    key={s.id}
+                    className="app-inset flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-3 py-2 text-[12px]"
+                  >
                       <span
                         className={
                           s.type === "panic_link_triggered"
@@ -822,7 +822,7 @@ export default function ProfilePage() {
 
 function Section({ icon, iconTone = "blue", title, subtitle, children }) {
   return (
-    <section className="app-panel p-6">
+    <section className="app-panel min-w-0 p-4.5 sm:p-6">
       <PanelHeader icon={icon} iconTone={iconTone} title={title} subtitle={subtitle} />
       <div>{children}</div>
     </section>
@@ -901,7 +901,7 @@ function VaccinationManager({ items = [], onChange }) {
   };
   return (
     <div className="space-y-3">
-      <div className="grid gap-2.5 sm:grid-cols-[1.4fr_1fr_1fr_auto]">
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1.4fr_1fr_1fr_auto]">
         <input
           className="app-input"
           placeholder="Vaccine (e.g. Tetanus)"
@@ -931,17 +931,19 @@ function VaccinationManager({ items = [], onChange }) {
           {list.map((v, i) => (
             <li
               key={i}
-              className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-[13px]"
+              className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-[13px]"
             >
-              <span className="font-medium text-slate-950 dark:text-white">{v.name}</span>
-              <span className="app-mono text-[11.5px] text-slate-500 dark:text-slate-400">
-                {v.date ? `Given ${v.date}` : "—"}
-                {v.dueDate ? ` · Due ${v.dueDate}` : ""}
-              </span>
+              <div className="min-w-0 flex-1">
+                <span className="block font-medium text-slate-950 dark:text-white">{v.name}</span>
+                <span className="app-mono block text-[11.5px] text-slate-500 dark:text-slate-400">
+                  {v.date ? `Given ${v.date}` : "—"}
+                  {v.dueDate ? ` · Due ${v.dueDate}` : ""}
+                </span>
+              </div>
               <button
                 type="button"
                 onClick={() => onChange(list.filter((_, j) => j !== i))}
-                className="grid h-7 w-7 cursor-pointer place-items-center rounded-full text-slate-400 hover:text-rose-600 dark:hover:text-rose-400"
+                className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-full text-slate-400 hover:text-rose-600 dark:hover:text-rose-400"
                 aria-label={`Remove ${v.name}`}
               >
                 <X className="h-3.5 w-3.5" />
@@ -972,7 +974,7 @@ function ContactManager({ contacts = [], onChange }) {
   };
   return (
     <div className="space-y-3">
-      <div className="grid gap-2.5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
         <input
           className="app-input"
           placeholder="Name"
@@ -1014,9 +1016,9 @@ function ContactManager({ contacts = [], onChange }) {
           {list.map((c, i) => (
             <li
               key={i}
-              className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-[13px]"
+              className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-[13px]"
             >
-              <span className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <span className="font-medium text-slate-950 dark:text-white">{c.name}</span>{" "}
                 {c.relation && (
                   <span className="text-slate-500 dark:text-slate-400">({c.relation})</span>
@@ -1026,18 +1028,20 @@ function ContactManager({ contacts = [], onChange }) {
                     {c.email}
                   </span>
                 )}
-              </span>
-              <span className="app-mono shrink-0 text-[12px] font-medium text-blue-600 dark:text-blue-400">
-                {c.phone}
-              </span>
-              <button
-                type="button"
-                onClick={() => onChange(list.filter((_, j) => j !== i))}
-                className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-full text-slate-400 hover:text-rose-600 dark:hover:text-rose-400"
-                aria-label={`Remove ${c.name}`}
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <span className="app-mono text-[12px] font-medium text-blue-600 dark:text-blue-400">
+                  {c.phone}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onChange(list.filter((_, j) => j !== i))}
+                  className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-full text-slate-400 hover:text-rose-600 dark:hover:text-rose-400"
+                  aria-label={`Remove ${c.name}`}
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </li>
           ))}
         </ul>

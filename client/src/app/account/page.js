@@ -168,7 +168,7 @@ export default function AccountPage() {
       .join("") || "H";
 
   return (
-    <div className="mx-auto max-w-[820px] px-4 py-7 sm:px-6">
+    <div className="mx-auto max-w-[820px] px-3.5 py-5 sm:px-6 sm:py-7">
       <PageHeader
         title="Account & Security"
         description="Manage your HealthORE identity, bilingual preferences, encrypted backups, and security controls."
@@ -234,7 +234,7 @@ export default function AccountPage() {
             }
           />
 
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <MetricTile
               icon={UsersRound}
               tone="indigo"
@@ -263,7 +263,7 @@ export default function AccountPage() {
       )}
 
       {/* App Preferences */}
-      <section className="app-panel mt-5 p-6">
+      <section className="app-panel mt-5 p-4.5 sm:p-6">
         <PanelHeader icon={Globe} iconTone="blue" title="App Preferences" />
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.07] pb-4 dark:border-white/[0.08]">
@@ -299,7 +299,7 @@ export default function AccountPage() {
       </section>
 
       {/* Data Portability */}
-      <section className="app-panel mt-5 p-6">
+      <section className="app-panel mt-5 p-4.5 sm:p-6">
         <PanelHeader
           icon={Database}
           iconTone="purple"
@@ -399,7 +399,7 @@ export default function AccountPage() {
             </form>
           </section>
 
-          <section className="app-panel mt-5 border-rose-500/25 p-6 dark:border-rose-400/25">
+          <section className="app-panel mt-5 border-rose-500/25 p-4.5 sm:p-6 dark:border-rose-400/25">
             <PanelHeader
               icon={ShieldAlert}
               iconTone="rose"

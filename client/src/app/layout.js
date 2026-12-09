@@ -91,6 +91,7 @@ export const viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  interactiveWidget: "resizes-content",
 };
 
 // Runs before first paint so the saved / system theme never flashes the wrong colors.

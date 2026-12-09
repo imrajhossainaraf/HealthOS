@@ -99,7 +99,7 @@ export default function EmergencyHistoryPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1040px] px-4 py-7 sm:px-6">
+    <div className="mx-auto max-w-[1040px] px-3.5 py-5 sm:px-6 sm:py-7">
       <PageHeader
         title="Incident Log"
         meta={
@@ -122,7 +122,7 @@ export default function EmergencyHistoryPage() {
       />
 
       {/* KPI Strip */}
-      <div className="mt-6 grid gap-4 sm:grid-cols-3">
+      <div className="mt-5 grid grid-cols-1 gap-3 sm:mt-6 sm:grid-cols-3 sm:gap-4">
         <MetricTile
           icon={Siren}
           tone="rose"
@@ -144,12 +144,12 @@ export default function EmergencyHistoryPage() {
       </div>
 
       {/* Filter Bar */}
-      <div className="app-panel mt-5 flex flex-wrap items-center gap-2.5 p-3.5">
+      <div className="app-panel mt-5 grid grid-cols-2 gap-2 p-3 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5 sm:p-3.5">
         <select
           value={typeFilter}
           onChange={(e) => setTypeFilter(e.target.value)}
           aria-label="Filter by event type"
-          className="app-select w-auto py-2 text-[13px]"
+          className="app-select py-2 sm:w-auto sm:text-[13px]"
         >
           {["All", ...Object.keys(TYPE_META)].map((o) => (
             <option key={o}>{o}</option>
@@ -159,7 +159,7 @@ export default function EmergencyHistoryPage() {
           value={outcomeFilter}
           onChange={(e) => setOutcomeFilter(e.target.value)}
           aria-label="Filter by outcome"
-          className="app-select w-auto py-2 text-[13px]"
+          className="app-select py-2 sm:w-auto sm:text-[13px]"
         >
           {["All", ...OUTCOMES].map((o) => (
             <option key={o}>{o}</option>
@@ -171,7 +171,7 @@ export default function EmergencyHistoryPage() {
           onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))}
           title="From date"
           aria-label="From date"
-          className="app-input app-mono w-auto py-2 text-[13px]"
+          className="app-input app-mono py-2 sm:w-auto sm:text-[13px]"
         />
         <input
           type="date"
@@ -179,13 +179,13 @@ export default function EmergencyHistoryPage() {
           onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))}
           title="To date"
           aria-label="To date"
-          className="app-input app-mono w-auto py-2 text-[13px]"
+          className="app-input app-mono py-2 sm:w-auto sm:text-[13px]"
         />
         {(range.from || range.to) && (
           <button
             type="button"
             onClick={() => setRange({ from: "", to: "" })}
-            className="app-btn-secondary px-3 py-1.5 text-[12px]"
+            className="app-btn-secondary col-span-2 px-3 py-1.5 text-[12px] sm:col-span-1"
           >
             Clear dates
           </button>
@@ -207,7 +207,7 @@ export default function EmergencyHistoryPage() {
           }
         />
       ) : (
-        <ol className="mt-6 space-y-3 border-l border-black/[0.1] pl-5 dark:border-white/[0.1]">
+        <ol className="mt-6 ml-2 space-y-3 border-l border-black/[0.1] pl-5 sm:ml-0 dark:border-white/[0.1]">
           {filtered.map((e) => {
             const meta = TYPE_META[e.type];
             const Icon = meta?.Icon || ClipboardList;

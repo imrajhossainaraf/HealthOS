@@ -205,7 +205,7 @@ export default function SosDetailsPage() {
     : [];
 
   return (
-    <div className="mx-auto max-w-[1180px] px-4 py-7 sm:px-6">
+    <div className="mx-auto max-w-[1180px] px-3.5 py-5 sm:px-6 sm:py-7">
       <div className="mb-4">
         <Link
           href="/emergency"
@@ -281,10 +281,10 @@ export default function SosDetailsPage() {
         </div>
       )}
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-12">
+      <div className="mt-6 grid grid-cols-1 gap-5 sm:gap-6 lg:grid-cols-12">
         {/* Left 7 Cols: Live Google Maps Location + Responders */}
-        <div className="space-y-5 lg:col-span-7">
-          <section className="app-panel-elevated relative overflow-hidden p-5">
+        <div className="min-w-0 space-y-5 lg:col-span-7">
+          <section className="app-panel-elevated relative overflow-hidden p-4.5 sm:p-5">
             <SpecularTopLine tone={isCancelled ? "blue" : "rose"} />
             <PanelHeader
               icon={MapPin}
@@ -308,28 +308,28 @@ export default function SosDetailsPage() {
               }
             />
 
-            <div className="overflow-hidden rounded-2xl border border-black/[0.08] dark:border-white/[0.09]">
+            <div className="h-[280px] overflow-hidden rounded-2xl border border-black/[0.08] sm:h-[360px] dark:border-white/[0.09]">
               <MapView
                 you={coords}
                 center={hasCoords ? [current.lat, current.lng] : undefined}
                 focus={hasCoords ? [current.lat, current.lng] : null}
                 markers={markers}
                 zoom={16}
-                height={360}
+                height="100%"
               />
             </div>
 
-            <div className="mt-4 flex flex-wrap gap-2">
+            <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
               {gMapsPin && (
                 <a
                   href={gMapsPin}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="app-btn-blue px-4 py-2 text-[12.5px]"
+                  className="app-btn-blue w-full px-4 py-2 text-[12.5px] sm:w-auto"
                 >
-                  <MapPin className="h-3.5 w-3.5" />
+                  <MapPin className="h-3.5 w-3.5 shrink-0" />
                   <span>Open Live Location in Google Maps</span>
-                  <ExternalLink className="h-3.5 w-3.5 opacity-80" />
+                  <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-80" />
                 </a>
               )}
               {gMapsDirs && (
@@ -337,9 +337,9 @@ export default function SosDetailsPage() {
                   href={gMapsDirs}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="app-btn-secondary px-4 py-2 text-[12.5px]"
+                  className="app-btn-secondary w-full px-4 py-2 text-[12.5px] sm:w-auto"
                 >
-                  <Navigation className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                  <Navigation className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
                   <span>Get Google Maps Directions</span>
                 </a>
               )}
@@ -392,8 +392,8 @@ export default function SosDetailsPage() {
         </div>
 
         {/* Right 5 Cols: SOS Medical & Personal Information */}
-        <div className="space-y-5 lg:col-span-5">
-          <section className="app-panel-elevated relative overflow-hidden p-5">
+        <div className="min-w-0 space-y-5 lg:col-span-5">
+          <section className="app-panel-elevated relative overflow-hidden p-4.5 sm:p-5">
             <SpecularTopLine tone="rose" />
             <PanelHeader
               icon={HeartPulse}

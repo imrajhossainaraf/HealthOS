@@ -126,12 +126,12 @@ export default function CopilotDrawer() {
       <aside
         role="dialog"
         aria-label="AI Care Copilot"
-        className="app-panel-elevated relative z-10 flex h-full w-full max-w-[420px] flex-col overflow-hidden rounded-none border-y-0 border-r-0 sm:rounded-l-[24px]"
+        className="app-panel-elevated relative z-10 flex h-dvh w-full max-w-[420px] flex-col overflow-hidden rounded-none border-y-0 border-r-0 sm:rounded-l-[24px]"
       >
         <SpecularTopLine />
 
         {/* Seamless Liquid-Glass Header */}
-        <div className="flex items-center justify-between gap-2 border-b border-black/[0.07] px-5 py-4 dark:border-white/[0.08]">
+        <div className="flex items-center justify-between gap-2 border-b border-black/[0.07] px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-3.5 sm:px-5 sm:py-4 dark:border-white/[0.08]">
           <div className="flex min-w-0 items-center gap-2.5">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-violet-500/20 bg-violet-500/[0.08] text-violet-600 dark:border-violet-400/25 dark:bg-violet-500/[0.14] dark:text-violet-300">
               <Sparkles className="h-4 w-4" strokeWidth={1.9} />
@@ -187,9 +187,9 @@ export default function CopilotDrawer() {
         </div>
 
         {/* Transcript */}
-        <div ref={scrollRef} className="flex-1 space-y-3.5 overflow-y-auto px-4 py-4">
+        <div ref={scrollRef} className="flex-1 space-y-3.5 overflow-y-auto overscroll-contain px-4 py-4">
           {messages.length === 0 ? (
-            <div className="flex h-full flex-col justify-center">
+            <div className="flex min-h-full flex-col justify-center">
               <div className="app-inset p-5 text-center">
                 <span className="mx-auto grid h-11 w-11 place-items-center rounded-2xl border border-black/[0.08] bg-white dark:border-white/[0.1] dark:bg-white/[0.05]">
                   <BrandLogo className="h-6.5 w-auto shrink-0 object-contain" />
@@ -277,7 +277,7 @@ export default function CopilotDrawer() {
         </div>
 
         {/* Composer */}
-        <div className="border-t border-black/[0.07] p-3.5 dark:border-white/[0.08]">
+        <div className="border-t border-black/[0.07] px-3.5 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] dark:border-white/[0.08]">
           <div className="flex items-end gap-2">
             <textarea
               rows={1}
@@ -291,7 +291,7 @@ export default function CopilotDrawer() {
                 }
               }}
               placeholder="Ask about symptoms, prescriptions, or first aid…"
-              className="app-textarea max-h-28 flex-1 resize-none text-[13px] disabled:opacity-60"
+              className="app-textarea max-h-28 flex-1 resize-none sm:text-[13px] disabled:opacity-60"
             />
             <button
               type="button"

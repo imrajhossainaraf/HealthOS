@@ -59,7 +59,7 @@ export function useToast() {
 
 function Toaster({ toasts, onDismiss }) {
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-0 z-1000 flex flex-col items-center gap-2.5 px-3 pt-3 sm:inset-x-auto sm:right-4 sm:items-end">
+    <div className="pointer-events-none fixed inset-x-0 top-0 z-1000 flex flex-col items-center gap-2.5 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:inset-x-auto sm:right-4 sm:items-end">
       {toasts.map((t) => (
         <ToastCard key={t.id} toast={t} onDismiss={onDismiss} />
       ))}

@@ -90,7 +90,7 @@ export default function FloatingHeroStage() {
   return (
     <div
       ref={stageRef}
-      className="stage-3d-wrap relative mx-auto mt-14 w-full max-w-[1040px] pt-4 pb-10 sm:mt-16 lg:pb-24"
+      className="stage-3d-wrap relative mx-auto mt-10 w-full max-w-[1040px] pt-2 pb-6 sm:mt-16 sm:pt-4 sm:pb-10 lg:pb-24"
     >
       {/* Visible Linear-style luminous gradient corona directly behind the top edge of the workspace */}
       <div
@@ -113,17 +113,23 @@ export default function FloatingHeroStage() {
             />
 
             {/* Window Chrome Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-900/[0.07] bg-white/60 px-4 py-3 sm:px-5 dark:border-white/[0.07] dark:bg-white/[0.02]">
-              <div className="flex items-center gap-3">
-                <div className="flex items-center gap-1.5" aria-hidden="true">
-                  <span className="h-2.5 w-2.5 rounded-full bg-slate-300 dark:bg-white/15" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-slate-300 dark:bg-white/15" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-slate-300 dark:bg-white/15" />
+            <div className="flex flex-col items-center justify-between gap-2.5 border-b border-slate-900/[0.07] bg-white/60 px-3.5 py-3 sm:flex-row sm:flex-wrap sm:gap-3 sm:px-5 dark:border-white/[0.07] dark:bg-white/[0.02]">
+              <div className="flex w-full items-center justify-between sm:w-auto sm:justify-start sm:gap-3">
+                <div className="flex items-center gap-2.5 sm:gap-3">
+                  <div className="flex items-center gap-1.5" aria-hidden="true">
+                    <span className="h-2.5 w-2.5 rounded-full bg-slate-300 dark:bg-white/15" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-slate-300 dark:bg-white/15" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-slate-300 dark:bg-white/15" />
+                  </div>
+                  <span className="hidden h-3.5 w-px bg-slate-900/10 sm:block dark:bg-white/10" />
+                  <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-slate-600 dark:text-slate-300">
+                    <BrandLogo className="h-4.5 w-auto shrink-0 object-contain" />
+                    <span>HealthORE Workspace</span>
+                  </span>
                 </div>
-                <span className="hidden h-3.5 w-px bg-slate-900/10 sm:block dark:bg-white/10" />
-                <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-slate-600 dark:text-slate-300">
-                  <BrandLogo className="h-4.5 w-auto shrink-0 object-contain" />
-                  <span>HealthORE Workspace</span>
+                <span className={`${MONO} inline-flex items-center gap-1 text-[10.5px] font-medium sm:hidden ${SUB}`}>
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  Synced
                 </span>
               </div>
 
@@ -131,7 +137,7 @@ export default function FloatingHeroStage() {
               <div
                 role="tablist"
                 aria-label="Interactive workspace views"
-                className="inline-flex items-center gap-1 rounded-full border border-slate-900/[0.07] bg-slate-950/[0.03] p-0.5 dark:border-white/[0.08] dark:bg-white/[0.04]"
+                className="grid w-full max-w-full grid-cols-3 items-center gap-0.5 rounded-full border border-slate-900/[0.07] bg-slate-950/[0.03] p-0.5 sm:inline-flex sm:w-auto sm:gap-1 dark:border-white/[0.08] dark:bg-white/[0.04]"
               >
                 {SIDEBAR_ITEMS.map((item) => {
                   const selected = activeTab === item.id;
@@ -143,7 +149,7 @@ export default function FloatingHeroStage() {
                       aria-selected={selected}
                       tabIndex={selected ? 0 : -1}
                       onClick={() => setActiveTab(item.id)}
-                      className={`rounded-full px-3 py-1 text-[12px] font-medium whitespace-nowrap transition-[background-color,color] duration-150 ${
+                      className={`rounded-full px-2 py-1.5 text-center text-[11px] font-medium whitespace-nowrap transition-[background-color,color] duration-150 sm:px-3 sm:py-1 sm:text-[12px] ${
                         selected
                           ? "bg-white text-slate-950 shadow-xs dark:bg-white/[0.12] dark:text-white"
                           : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
@@ -236,7 +242,7 @@ export default function FloatingHeroStage() {
               <div
                 key={activeTab}
                 role="tabpanel"
-                className="animate-tab-enter min-h-[330px] p-5 sm:p-6 md:col-span-9 lg:col-span-6"
+                className="animate-tab-enter min-h-[310px] p-4 sm:min-h-[330px] sm:p-6 md:col-span-9 lg:col-span-6"
               >
                 {activeTab === "medical-id" && <MedicalIdView />}
                 {activeTab === "sos" && <SosDispatchView />}
@@ -349,30 +355,30 @@ function MedicalIdView() {
         </span>
       </div>
 
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex min-w-0 items-center gap-3.5">
+      <div className="flex items-center justify-between gap-2.5 sm:gap-4">
+        <div className="flex min-w-0 items-center gap-2.5 sm:gap-3.5">
           <Image
             src="/images/avatar-rahim.jpg"
             alt="Rahim Chowdhury portrait"
             width={52}
             height={52}
             sizes="52px"
-            className="h-13 w-13 shrink-0 rounded-2xl border border-slate-900/10 object-cover dark:border-white/12"
+            className="h-11 w-11 shrink-0 rounded-2xl border border-slate-900/10 object-cover sm:h-13 sm:w-13 dark:border-white/12"
           />
           <div className="min-w-0">
-            <p className={`truncate font-landing-headline text-[18px] font-semibold ${INK}`}>
+            <p className={`truncate font-landing-headline text-[16px] font-semibold sm:text-[18px] ${INK}`}>
               Rahim Chowdhury
             </p>
-            <p className={`mt-0.5 flex items-center gap-1 text-[12.5px] ${SUB}`}>
+            <p className={`mt-0.5 flex items-center gap-1 text-[12px] sm:text-[12.5px] ${SUB}`}>
               <MapPin className="h-3.5 w-3.5 shrink-0" />
-              Dhanmondi, Dhaka
+              <span className="truncate">Dhanmondi, Dhaka</span>
             </p>
           </div>
         </div>
 
-        <div className="flex shrink-0 flex-col items-center rounded-xl border border-rose-500/20 bg-rose-500/[0.07] px-3 py-1.5">
+        <div className="flex shrink-0 flex-col items-center rounded-xl border border-rose-500/20 bg-rose-500/[0.07] px-2.5 py-1 sm:px-3 sm:py-1.5">
           <span className={`text-[10px] font-medium ${ROSE}`}>Blood</span>
-          <span className={`font-landing-headline text-[19px] leading-tight font-bold tabular-nums ${ROSE}`}>
+          <span className={`font-landing-headline text-[18px] leading-tight font-bold tabular-nums sm:text-[19px] ${ROSE}`}>
             O+
           </span>
         </div>
@@ -438,27 +444,29 @@ function SosDispatchView() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-2 border-b border-slate-900/[0.07] pb-3.5 dark:border-white/[0.07]">
+      <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-900/[0.07] pb-3.5 dark:border-white/[0.07]">
         <div className="flex items-center gap-2">
-          <Siren className={`h-4 w-4 ${ROSE}`} />
+          <Siren className={`h-4 w-4 shrink-0 ${ROSE}`} />
           <span className={`text-[13px] font-semibold ${INK}`}>3-Stage SOS Dispatch</span>
         </div>
-        <span className={`${MONO} text-[11px] tabular-nums ${SUB}`}>23.7461° N · 90.3760° E</span>
+        <span className={`${MONO} text-[10.5px] tabular-nums sm:text-[11px] ${SUB}`}>
+          23.7461° N · 90.3760° E
+        </span>
       </div>
 
       <div className="flex flex-col gap-2.5">
         {stages.map((stage) => (
           <div
             key={stage.num}
-            className={`flex items-center justify-between gap-3 rounded-xl border p-3.5 ${
+            className={`flex items-start justify-between gap-2.5 rounded-xl border p-3 sm:items-center sm:gap-3 sm:p-3.5 ${
               stage.active
                 ? "border-rose-500/30 bg-rose-500/[0.07]"
                 : "border-slate-900/[0.07] bg-white/50 dark:border-white/[0.07] dark:bg-white/[0.02]"
             }`}
           >
-            <div className="flex items-center gap-3 min-w-0">
+            <div className="flex min-w-0 items-start gap-2.5 sm:items-center sm:gap-3">
               <span
-                className={`${MONO} inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[11px] font-semibold ${
+                className={`${MONO} mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[11px] font-semibold sm:mt-0 ${
                   stage.active
                     ? "bg-rose-600 text-white"
                     : "bg-slate-950/[0.06] text-slate-600 dark:bg-white/[0.08] dark:text-slate-300"
@@ -467,11 +475,15 @@ function SosDispatchView() {
                 {stage.num}
               </span>
               <div className="min-w-0">
-                <p className={`truncate text-[13.5px] font-semibold ${INK}`}>{stage.title}</p>
-                <p className={`truncate text-[12px] ${SUB}`}>{stage.desc}</p>
+                <p className={`text-[13px] leading-snug font-semibold sm:truncate sm:text-[13.5px] ${INK}`}>
+                  {stage.title}
+                </p>
+                <p className={`mt-0.5 text-[11.5px] leading-snug sm:truncate sm:text-[12px] ${SUB}`}>
+                  {stage.desc}
+                </p>
               </div>
             </div>
-            <span className={`${MONO} shrink-0 text-[11.5px] font-medium tabular-nums ${stage.active ? ROSE : SUB}`}>
+            <span className={`${MONO} shrink-0 text-[11px] font-medium tabular-nums sm:text-[11.5px] ${stage.active ? ROSE : SUB}`}>
               {stage.time}
             </span>
           </div>
@@ -490,12 +502,12 @@ function CareFinderView() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-2 border-b border-slate-900/[0.07] pb-3.5 dark:border-white/[0.07]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-900/[0.07] pb-3.5 dark:border-white/[0.07]">
         <div className="flex items-center gap-2">
-          <Hospital className={`h-4 w-4 ${TEAL}`} />
+          <Hospital className={`h-4 w-4 shrink-0 ${TEAL}`} />
           <span className={`text-[13px] font-semibold ${INK}`}>Live Nearby Care · Dhanmondi</span>
         </div>
-        <span className={`${MONO} inline-flex items-center gap-1.5 text-[11px] font-medium ${TEAL}`}>
+        <span className={`${MONO} inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium ${TEAL}`}>
           <span className="h-1.5 w-1.5 rounded-full bg-teal-500" />
           Open Now
         </span>

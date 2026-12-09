@@ -89,11 +89,11 @@ export default async function PublicUserPage({ params }) {
     <PublicCardShell maxWidth="max-w-3xl">
       <div className="space-y-4">
         {/* PRIMARY DIGITAL MEDICAL IDENTITY HEADER */}
-        <article className="app-panel-elevated relative overflow-hidden border-rose-500/25 p-5 sm:p-6">
+        <article className="app-panel-elevated relative overflow-hidden border-rose-500/25 p-4.5 sm:p-6">
           <SpecularTopLine tone="rose" />
 
-          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-black/[0.07] pb-4 dark:border-white/[0.08]">
-            <div className="flex min-w-0 items-center gap-3.5">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-black/[0.07] pb-4 sm:gap-4 dark:border-white/[0.08]">
+            <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-3.5">
               {u.photoDataUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -170,7 +170,7 @@ export default async function PublicUserPage({ params }) {
           )}
 
           {/* ALLERGIES + PRIVACY + CONDITIONS + CURRENT MEDS */}
-          <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+          <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             <div className="app-tile border-rose-500/20 p-3.5">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-rose-600 dark:text-rose-400">
                 Allergies
@@ -207,16 +207,16 @@ export default async function PublicUserPage({ params }) {
           </div>
 
           {/* ACTION STRIP: CALL 999 + DOCTOR PORTAL */}
-          <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
-            <a href="tel:999" className="app-btn-danger px-5 py-3 text-[13.5px]">
-              <Phone className="h-4 w-4" />
+          <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <a href="tel:999" className="app-btn-danger w-full px-4 py-3 text-[13px] sm:px-5 sm:text-[13.5px]">
+              <Phone className="h-4 w-4 shrink-0" />
               <span>Call National Emergency (999)</span>
             </a>
             <Link
               href={`/doctor/${encodeURIComponent(id)}`}
-              className="app-btn-accent px-5 py-3 text-[13.5px]"
+              className="app-btn-accent w-full px-4 py-3 text-[13px] sm:px-5 sm:text-[13.5px]"
             >
-              <Stethoscope className="h-4 w-4" />
+              <Stethoscope className="h-4 w-4 shrink-0" />
               <span>
                 {u.hasDoctorPortal
                   ? "Doctor Portal · Write Prescription"
@@ -296,7 +296,7 @@ export default async function PublicUserPage({ params }) {
                 {u.vitals?.length || 0} logged
               </StatusBadge>
             </div>
-            <div className="mt-3 grid gap-2.5 sm:grid-cols-3">
+            <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
               {latestVitalsList.map((v) => (
                 <div key={v.type} className="app-inset p-3">
                   <div className="flex items-center justify-between gap-1">

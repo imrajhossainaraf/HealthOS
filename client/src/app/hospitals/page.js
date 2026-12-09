@@ -171,7 +171,7 @@ export default function HospitalsPage() {
   });
 
   return (
-    <div className="mx-auto max-w-[1280px] px-4 py-7 sm:px-6">
+    <div className="mx-auto max-w-[1280px] px-3.5 py-5 sm:px-6 sm:py-7">
       <PageHeader
         title="Real-Time Care Finder"
         meta={
@@ -201,9 +201,9 @@ export default function HospitalsPage() {
       />
 
       {/* Unified Location & Filter Command Bar */}
-      <section className="app-panel mt-6 space-y-4 p-4 sm:p-5">
-        <form onSubmit={searchArea} className="flex flex-wrap items-center gap-2.5">
-          <div className="relative min-w-[14rem] flex-1">
+      <section className="app-panel mt-5 space-y-4 p-4 sm:mt-6 sm:p-5">
+        <form onSubmit={searchArea} className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+          <div className="relative min-w-0 flex-1 basis-[12rem]">
             <MapPin className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-blue-600 dark:text-blue-400" />
             <input
               value={areaText}
@@ -215,12 +215,12 @@ export default function HospitalsPage() {
           <button
             type="submit"
             disabled={geocoding || areaText.trim().length < 2}
-            className="app-btn-blue px-4 py-2.5 text-[12.5px]"
+            className="app-btn-blue shrink-0 px-4 py-2.5 text-[12.5px]"
           >
             {geocoding ? "Searching…" : "Set area"}
           </button>
           {coords && (
-            <span className="app-mono text-[11.5px] text-slate-500 dark:text-slate-400">
+            <span className="app-mono w-full text-[11.5px] text-slate-500 sm:w-auto dark:text-slate-400">
               {coords.lat.toFixed(3)}, {coords.lng.toFixed(3)}
             </span>
           )}
@@ -249,8 +249,8 @@ export default function HospitalsPage() {
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 dark:border-[#263147]">
-          <div role="tablist" aria-label="Facility categories" className="app-pill-tabs">
+        <div className="flex flex-col gap-3 border-t border-slate-200 pt-4 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between dark:border-[#263147]">
+          <div role="tablist" aria-label="Facility categories" className="app-pill-tabs w-full sm:w-auto">
             {TABS.map((t) => (
               <button
                 key={t.id}
@@ -259,21 +259,21 @@ export default function HospitalsPage() {
                 aria-selected={type === t.id}
                 data-active={type === t.id}
                 onClick={() => setType(t.id)}
-                className="app-pill-tab"
+                className="app-pill-tab flex-1 justify-center sm:flex-none"
               >
                 {t.label}
               </button>
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+            <div className="relative col-span-2 sm:w-56">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Filter name or specialty…"
-                className="app-input w-48 py-2 pl-8.5 text-[13px] sm:w-56"
+                className="app-input w-full py-2 pl-8.5 sm:text-[13px]"
               />
             </div>
 
@@ -281,7 +281,7 @@ export default function HospitalsPage() {
               value={radius}
               onChange={(e) => setRadius(Number(e.target.value))}
               aria-label="Search radius"
-              className="app-select w-auto py-2 text-[13px]"
+              className="app-select py-2 sm:w-auto sm:text-[13px]"
             >
               {RADII.map((r) => (
                 <option key={r.value} value={r.value}>
@@ -294,7 +294,7 @@ export default function HospitalsPage() {
               type="button"
               onClick={() => setOpenNow((v) => !v)}
               aria-pressed={openNow}
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-[12.5px] font-medium transition-colors ${
+              className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full border px-3.5 py-2 text-[12.5px] font-medium transition-colors ${
                 openNow
                   ? "border-blue-500/35 bg-blue-500/[0.1] text-blue-700 dark:border-blue-400/35 dark:bg-blue-500/[0.15] dark:text-blue-300"
                   : "border-black/[0.09] bg-white text-zinc-600 hover:border-black/[0.18] hover:text-zinc-950 dark:border-white/[0.1] dark:bg-white/[0.04] dark:text-zinc-300 dark:hover:text-white"
@@ -327,9 +327,9 @@ export default function HospitalsPage() {
           }
         />
       ) : (
-        <div className="mt-6 grid gap-5 lg:grid-cols-12">
+        <div className="mt-5 grid grid-cols-1 gap-5 sm:mt-6 lg:grid-cols-12">
           {/* Scrollable Directory List (5 cols) */}
-          <div className="lg:col-span-5">
+          <div className="min-w-0 lg:col-span-5">
             {fetchError && (
               <div className="app-inset mb-3 border-amber-500/35 bg-amber-500/[0.08] p-3.5 text-[13px] text-amber-800 dark:text-amber-300">
                 {fetchError}
@@ -356,10 +356,10 @@ export default function HospitalsPage() {
                   return (
                     <li
                       key={p.id}
-                      className="app-panel flex gap-3.5 overflow-hidden p-3.5 transition-[border-color] duration-150 hover:border-blue-300 dark:hover:border-blue-700"
+                      className="app-panel flex gap-3 overflow-hidden p-3 transition-[border-color] duration-150 hover:border-blue-300 sm:gap-3.5 sm:p-3.5 dark:hover:border-blue-700"
                     >
                       <div
-                        className={`grid h-22 w-22 shrink-0 place-items-center overflow-hidden rounded-xl border ${
+                        className={`grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-xl border sm:h-22 sm:w-22 ${
                           photo
                             ? "border-slate-200 bg-slate-100 dark:border-[#2c3a54] dark:bg-[#1e2738]"
                             : meta.tile
@@ -447,10 +447,10 @@ export default function HospitalsPage() {
           </div>
 
           {/* Sticky Framed Map (7 cols) */}
-          <div className="lg:sticky lg:top-22 lg:col-span-7 lg:self-start">
-            <div className="app-panel overflow-hidden p-3.5">
-              <div className="overflow-hidden rounded-2xl border border-black/[0.08] dark:border-white/[0.09]">
-                <MapView you={coords} center={center} markers={markers} height={520} zoom={13} />
+          <div className="min-w-0 lg:sticky lg:top-22 lg:col-span-7 lg:self-start">
+            <div className="app-panel overflow-hidden p-3 sm:p-3.5">
+              <div className="h-[320px] overflow-hidden rounded-2xl border border-black/[0.08] sm:h-[420px] lg:h-[520px] dark:border-white/[0.09]">
+                <MapView you={coords} center={center} markers={markers} height="100%" zoom={13} />
               </div>
               <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 px-1.5 text-[11.5px] text-slate-500 dark:text-slate-400">
                 <StatusBadge tone="blue" mono>
