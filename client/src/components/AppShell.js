@@ -137,6 +137,7 @@ export default function AppShell({ children }) {
   // Scope popover state to pathname so navigating automatically closes open menus cleanly.
   const [openMenu, setOpenMenu] = useState({ type: null, path: null });
   const navRef = useRef(null);
+  const mobileFloatingRef = useRef(null);
   const progressRef = useRef(null);
 
   const activeMenu = openMenu.path === pathname ? openMenu.type : null;
@@ -192,7 +193,9 @@ export default function AppShell({ children }) {
     };
     const onPointerDown = (e) => {
       if (activeMenu === "mobile") return;
-      if (navRef.current && !navRef.current.contains(e.target)) {
+      const inNav = navRef.current?.contains(e.target);
+      const inMobileControls = mobileFloatingRef.current?.contains(e.target);
+      if (!inNav && !inMobileControls) {
         setOpenMenu({ type: null, path: null });
       }
     };
@@ -219,10 +222,29 @@ export default function AppShell({ children }) {
 
   return (
     <div className="flex min-h-dvh flex-col bg-transparent font-landing-body text-zinc-950 dark:text-white">
-      {/* Full-Width Elevated Floating Navbar (mirrors Landing ElevatedNavbar) */}
+      {/* Mobile Fixed Floating Circles (Notification Bell + Theme Toggle, no top navbar) */}
+      <div
+        ref={mobileFloatingRef}
+        className="fixed top-[max(0.75rem,env(safe-area-inset-top))] right-3 z-40 md:hidden"
+      >
+        <div className="flex items-center gap-2">
+          <NotificationBell
+            variant="floating"
+            open={notifOpen}
+            onToggle={() => {
+              if (!notifOpen) refreshNotifications();
+              toggleMenu("notifications");
+            }}
+          />
+          <ThemeToggle className="app-navbar app-navbar-elevated h-10! w-10!" />
+        </div>
+        {notifOpen && <NotificationPopover onClose={closeMenus} />}
+      </div>
+
+      {/* Tablet & Desktop Elevated Floating Navbar (hidden on mobile phones) */}
       <header
         ref={navRef}
-        className="sticky top-[max(0.75rem,env(safe-area-inset-top))] z-40 px-3 sm:px-6"
+        className="sticky top-[max(0.75rem,env(safe-area-inset-top))] z-40 hidden px-3 sm:px-6 md:block"
       >
         <div className="relative mx-auto max-w-[1280px]">
           <div
@@ -232,8 +254,7 @@ export default function AppShell({ children }) {
           >
             {/* Left: Brand Wordmark */}
             <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-              <BrandWordmark href="/dashboard" size="sm" className="sm:hidden" />
-              <BrandWordmark href="/dashboard" size="md" className="hidden sm:inline-flex" />
+              <BrandWordmark href="/dashboard" size="responsive" />
             </div>
 
             {/* Center: Whisper-Clean Horizontal Navigation + More Menu */}
@@ -587,7 +608,9 @@ export default function AppShell({ children }) {
       </header>
 
       {/* Main Full-Width Editorial Workspace */}
-      <main className="flex-1 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-12">{children}</main>
+      <main className="flex-1 pt-[calc(3rem+env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))] md:pt-0 lg:pb-12">
+        {children}
+      </main>
 
       {/* Minimal Architectural Footer (mirrors Landing.js) */}
       <footer className="hidden border-t border-black/[0.07] lg:block dark:border-white/[0.075]">

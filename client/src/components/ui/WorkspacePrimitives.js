@@ -80,11 +80,25 @@ const PROGRESS_TONES = {
  * Uniform flagship HealthORE brand wordmark.
  */
 export function BrandWordmark({ href, size = "md", suffix = null, className = "" }) {
-  const logoSize = size === "sm" ? "h-5.5" : size === "lg" ? "h-8" : "h-6.5";
-  const textSize = size === "sm" ? "text-[14px]" : size === "lg" ? "text-[17px]" : "text-[15.5px]";
+  const logoSize =
+    size === "responsive"
+      ? "h-5.5 sm:h-6.5"
+      : size === "sm"
+      ? "h-5.5"
+      : size === "lg"
+      ? "h-8"
+      : "h-6.5";
+  const textSize =
+    size === "responsive"
+      ? "text-[14px] sm:text-[15.5px]"
+      : size === "sm"
+      ? "text-[14px]"
+      : size === "lg"
+      ? "text-[17px]"
+      : "text-[15.5px]";
 
   const inner = (
-    <span className={`inline-flex shrink-0 items-center gap-2 ${className}`}>
+    <span className={`inline-flex shrink-0 items-center gap-1.5 sm:gap-2 ${href ? "" : className}`}>
       <BrandLogo className={`${logoSize} w-auto shrink-0 object-contain`} />
       <span
         className={`font-landing-headline ${textSize} font-semibold tracking-[-0.025em] text-zinc-950 dark:text-white`}
@@ -103,7 +117,7 @@ export function BrandWordmark({ href, size = "md", suffix = null, className = ""
     return (
       <Link
         href={href}
-        className="inline-flex shrink-0 items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+        className={`inline-flex shrink-0 items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${className}`}
       >
         {inner}
       </Link>

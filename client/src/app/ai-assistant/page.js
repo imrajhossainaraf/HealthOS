@@ -131,7 +131,7 @@ export default function AIAssistantPage() {
 
   return (
     <div className="mx-auto max-w-[920px] px-3 py-3 sm:px-6 sm:py-6">
-      <div className="app-panel-elevated relative flex h-[calc(100dvh-10.75rem-env(safe-area-inset-bottom,0px))] max-h-[820px] min-h-[420px] flex-col overflow-hidden rounded-[20px] lg:h-[calc(100dvh-8.5rem)]">
+      <div className="app-panel-elevated relative flex h-[calc(100dvh-10rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] max-h-[820px] min-h-[420px] flex-col overflow-hidden rounded-[20px] md:h-[calc(100dvh-10.75rem-env(safe-area-inset-bottom,0px))] lg:h-[calc(100dvh-8.5rem)]">
         <SpecularTopLine />
 
         {/* Clean Liquid-Glass Header */}

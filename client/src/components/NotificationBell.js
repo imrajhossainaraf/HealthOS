@@ -90,9 +90,22 @@ function relativeTime(iso) {
  * Pair with `<NotificationPopover />` rendered outside the `overflow-hidden`
  * `.app-navbar` pill so the dropdown is never clipped.
  */
-export default function NotificationBell({ open, onToggle }) {
+export default function NotificationBell({ open, onToggle, variant = "navbar", className = "" }) {
   const { unreadCount, unreadUrgentCount } = useBeaconContext();
   const badgeText = unreadCount > 9 ? "9+" : String(unreadCount);
+
+  const surfaceCls =
+    variant === "floating"
+      ? `app-navbar app-navbar-elevated h-10 w-10 ${
+          open
+            ? "ring-2 ring-blue-500/40 text-blue-600 dark:ring-violet-400/45 dark:text-violet-300"
+            : "text-zinc-700 dark:text-zinc-200"
+        }`
+      : `h-8.5 w-8.5 border ${
+          open
+            ? "border-blue-500/35 bg-blue-500/[0.1] text-blue-600 dark:border-violet-400/40 dark:bg-violet-500/[0.16] dark:text-violet-300"
+            : "border-black/[0.09] bg-white/80 text-zinc-700 hover:border-black/[0.18] hover:text-zinc-950 dark:border-white/[0.12] dark:bg-white/[0.05] dark:text-zinc-300 dark:hover:border-white/[0.22] dark:hover:text-white"
+        }`;
 
   return (
     <button
@@ -101,11 +114,7 @@ export default function NotificationBell({ open, onToggle }) {
       aria-expanded={open}
       aria-haspopup="menu"
       aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : "Notifications"}
-      className={`relative grid h-8.5 w-8.5 cursor-pointer place-items-center rounded-full border transition-colors duration-150 ${
-        open
-          ? "border-blue-500/35 bg-blue-500/[0.1] text-blue-600 dark:border-violet-400/40 dark:bg-violet-500/[0.16] dark:text-violet-300"
-          : "border-black/[0.09] bg-white/80 text-zinc-700 hover:border-black/[0.18] hover:text-zinc-950 dark:border-white/[0.12] dark:bg-white/[0.05] dark:text-zinc-300 dark:hover:border-white/[0.22] dark:hover:text-white"
-      }`}
+      className={`relative grid cursor-pointer place-items-center rounded-full transition-colors duration-150 active:scale-95 ${surfaceCls} ${className}`}
     >
       <Bell className="h-4 w-4" strokeWidth={1.9} />
       {unreadCount > 0 && (
