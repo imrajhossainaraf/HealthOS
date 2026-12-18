@@ -202,7 +202,7 @@ export default function LeafletMapView({
 
   return (
     <div
-      className="relative flex w-full flex-col overflow-hidden rounded-2xl bg-slate-100 dark:bg-[#0e1320]"
+      className="relative isolate z-0 flex w-full flex-col overflow-hidden rounded-2xl bg-slate-100 dark:bg-[#0e1320]"
       style={{ height }}
     >
       {emergencyMarker?.popup && (

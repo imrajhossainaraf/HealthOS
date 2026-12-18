@@ -275,7 +275,7 @@ export default function NoakhaliHospitalsPage() {
     return filteredHospitals.map((h) => {
       const isFocused = selectedHospital?.id === h.id;
       const color = isFocused
-        ? "emergency"
+        ? "doctor"
         : h.type === "government"
         ? "hospital"
         : h.type === "private"
@@ -396,7 +396,7 @@ export default function NoakhaliHospitalsPage() {
   };
 
   return (
-    <div className="space-y-6 pb-10">
+    <div className="mx-auto max-w-[1280px] space-y-5 px-3.5 py-5 sm:space-y-6 sm:px-6 sm:py-7">
       <PageHeader
         title={isBn ? "নোয়াখালী ও সোনাইমুড়ী হাসপাতাল" : "Noakhali & Sonaimuri Hospitals"}
         description={
@@ -413,24 +413,10 @@ export default function NoakhaliHospitalsPage() {
           <div className="flex flex-wrap items-center gap-2">
             <a
               href="tel:999"
-              className="app-btn-danger inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[12.5px] font-semibold"
+              className="app-btn-danger px-3.5 py-2 text-[12.5px] font-semibold"
             >
               <Siren className="h-3.5 w-3.5" />
-              {isBn ? "জরুরি ৯৯৯" : "Emergency 999"}
-            </a>
-            <a
-              href="tel:032161333"
-              className="app-btn-secondary inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[12.5px] font-medium"
-            >
-              <Phone className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-              {isBn ? "সদর ২৫০ শয্যা" : "Sadar 250-Bed"}
-            </a>
-            <a
-              href="tel:+8801730324865"
-              className="app-btn-secondary inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[12.5px] font-medium"
-            >
-              <Phone className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400" />
-              {isBn ? "সোনাইমুড়ী UHC" : "Sonaimuri UHC"}
+              <span>{isBn ? "জরুরি ৯৯৯" : "Emergency 999"}</span>
             </a>
             <button
               type="button"
@@ -439,20 +425,22 @@ export default function NoakhaliHospitalsPage() {
                 setSortByDistance(true);
               }}
               disabled={gpsLoading}
-              className="app-btn-secondary inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[12.5px] font-medium"
+              className="app-btn-blue px-3.5 py-2 text-[12.5px]"
             >
               <Crosshair className="h-3.5 w-3.5" />
-              {gpsLoading
-                ? isBn
-                  ? "লোকেশন খুঁজছে…"
-                  : "Locating…"
-                : coords
-                ? isBn
-                  ? "দূরত্ব অনুযায়ী"
-                  : "Sorted by GPS"
-                : isBn
-                ? "আমার দূরত্ব দেখুন"
-                : "Use GPS Distance"}
+              <span>
+                {gpsLoading
+                  ? isBn
+                    ? "লোকেশন খুঁজছে…"
+                    : "Locating…"
+                  : coords
+                  ? isBn
+                    ? "দূরত্ব অনুযায়ী"
+                    : "Sorted by GPS"
+                  : isBn
+                  ? "আমার দূরত্ব দেখুন"
+                  : "Use GPS Distance"}
+              </span>
             </button>
           </div>
         }
@@ -522,10 +510,11 @@ export default function NoakhaliHospitalsPage() {
             <button
               type="button"
               onClick={() => setEmergencyOnly((v) => !v)}
-              className={`rounded-xl border px-3 py-2 text-[12px] font-medium transition ${
+              aria-pressed={emergencyOnly}
+              className={`rounded-full border px-3.5 py-2 text-[12px] font-medium transition-colors ${
                 emergencyOnly
-                  ? "border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300"
-                  : "border-black/[0.08] bg-white/70 text-zinc-600 hover:bg-black/[0.03] dark:border-white/[0.1] dark:bg-white/[0.03] dark:text-zinc-300"
+                  ? "border-rose-500/35 bg-rose-500/[0.1] text-rose-700 dark:border-rose-400/35 dark:bg-rose-500/[0.15] dark:text-rose-300"
+                  : "border-black/[0.09] bg-white text-zinc-600 hover:text-zinc-950 dark:border-white/[0.1] dark:bg-white/[0.04] dark:text-zinc-300 dark:hover:text-white"
               }`}
             >
               {isBn ? "২৪/৭ জরুরি" : "24/7 Emergency"}
@@ -533,10 +522,11 @@ export default function NoakhaliHospitalsPage() {
             <button
               type="button"
               onClick={() => setIcuOnly((v) => !v)}
-              className={`rounded-xl border px-3 py-2 text-[12px] font-medium transition ${
+              aria-pressed={icuOnly}
+              className={`rounded-full border px-3.5 py-2 text-[12px] font-medium transition-colors ${
                 icuOnly
-                  ? "border-violet-500/40 bg-violet-500/10 text-violet-700 dark:text-violet-300"
-                  : "border-black/[0.08] bg-white/70 text-zinc-600 hover:bg-black/[0.03] dark:border-white/[0.1] dark:bg-white/[0.03] dark:text-zinc-300"
+                  ? "border-violet-500/35 bg-violet-500/[0.1] text-violet-700 dark:border-violet-400/35 dark:bg-violet-500/[0.15] dark:text-violet-300"
+                  : "border-black/[0.09] bg-white text-zinc-600 hover:text-zinc-950 dark:border-white/[0.1] dark:bg-white/[0.04] dark:text-zinc-300 dark:hover:text-white"
               }`}
             >
               ICU / NICU
@@ -544,10 +534,11 @@ export default function NoakhaliHospitalsPage() {
             <button
               type="button"
               onClick={() => setWithLiveSeatsOnly((v) => !v)}
-              className={`rounded-xl border px-3 py-2 text-[12px] font-medium transition ${
+              aria-pressed={withLiveSeatsOnly}
+              className={`rounded-full border px-3.5 py-2 text-[12px] font-medium transition-colors ${
                 withLiveSeatsOnly
-                  ? "border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-300"
-                  : "border-black/[0.08] bg-white/70 text-zinc-600 hover:bg-black/[0.03] dark:border-white/[0.1] dark:bg-white/[0.03] dark:text-zinc-300"
+                  ? "border-blue-500/35 bg-blue-500/[0.1] text-blue-700 dark:border-blue-400/35 dark:bg-blue-500/[0.15] dark:text-blue-300"
+                  : "border-black/[0.09] bg-white text-zinc-600 hover:text-zinc-950 dark:border-white/[0.1] dark:bg-white/[0.04] dark:text-zinc-300 dark:hover:text-white"
               }`}
             >
               {isBn ? "শুধু সিট খালি থাকা" : "Live Seats Only"}
@@ -556,53 +547,44 @@ export default function NoakhaliHospitalsPage() {
               type="button"
               onClick={() => loadBeds(selectedHospitalId)}
               disabled={loadingBeds}
-              className="app-btn-secondary inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[12px] font-medium"
+              className="app-btn-secondary px-3.5 py-2 text-[12px]"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loadingBeds ? "animate-spin" : ""}`} />
-              {isBn ? "রিফ্রেশ" : "Refresh"}
+              <span>{isBn ? "রিফ্রেশ" : "Refresh"}</span>
             </button>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-black/[0.06] pt-3 dark:border-white/[0.07]">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {NOAKHALI_ZONES.map((z) => {
-              const active = zone === z.id;
-              return (
-                <button
-                  key={z.id}
-                  type="button"
-                  onClick={() => setZone(z.id)}
-                  className={`rounded-full px-3 py-1 text-[12px] font-medium transition ${
-                    active
-                      ? "bg-zinc-950 text-white dark:bg-white dark:text-zinc-950"
-                      : "bg-black/[0.04] text-zinc-600 hover:bg-black/[0.08] dark:bg-white/[0.06] dark:text-zinc-300"
-                  }`}
-                >
-                  {isBn ? z.labelBn : z.labelEn}
-                </button>
-              );
-            })}
+        <div className="flex flex-col gap-3 border-t border-black/[0.06] pt-3.5 lg:flex-row lg:items-center lg:justify-between dark:border-white/[0.07]">
+          <div role="tablist" aria-label="Noakhali zones" className="app-pill-tabs overflow-x-auto">
+            {NOAKHALI_ZONES.map((z) => (
+              <button
+                key={z.id}
+                role="tab"
+                type="button"
+                aria-selected={zone === z.id}
+                data-active={zone === z.id}
+                onClick={() => setZone(z.id)}
+                className="app-pill-tab shrink-0"
+              >
+                {isBn ? z.labelBn : z.labelEn}
+              </button>
+            ))}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            {NOAKHALI_TYPES.map((tp) => {
-              const active = type === tp.id;
-              return (
-                <button
-                  key={tp.id}
-                  type="button"
-                  onClick={() => setType(tp.id)}
-                  className={`rounded-full border px-2.5 py-1 text-[11.5px] font-medium transition ${
-                    active
-                      ? "border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-300"
-                      : "border-black/[0.08] text-zinc-500 hover:text-zinc-900 dark:border-white/[0.1] dark:text-zinc-400"
-                  }`}
-                >
+          <div className="flex items-center gap-2">
+            <select
+              value={type}
+              onChange={(e) => setType(e.target.value)}
+              aria-label={isBn ? "হাসপাতালের ধরন" : "Facility type"}
+              className="app-select py-2 sm:w-auto sm:text-[13px]"
+            >
+              {NOAKHALI_TYPES.map((tp) => (
+                <option key={tp.id} value={tp.id}>
                   {isBn ? tp.labelBn : tp.labelEn}
-                </button>
-              );
-            })}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
       </section>
@@ -661,7 +643,7 @@ export default function NoakhaliHospitalsPage() {
                   }`}
                 >
                   {h.image && (
-                    <div className="relative mb-3.5 h-44 w-full overflow-hidden rounded-2xl border border-black/[0.06] sm:h-48 dark:border-white/[0.08]">
+                    <div className="relative mb-3.5 h-44 w-full overflow-hidden rounded-xl border border-black/[0.06] sm:h-48 dark:border-white/[0.08]">
                       <Image
                         src={h.image}
                         alt={isBn ? h.nameBn : h.name}
@@ -671,7 +653,7 @@ export default function NoakhaliHospitalsPage() {
                       />
                       <div
                         aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/15"
+                        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/25 via-transparent to-black/10"
                       />
                       <span className="absolute top-2.5 right-2.5 rounded-full border border-white/25 bg-black/55 px-2.5 py-0.5 text-[10.5px] font-medium text-white backdrop-blur-sm">
                         {h.imageType === "official"
@@ -682,11 +664,6 @@ export default function NoakhaliHospitalsPage() {
                           ? "প্রতিষ্ঠানের চিত্র"
                           : "Facility Preview"}
                       </span>
-                      {dist !== null && (
-                        <span className="app-mono absolute bottom-2.5 left-2.5 rounded-full border border-white/25 bg-black/55 px-2.5 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm">
-                          {dist.toFixed(1)} km
-                        </span>
-                      )}
                     </div>
                   )}
 
@@ -912,7 +889,7 @@ export default function NoakhaliHospitalsPage() {
 
         {/* Sticky Interactive Map & Selected Facility Activity */}
         <aside className="space-y-4 lg:col-span-5">
-          <div className="app-panel sticky top-4 space-y-4 p-4 sm:p-5">
+          <div className="app-panel space-y-4 p-4 sm:p-5 lg:sticky lg:top-28">
             <PanelHeader
               icon={MapPin}
               iconTone="blue"
@@ -956,8 +933,8 @@ export default function NoakhaliHospitalsPage() {
                 {isBn ? "ডায়াগনস্টিক" : "Diagnostic"}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-red-600 ring-2 ring-red-400/40" />
-                {isBn ? "নির্বাচিত" : "Focused"}
+                <span className="h-2.5 w-2.5 rounded-full bg-emerald-600 ring-2 ring-emerald-400/40" />
+                {isBn ? "নির্বাচিত" : "Selected"}
               </span>
             </div>
 
