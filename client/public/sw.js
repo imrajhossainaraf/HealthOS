@@ -2,8 +2,14 @@
    fallback + offline playbooks/scanner caching, and Web Push notifications even when
    the site or installed PWA is closed. */
 
-const OFFLINE_CACHE = "healthore-offline-v3";
-const PRECACHE_PAGES = ["/offline-card", "/u/offline", "/scan", "/first-aid"];
+const OFFLINE_CACHE = "healthore-offline-v4";
+const PRECACHE_PAGES = [
+  "/offline-card",
+  "/u/offline",
+  "/scan",
+  "/first-aid",
+  "/noakhali-hospitals",
+];
 const STATIC_PRECACHES = [
   "/manifest.json",
   "/images/icon-192.png",

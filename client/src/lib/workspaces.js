@@ -74,6 +74,15 @@ export const WORKSPACES = [
         accent: "text-blue-600 dark:text-blue-400",
       },
       {
+        href: "/noakhali-hospitals",
+        matchPrefixes: ["/noakhali-hospitals"],
+        key: "nav.noakhaliHospitals",
+        label: "Hospitals",
+        desc: "Sonaimuri & Noakhali beds & contacts",
+        iconName: "Building2",
+        accent: "text-emerald-600 dark:text-emerald-400",
+      },
+      {
         href: "/first-aid",
         matchPrefixes: ["/first-aid"],
         key: "nav.firstAid",

@@ -28,6 +28,7 @@ import {
   HeartPulse,
   BriefcaseMedical,
   QrCode,
+  Building2,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { useBeaconContext } from "@/lib/beacon";
@@ -57,6 +58,7 @@ const ICON_MAP = {
   Stethoscope,
   HeartPulse,
   QrCode,
+  Building2,
 };
 
 const WORKSPACE_ICON = {

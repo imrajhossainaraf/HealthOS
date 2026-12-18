@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { NOAKHALI_HOSPITAL_IDS } from "../lib/noakhaliHospitals.js";
 
 // Phone: optional empty string, or digits, spaces, +, -, parentheses; 7-20 chars.
 const phoneField = z
@@ -454,3 +455,13 @@ export const appointmentPatchSchema = z
       d.cancelReason !== undefined,
     { message: "Provide status, doctorNotes, meetingLink, or cancelReason" }
   );
+
+export const hospitalBedReportSchema = z.object({
+  hospitalId: z.enum(NOAKHALI_HOSPITAL_IDS),
+  status: z.enum(["available", "limited", "full", "unknown"]),
+  generalAvailable: z.coerce.number().int().min(0).max(1000).nullable().optional(),
+  cabinAvailable: z.coerce.number().int().min(0).max(500).nullable().optional(),
+  icuAvailable: z.coerce.number().int().min(0).max(200).nullable().optional(),
+  note: z.string().trim().max(240).optional().default(""),
+  reporterRole: z.enum(["hospital_staff", "patient_family", "volunteer"]).default("patient_family"),
+});

@@ -91,6 +91,7 @@ export async function getCollections() {
     medicineReminders: db.collection("medicineReminders"),
     doctors: db.collection("doctors"),
     appointments: db.collection("appointments"),
+    hospitalBedReports: db.collection("hospitalBedReports"),
   };
 }
 

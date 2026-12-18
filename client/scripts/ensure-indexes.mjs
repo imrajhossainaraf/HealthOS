@@ -84,6 +84,7 @@ export async function ensureIndexes(db) {
     db.collection("appointments").createIndex({ patientUserId: 1, dateKey: -1 }),
     db.collection("appointments").createIndex({ patientUserId: 1, memberId: 1, dateKey: -1 }),
     db.collection("appointments").createIndex({ doctorUserId: 1, status: 1, dateKey: 1 }),
+    db.collection("hospitalBedReports").createIndex({ hospitalId: 1, updatedAt: -1 }),
   ]);
 
   // Self-heal: drop empty phone strings so sparse unique index ignores them.

@@ -232,6 +232,15 @@ export const careCircleApi = {
     apiFetch(`/api/care-circle/members/${encodeURIComponent(id)}`, { method: "DELETE" }),
 };
 
+export const noakhaliHospitalsApi = {
+  getBeds: (hospitalId) => {
+    const qs = hospitalId ? `?hospitalId=${encodeURIComponent(hospitalId)}` : "";
+    return apiFetch(`/api/noakhali-hospitals/beds${qs}`, { auth: false });
+  },
+  reportBeds: (payload) =>
+    apiFetch("/api/noakhali-hospitals/beds", { method: "POST", body: payload }),
+};
+
 // Urgent Blood Requests + 1-click pledges.
 export const bloodRequestApi = {
   list: ({ status = "open", group } = {}) => {

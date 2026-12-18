@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 
 process.env.NODE_ENV = "test";
 process.env.JWT_SECRET = "test-secret-for-healthos-unit-32-chars-min";
@@ -26,6 +28,12 @@ const { normalizeMemberId, matchesMember, mongoMemberFilter } = await import(
 );
 const { FIRST_AID_PLAYBOOKS } = await import("../src/lib/firstAidPlaybooks.js");
 const { getWorkspaceForPath } = await import("../src/lib/workspaces.js");
+const {
+  NOAKHALI_HOSPITALS,
+  computeBedFreshness,
+  filterNoakhaliHospitals,
+} = await import("../src/lib/noakhaliHospitals.js");
+const { hospitalBedReportSchema } = await import("../src/server/validation.js");
 const {
   buildOfflineSnapshot,
   encodeOfflinePayload,
@@ -764,4 +772,86 @@ test("unit: sanitizeCarePeerProfile exposes clinical snapshot while stripping va
   assert.equal(dump.includes("SECRET_DOC_PW"), false);
   assert.equal(dump.includes("1968-02-14"), false);
   assert.equal(dump.includes("secret.guardian@example.com"), false);
+});
+
+test("noakhaliHospitals catalog and zone/live filtering work reliably", () => {
+  assert.equal(NOAKHALI_HOSPITALS.length, 15);
+  for (const h of NOAKHALI_HOSPITALS) {
+    assert.ok(typeof h.image === "string" && h.image.startsWith("/images/hospitals/"));
+    assert.ok(h.imageType === "official" || h.imageType === "illustrative");
+    const rel = h.image.replace(/^\/+/, "");
+    assert.equal(
+      fs.existsSync(path.join(process.cwd(), "public", rel)),
+      true,
+      `Missing hospital image on disk: ${h.image}`
+    );
+  }
+  const uhc = NOAKHALI_HOSPITALS.find((h) => h.id === "sonaimuri-uhc");
+  const sadar = NOAKHALI_HOSPITALS.find((h) => h.id === "noakhali-sadar-250");
+  assert.ok(uhc && uhc.phones.length > 0 && uhc.lat > 22 && uhc.lng > 90);
+  assert.ok(sadar && sadar.officialBeds === 250 && sadar.hasIcu && sadar.hasEmergency247);
+
+  const sonaimuriOnly = filterNoakhaliHospitals(NOAKHALI_HOSPITALS, { zone: "sonaimuri" });
+  assert.equal(sonaimuriOnly.length, 6);
+
+  const icuOnly = filterNoakhaliHospitals(NOAKHALI_HOSPITALS, { icuOnly: true });
+  assert.ok(icuOnly.some((h) => h.id === "noakhali-sadar-250"));
+  assert.ok(icuOnly.some((h) => h.id === "amumc-hospital"));
+
+  const now = Date.UTC(2026, 11, 18, 12, 0, 0);
+  const freshReports = {
+    "sonaimuri-uhc": {
+      status: "available",
+      generalAvailable: 4,
+      cabinAvailable: 1,
+      icuAvailable: 0,
+      updatedAt: new Date(now - 60 * 60 * 1000).toISOString(),
+    },
+    "noakhali-sadar-250": {
+      status: "available",
+      generalAvailable: 10,
+      updatedAt: new Date(now - 20 * 60 * 60 * 1000).toISOString(), // stale (>12h)
+    },
+  };
+  const liveFiltered = filterNoakhaliHospitals(NOAKHALI_HOSPITALS, {
+    withLiveSeatsOnly: true,
+    reportsById: freshReports,
+    now,
+  });
+  assert.deepEqual(
+    liveFiltered.map((h) => h.id),
+    ["sonaimuri-uhc"]
+  );
+  assert.equal(getWorkspaceForPath("/noakhali-hospitals")?.id, "services");
+});
+
+test("computeBedFreshness distinguishes live, recent, stale, and unreported updates", () => {
+  const now = Date.UTC(2026, 11, 18, 12, 0, 0);
+  assert.equal(computeBedFreshness(null, now).tier, "unreported");
+  assert.equal(computeBedFreshness(now - 30 * 60 * 1000, now).tier, "live");
+  assert.equal(computeBedFreshness(now - 8 * 60 * 60 * 1000, now).tier, "recent");
+  const stale = computeBedFreshness(now - 13 * 60 * 60 * 1000, now);
+  assert.equal(stale.tier, "stale");
+  assert.equal(stale.isStale, true);
+});
+
+test("hospitalBedReportSchema accepts verified hospital updates and rejects invalid IDs", () => {
+  const ok = hospitalBedReportSchema.safeParse({
+    hospitalId: "sonaimuri-uhc",
+    status: "limited",
+    generalAvailable: "3",
+    cabinAvailable: null,
+    icuAvailable: 0,
+    reporterRole: "hospital_staff",
+    note: "3 general ward beds open at 2 PM",
+  });
+  assert.equal(ok.success, true);
+  assert.equal(ok.data.generalAvailable, 3);
+  assert.equal(ok.data.cabinAvailable, null);
+
+  const badId = hospitalBedReportSchema.safeParse({
+    hospitalId: "unknown-hospital",
+    status: "available",
+  });
+  assert.equal(badId.success, false);
 });

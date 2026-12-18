@@ -22,6 +22,7 @@ function isPublicPath(pathname) {
     pathname === "/scan" ||
     pathname === "/offline-card" ||
     pathname === "/first-aid" ||
+    pathname === "/noakhali-hospitals" ||
     pathname === "/privacy" ||
     pathname === "/terms" ||
     pathname.startsWith("/u/") ||
