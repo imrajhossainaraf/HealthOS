@@ -1,8 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, useSyncExternalStore } from "react";
-import { BadgeCheck, ChevronDown, Download, EyeOff, Printer, QrCode, WifiOff } from "lucide-react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  BadgeCheck,
+  ChevronDown,
+  Download,
+  EyeOff,
+  Maximize2,
+  Printer,
+  QrCode,
+  WifiOff,
+  X,
+} from "lucide-react";
 import QRCode from "qrcode";
 import BrandLogo, { BRAND_LOGO_SRC } from "@/components/BrandLogo";
 import { buildOfflineSnapshot, buildSmartQrPayload } from "@/lib/offlineQr";
@@ -54,6 +64,16 @@ export default function HealthCard({
 
   const [qrMode, setQrMode] = useState("hybrid");
   const [showInspect, setShowInspect] = useState(false);
+  const [qrExpanded, setQrExpanded] = useState(false);
+
+  useEffect(() => {
+    if (!qrExpanded) return;
+    const onKey = (e) => {
+      if (e.key === "Escape") setQrExpanded(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [qrExpanded]);
 
   const origin = useSyncExternalStore(
     () => () => {},
@@ -160,72 +180,94 @@ export default function HealthCard({
     ctx.font = "bold 62px sans-serif";
     ctx.fillText((name || "HealthORE Member").slice(0, 26), 80, 380, nameMaxW);
 
+    // Left Column (maxWidth 420px so it never overlaps the right-side QR box at x=540)
     // Blood group pill
     ctx.fillStyle = "#e11d48";
-    ctx.fillRect(80, 520, 340, 140);
+    ctx.fillRect(80, 500, 420, 145);
     ctx.fillStyle = "#ffffff";
     ctx.font = "24px sans-serif";
-    ctx.fillText("BLOOD GROUP", 112, 565);
+    ctx.fillText("BLOOD GROUP", 112, 548);
     ctx.font = "bold 64px sans-serif";
-    ctx.fillText(bloodGroup || "Unset", 112, 635);
+    ctx.fillText(bloodGroup || "Unset", 112, 620, 360);
 
-    // QR box on the right
+    // Right Column: Crisp scannable QR card (x: 540..1000, y: 500..995)
     try {
       const qrCanvas = document.createElement("canvas");
-      await QRCode.toCanvas(qrCanvas, qrText, { width: 360, margin: 2, errorCorrectionLevel: "M" });
+      await QRCode.toCanvas(qrCanvas, qrText, {
+        width: 440,
+        margin: 4,
+        errorCorrectionLevel: "L",
+        color: { dark: "#000000", light: "#ffffff" },
+      });
       ctx.fillStyle = "#ffffff";
-      ctx.fillRect(620, 500, 380, 420);
+      ctx.fillRect(540, 500, 460, 495);
       ctx.strokeStyle = "#e2e8f0";
       ctx.lineWidth = 4;
-      ctx.strokeRect(620, 500, 380, 420);
-      ctx.drawImage(qrCanvas, 630, 510, 360, 360);
-      ctx.fillStyle = "#475569";
+      ctx.strokeRect(540, 500, 460, 495);
+      ctx.drawImage(qrCanvas, 550, 505, 440, 440);
+      ctx.fillStyle = "#334155";
       ctx.font = "bold 20px sans-serif";
-      ctx.fillText("SCAN ONLINE OR OFFLINE · EMERGENCY ID", 634, 902);
+      ctx.textAlign = "center";
+      ctx.fillText("SCAN ONLINE OR OFFLINE", 770, 975, 440);
+      ctx.textAlign = "left";
     } catch {
       // Ignore QR canvas fallback errors.
     }
 
-    // Allergies, Critical Warnings & Conditions
-    let y = 740;
+    // Left Column under Blood Group: Allergies & Critical Warnings (bounded to maxWidth 420)
     ctx.fillStyle = "#e11d48";
-    ctx.font = "bold 26px sans-serif";
-    ctx.fillText("ALLERGIES", 80, y);
+    ctx.font = "bold 24px sans-serif";
+    ctx.fillText("ALLERGIES", 80, 710, 420);
     ctx.fillStyle = "#0a0d14";
-    ctx.font = "bold 34px sans-serif";
+    ctx.font = "bold 32px sans-serif";
     ctx.fillText(
-      (allergies.length ? allergies.join(", ") : "None recorded").slice(0, 32),
+      (allergies.length ? allergies.join(", ") : "None recorded").slice(0, 34),
       80,
-      y + 46
+      754,
+      420
     );
 
     if (criticalWarnings.length > 0) {
-      y += 120;
       ctx.fillStyle = "#b45309";
-      ctx.font = "bold 26px sans-serif";
-      ctx.fillText("CRITICAL WARNINGS", 80, y);
+      ctx.font = "bold 24px sans-serif";
+      ctx.fillText("CRITICAL WARNINGS", 80, 835, 420);
       ctx.fillStyle = "#78350f";
-      ctx.font = "bold 32px sans-serif";
-      ctx.fillText(criticalWarnings.join(" · ").slice(0, 44), 80, y + 44);
+      ctx.font = "bold 30px sans-serif";
+      ctx.fillText(criticalWarnings.join(" · ").slice(0, 38), 80, 878, 420);
     }
 
-    y += 130;
+    // Full-Width Sections Below QR (y >= 1065)
+    let y = 1065;
     ctx.fillStyle = "#475569";
-    ctx.font = "bold 26px sans-serif";
-    ctx.fillText("CHRONIC CONDITIONS", 80, y);
+    ctx.font = "bold 24px sans-serif";
+    ctx.fillText("CHRONIC CONDITIONS", 80, y, 920);
     ctx.fillStyle = "#0a0d14";
-    ctx.font = "34px sans-serif";
+    ctx.font = "32px sans-serif";
     ctx.fillText(
-      (conditions.length ? conditions.join(", ") : "None recorded").slice(0, 44),
+      (conditions.length ? conditions.join(", ") : "None recorded").slice(0, 56),
       80,
-      y + 46
+      y + 44,
+      920
+    );
+
+    y = 1190;
+    ctx.fillStyle = "#475569";
+    ctx.font = "bold 24px sans-serif";
+    ctx.fillText("CURRENT MEDICATIONS", 80, y, 920);
+    ctx.fillStyle = "#0a0d14";
+    ctx.font = "32px sans-serif";
+    ctx.fillText(
+      (medications.length ? medications.join(", ") : "None recorded").slice(0, 56),
+      80,
+      y + 44,
+      920
     );
 
     // Emergency Contacts
-    y += 135;
+    y = 1320;
     ctx.fillStyle = "#0b7d73";
-    ctx.font = "bold 28px sans-serif";
-    ctx.fillText("EMERGENCY CONTACTS (IN CASE OF EMERGENCY)", 80, y);
+    ctx.font = "bold 26px sans-serif";
+    ctx.fillText("EMERGENCY CONTACTS (IN CASE OF EMERGENCY)", 80, y, 920);
     y += 55;
     const iceList = [
       ...(guardianPhone ? [{ name: guardianName || "Guardian", phone: guardianPhone }] : []),
@@ -234,20 +276,20 @@ export default function HealthCard({
     if (iceList.length === 0) {
       ctx.fillStyle = "#5a6475";
       ctx.font = "30px sans-serif";
-      ctx.fillText("Call 999 for National Emergency Dispatch", 80, y);
+      ctx.fillText("Call 999 for National Emergency Dispatch", 80, y, 920);
     } else {
       for (const c of iceList) {
         ctx.fillStyle = "#ffffff";
-        ctx.fillRect(80, y - 34, 920, 74);
+        ctx.fillRect(80, y - 34, 920, 72);
         ctx.strokeStyle = "#cbd5e1";
         ctx.lineWidth = 2;
-        ctx.strokeRect(80, y - 34, 920, 74);
+        ctx.strokeRect(80, y - 34, 920, 72);
         ctx.fillStyle = "#0a0d14";
-        ctx.font = "bold 30px sans-serif";
-        ctx.fillText((c.name || "Contact").slice(0, 22), 108, y + 14);
+        ctx.font = "bold 29px sans-serif";
+        ctx.fillText((c.name || "Contact").slice(0, 24), 108, y + 12, 440);
         ctx.fillStyle = "#0b7d73";
-        ctx.fillText(c.phone || "", 600, y + 14);
-        y += 92;
+        ctx.fillText(c.phone || "", 580, y + 12, 390);
+        y += 88;
       }
     }
 
@@ -256,7 +298,8 @@ export default function HealthCard({
     ctx.fillText(
       "Set this image as your phone Lock Screen so first responders can help fast.",
       80,
-      1820
+      1835,
+      920
     );
 
     const a = document.createElement("a");
@@ -291,7 +334,7 @@ export default function HealthCard({
           </StatusBadge>
         </div>
 
-        {/* Identity + Photo + Blood Group + QR */}
+        {/* Identity + Photo + Blood Group */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             {photoDataUrl && (
@@ -299,7 +342,7 @@ export default function HealthCard({
               <img
                 src={photoDataUrl}
                 alt={name || "Member"}
-                className="h-11 w-11 shrink-0 rounded-xl border border-black/10 object-cover sm:h-12 sm:w-12 dark:border-white/15"
+                className="h-12 w-12 shrink-0 rounded-xl border border-black/10 object-cover sm:h-13 sm:w-13 dark:border-white/15"
               />
             )}
             <div className="min-w-0">
@@ -313,27 +356,56 @@ export default function HealthCard({
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
-            <div className="flex flex-col items-center rounded-xl border border-rose-500/22 bg-rose-500/[0.08] px-2.5 py-1.5 sm:px-3">
-              <span className="text-[10px] font-medium text-rose-600 dark:text-rose-400">
-                Blood
-              </span>
-              <span className="app-mono font-landing-headline text-[18px] leading-tight font-bold text-rose-600 sm:text-[19px] dark:text-rose-400">
-                {bloodGroup || "—"}
-              </span>
-            </div>
+          <div className="flex shrink-0 flex-col items-center rounded-xl border border-rose-500/22 bg-rose-500/[0.08] px-3 py-1.5 sm:px-3.5">
+            <span className="text-[10px] font-medium text-rose-600 dark:text-rose-400">
+              Blood
+            </span>
+            <span className="app-mono font-landing-headline text-[19px] leading-tight font-bold text-rose-600 sm:text-[20px] dark:text-rose-400">
+              {bloodGroup || "—"}
+            </span>
+          </div>
+        </div>
 
-            <div className="flex flex-col items-center gap-1">
-              <div className="rounded-xl border border-black/10 bg-white p-1.5 shadow-2xs dark:border-white/15">
-                <QrSvg text={qrText} size={76} />
-              </div>
-              <span className="app-mono text-[9px] leading-none text-zinc-500 dark:text-zinc-400">
-                {qrMode === "plaintext"
-                  ? "Offline Text"
-                  : qrBundle.hasLiveToken
-                  ? "Online + Offline"
-                  : "Offline Hybrid"}
-              </span>
+        {/* Dedicated Scannable QR Block (large module size + ISO 4-module quiet zone) */}
+        <div className="app-inset mt-4 flex flex-col items-center gap-3.5 p-3.5 sm:flex-row sm:items-center sm:p-4">
+          <button
+            type="button"
+            onClick={() => setQrExpanded(true)}
+            className="shrink-0 cursor-pointer rounded-2xl border border-black/10 bg-white p-2 shadow-2xs transition-transform hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-white/15"
+            aria-label="Enlarge Emergency QR code for easier scanning"
+            title="Tap to enlarge QR code"
+          >
+            <QrSvg text={qrText} size={168} className="h-[168px] w-[168px]" />
+          </button>
+
+          <div className="min-w-0 flex-1 text-center sm:text-left">
+            <p className="text-[11.5px] font-semibold uppercase tracking-wide text-blue-600 dark:text-blue-400">
+              {qrMode === "plaintext"
+                ? "Offline Plain-Text QR"
+                : qrBundle.hasLiveToken
+                ? "Online + Offline Smart QR"
+                : "Offline Hybrid Emergency QR"}
+            </p>
+            <p className="mt-1 text-[12.5px] leading-snug text-zinc-700 dark:text-zinc-200">
+              Scan with any phone camera to open the live Health ID online, or scan offline inside
+              HealthORE&apos;s <span className="font-semibold">/scan</span> tool or installed PWA.
+            </p>
+            <div className="no-print mt-2.5 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+              <button
+                type="button"
+                onClick={() => setQrExpanded(true)}
+                className="app-btn-secondary px-3 py-1.5 text-[11.5px]"
+              >
+                <Maximize2 className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                <span>Enlarge QR to Scan</span>
+              </button>
+              <Link
+                href="/scan"
+                className="app-btn-secondary px-3 py-1.5 text-[11.5px]"
+              >
+                <QrCode className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                <span>Open Scanner</span>
+              </Link>
             </div>
           </div>
         </div>
@@ -543,6 +615,43 @@ export default function HealthCard({
           </div>
         )}
       </div>
+      {qrExpanded && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Enlarged Emergency QR Code"
+          className="no-print fixed inset-0 z-50 flex items-center justify-center p-4"
+        >
+          <button
+            type="button"
+            aria-label="Close QR dialog"
+            onClick={() => setQrExpanded(false)}
+            className="fixed inset-0 bg-black/65 backdrop-blur-[4px]"
+          />
+          <div className="app-panel-elevated relative z-10 w-full max-w-sm p-5 text-center sm:p-6">
+            <SpecularTopLine />
+            <div className="flex items-center justify-between gap-2 pb-3">
+              <span className="text-[13px] font-semibold text-zinc-950 dark:text-white">
+                {name || "Emergency Health ID"}
+              </span>
+              <button
+                type="button"
+                onClick={() => setQrExpanded(false)}
+                aria-label="Close enlarged QR"
+                className="grid h-8 w-8 cursor-pointer place-items-center rounded-full border border-black/[0.09] text-zinc-500 hover:text-zinc-950 dark:border-white/[0.12] dark:text-zinc-300 dark:hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mx-auto inline-block rounded-3xl border border-black/10 bg-white p-3 shadow-xs">
+              <QrSvg text={qrText} size={288} className="h-auto w-[min(288px,72vw)]" />
+            </div>
+            <p className="mt-3 text-[12px] text-zinc-500 dark:text-zinc-400">
+              Hold camera 15–25 cm away. Pure high-contrast QR with full quiet zone for fast focus.
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -558,51 +667,80 @@ function InfoCell({ label, value, full = false, mono = false }) {
       >
         {value}
       </p>
+      {qrExpanded && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Enlarged Emergency QR Code"
+          className="no-print fixed inset-0 z-50 flex items-center justify-center p-4"
+        >
+          <button
+            type="button"
+            aria-label="Close QR dialog"
+            onClick={() => setQrExpanded(false)}
+            className="fixed inset-0 bg-black/65 backdrop-blur-[4px]"
+          />
+          <div className="app-panel-elevated relative z-10 w-full max-w-sm p-5 text-center sm:p-6">
+            <SpecularTopLine />
+            <div className="flex items-center justify-between gap-2 pb-3">
+              <span className="text-[13px] font-semibold text-zinc-950 dark:text-white">
+                {name || "Emergency Health ID"}
+              </span>
+              <button
+                type="button"
+                onClick={() => setQrExpanded(false)}
+                aria-label="Close enlarged QR"
+                className="grid h-8 w-8 cursor-pointer place-items-center rounded-full border border-black/[0.09] text-zinc-500 hover:text-zinc-950 dark:border-white/[0.12] dark:text-zinc-300 dark:hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mx-auto inline-block rounded-3xl border border-black/10 bg-white p-3 shadow-xs">
+              <QrSvg text={qrText} size={288} className="h-auto w-[min(288px,72vw)]" />
+            </div>
+            <p className="mt-3 text-[12px] text-zinc-500 dark:text-zinc-400">
+              Hold camera 15–25 cm away. Pure high-contrast QR with full quiet zone for fast focus.
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-function QrSvg({ text, size = 56 }) {
+function QrSvg({ text, size = 168, className = "" }) {
   let qr = null;
-  for (const errorCorrectionLevel of ["M", "L"]) {
-    try {
-      qr = QRCode.create(text || " ", { errorCorrectionLevel });
-      break;
-    } catch {
-      /* try lower level */
-    }
+  try {
+    qr = QRCode.create(text || " ", { errorCorrectionLevel: "L" });
+  } catch {
+    return null;
   }
-  if (!qr) return null;
   const count = qr.modules.size;
   const data = qr.modules.data;
-  const cell = size / count;
-  const rects = [];
+  const quiet = 4;
+  const total = count + quiet * 2;
+  const pathParts = [];
+
   for (let r = 0; r < count; r++) {
     for (let c = 0; c < count; c++) {
       if (data[r * count + c]) {
-        rects.push(
-          <rect
-            key={`${r}-${c}`}
-            x={c * cell}
-            y={r * cell}
-            width={cell}
-            height={cell}
-            fill="#0a0d14"
-          />
-        );
+        pathParts.push(`M${c + quiet},${r + quiet}h1v1h-1z`);
       }
     }
   }
+
   return (
     <svg
       width={size}
       height={size}
-      viewBox={`0 0 ${size} ${size}`}
-      className="block rounded bg-white"
+      viewBox={`0 0 ${total} ${total}`}
+      shapeRendering="crispEdges"
+      className={`block bg-white ${className}`}
       role="img"
       aria-label="Emergency info QR code"
     >
-      {rects}
+      <rect x="0" y="0" width={total} height={total} fill="#ffffff" />
+      <path d={pathParts.join("")} fill="#000000" />
     </svg>
   );
 }

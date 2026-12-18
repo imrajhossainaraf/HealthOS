@@ -1,7 +1,7 @@
 import { deflateSync, inflateSync, strFromU8, strToU8 } from "fflate";
 
 export const OFFLINE_QR_VERSION = 1;
-export const DEFAULT_MAX_ENCODED_CHARS = 580;
+export const DEFAULT_MAX_ENCODED_CHARS = 420;
 
 export const VITAL_LABELS = {
   bp: "Blood Pressure",

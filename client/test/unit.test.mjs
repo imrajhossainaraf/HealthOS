@@ -614,3 +614,93 @@ test("unit: sanitizePhotoDataUrl, doctorProfileSchema & appointment/place photo 
   );
   assert.equal(place.photoDataUrl, validJpeg);
 });
+
+test("unit: HealthCard Smart Hybrid & Plain-Text QR rasterized matrices decode cleanly via jsQR", async () => {
+  const { default: QRCode } = await import("qrcode");
+  const { default: jsQR } = await import("jsqr");
+
+  const rasterizeAndDecode = (payloadText) => {
+    const qr = QRCode.create(payloadText, { errorCorrectionLevel: "L" });
+    const count = qr.modules.size;
+    const quiet = 4;
+    const scale = 4;
+    const totalMods = count + quiet * 2;
+    const dim = totalMods * scale;
+    const rgba = new Uint8ClampedArray(dim * dim * 4);
+    rgba.fill(255);
+
+    for (let r = 0; r < count; r++) {
+      for (let c = 0; c < count; c++) {
+        if (!qr.modules.data[r * count + c]) continue;
+        const y0 = (r + quiet) * scale;
+        const x0 = (c + quiet) * scale;
+        for (let dy = 0; dy < scale; dy++) {
+          for (let dx = 0; dx < scale; dx++) {
+            const idx = ((y0 + dy) * dim + (x0 + dx)) * 4;
+            rgba[idx] = 0;
+            rgba[idx + 1] = 0;
+            rgba[idx + 2] = 0;
+            rgba[idx + 3] = 255;
+          }
+        }
+      }
+    }
+
+    const decoded = jsQR(rgba, dim, dim);
+    assert.ok(decoded?.data, `jsQR failed to decode ${payloadText.length}-char QR`);
+    return decoded.data;
+  };
+
+  const snap = buildOfflineSnapshot({
+    profile: {
+      name: "Arafat Hossain",
+      dob: "1998-05-12",
+      gender: "Male",
+      bloodGroup: "O+",
+      phone: "+8801711223344",
+      area: "Dhanmondi, Dhaka",
+      criticalWarnings: ["Insulin dependent"],
+      allergies: ["Penicillin", "Sulfa"],
+      conditions: ["Diabetes", "Asthma"],
+      medications: ["Metformin 500mg", "Salbutamol"],
+      guardianName: "Kamrul Hossain",
+      guardianPhone: "+8801811223344",
+    },
+    contacts: [{ name: "Mother", relation: "Parent", phone: "+8801911223344" }],
+    latestVitals: [
+      { type: "bp", systolic: 120, diastolic: 80, unit: "mmHg", risk: "normal" },
+    ],
+  });
+
+  // 1. Smart Hybrid URL QR
+  const hybrid = buildSmartQrPayload({
+    origin: "https://healthore.vercel.app",
+    publicCardToken: "aBcDeFgHiJkLmNoPqRsTuVwXyZ012345",
+    snapshot: snap,
+    mode: "hybrid",
+  });
+  const scannedHybridRaw = rasterizeAndDecode(hybrid.text);
+  assert.equal(scannedHybridRaw, hybrid.text);
+  const parsedHybrid = parseAnyQrPayload(scannedHybridRaw);
+  assert.equal(parsedHybrid.ok, true);
+  assert.equal(parsedHybrid.token, "aBcDeFgHiJkLmNoPqRsTuVwXyZ012345");
+  assert.equal(parsedHybrid.snapshot.n, "Arafat Hossain");
+  assert.equal(parsedHybrid.snapshot.b, "O+");
+  assert.deepEqual(parsedHybrid.snapshot.al, ["Penicillin", "Sulfa"]);
+  assert.deepEqual(parsedHybrid.snapshot.w, ["Insulin dependent"]);
+  assert.equal(parsedHybrid.snapshot.ic?.[0]?.p, "+8801911223344");
+  assert.equal(parsedHybrid.snapshot.vt?.[0]?.[0], "bp");
+
+  // 2. Plain-Text QR
+  const plain = buildSmartQrPayload({
+    origin: "https://healthore.vercel.app",
+    publicCardToken: "aBcDeFgHiJkLmNoPqRsTuVwXyZ012345",
+    snapshot: snap,
+    mode: "plaintext",
+  });
+  const scannedPlainRaw = rasterizeAndDecode(plain.text);
+  const parsedPlain = parseAnyQrPayload(scannedPlainRaw);
+  assert.equal(parsedPlain.ok, true);
+  assert.equal(parsedPlain.kind, "plaintext");
+  assert.equal(parsedPlain.snapshot.b, "O+");
+});
