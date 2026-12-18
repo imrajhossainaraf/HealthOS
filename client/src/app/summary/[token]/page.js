@@ -61,23 +61,33 @@ export default async function DoctorSummaryPage({ params }) {
         <SpecularTopLine />
 
         <header className="flex flex-wrap items-start justify-between gap-4 border-b border-black/[0.07] pb-5 dark:border-white/[0.08]">
-          <div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="font-landing-headline text-[24px] font-semibold tracking-[-0.03em] text-zinc-950 dark:text-white">
-                {data.memberName || p.name}
-              </h1>
-              <StatusBadge tone="blue">24h Read-Only Snapshot</StatusBadge>
+          <div className="flex min-w-0 items-center gap-3.5">
+            {p.photoDataUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={p.photoDataUrl}
+                alt={data.memberName || p.name || "Patient"}
+                className="h-14 w-14 shrink-0 rounded-2xl border border-black/10 object-cover dark:border-white/15"
+              />
+            )}
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="font-landing-headline text-[24px] font-semibold tracking-[-0.03em] text-zinc-950 dark:text-white">
+                  {data.memberName || p.name}
+                </h1>
+                <StatusBadge tone="blue">24h Read-Only Snapshot</StatusBadge>
+              </div>
+              <p className="app-mono mt-1 text-[12px] text-zinc-500 dark:text-zinc-400">
+                {[
+                  p.gender,
+                  p.dob ? `DOB ${p.dob}` : null,
+                  p.heightCm ? `${p.heightCm} cm` : null,
+                  p.weightKg ? `${p.weightKg} kg` : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ") || "Patient record"}
+              </p>
             </div>
-            <p className="app-mono mt-1 text-[12px] text-zinc-500 dark:text-zinc-400">
-              {[
-                p.gender,
-                p.dob ? `DOB ${p.dob}` : null,
-                p.heightCm ? `${p.heightCm} cm` : null,
-                p.weightKg ? `${p.weightKg} kg` : null,
-              ]
-                .filter(Boolean)
-                .join(" · ") || "Patient record"}
-            </p>
           </div>
           <div className="flex flex-col items-center rounded-xl border border-rose-500/25 bg-rose-500/[0.08] px-4 py-2">
             <span className="text-[10px] font-medium text-rose-600 dark:text-rose-400">

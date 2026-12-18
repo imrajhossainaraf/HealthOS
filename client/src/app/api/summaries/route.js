@@ -3,6 +3,7 @@ import { requireAuth } from "@/server/auth.js";
 import { getCollections, newRandomToken } from "@/server/db.js";
 import { getUserEntitlements } from "@/server/entitlements.js";
 import { json, parseBody, withHandler } from "@/server/http.js";
+import { sanitizePhotoDataUrl } from "@/server/photo.js";
 import { summaryCreateSchema } from "@/server/validation.js";
 
 export const runtime = "nodejs";
@@ -16,6 +17,7 @@ function flatText(v, max = 400) {
 function sanitizeProfile(profile = {}, fallbackName = "") {
   return {
     name: String(profile.name || fallbackName || "Patient").slice(0, 80),
+    photoDataUrl: sanitizePhotoDataUrl(profile.photoDataUrl),
     dob: String(profile.dob || "").slice(0, 20),
     gender: String(profile.gender || "").slice(0, 20),
     bloodGroup: String(profile.bloodGroup || "").slice(0, 10),

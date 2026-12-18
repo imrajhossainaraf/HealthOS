@@ -23,6 +23,7 @@ export function ActiveMemberProvider({ children }) {
       name: profile?.name || user?.name || "Myself",
       relation: "Primary account",
       bloodGroup: profile?.bloodGroup || "",
+      photoDataUrl: profile?.photoDataUrl || "",
       profile: profile || {},
     };
     const familyList = (Array.isArray(family) ? family : []).map((m) => ({
@@ -31,6 +32,7 @@ export function ActiveMemberProvider({ children }) {
       name: m.name || "Family member",
       relation: m.relation || "Family",
       bloodGroup: m.bloodGroup || "",
+      photoDataUrl: m.photoDataUrl || "",
       profile: m,
     }));
     return [selfMember, ...familyList];

@@ -29,6 +29,7 @@ import {
   readStorage,
   writeStorage,
   clearAllHealthStorage,
+  useLocalState,
 } from "@/lib/storage";
 import {
   MetricTile,
@@ -47,6 +48,7 @@ export default function AccountPage() {
   const router = useRouter();
   const { user, status, logout, changePassword, deleteAccount } = useAuth();
   const { lang, setLang } = useI18n();
+  const [profile] = useLocalState(KEYS.profile, {});
   const [msg, setMsg] = useState(null);
   const [planState, setPlanState] = useState(null);
 
@@ -179,20 +181,35 @@ export default function AccountPage() {
         {status === "authed" ? (
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
-              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-violet-600 font-landing-headline text-[16px] font-semibold text-white">
-                {initials}
+              <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full border border-black/10 bg-violet-600 font-landing-headline text-[16px] font-semibold text-white dark:border-white/15">
+                {profile?.photoDataUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={profile.photoDataUrl}
+                    alt={user?.name || "Profile"}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  initials
+                )}
               </span>
               <div>
                 <p className="font-landing-headline text-[16.5px] font-semibold text-zinc-950 dark:text-white">
-                  {user?.name || "HealthORE Member"}
+                  {profile?.name || user?.name || "HealthORE Member"}
                 </p>
                 <p className="app-mono text-[12px] text-zinc-500 dark:text-zinc-400">
                   {user?.email}
                 </p>
-                <div className="mt-2">
+                <div className="mt-2 flex flex-wrap items-center gap-2">
                   <StatusBadge tone="blue" dot>
                     <Cloud className="h-3 w-3" /> Syncing to your account
                   </StatusBadge>
+                  <Link
+                    href="/profile"
+                    className="text-[11.5px] font-medium text-blue-600 hover:underline dark:text-blue-400"
+                  >
+                    Edit Photo &amp; Health ID
+                  </Link>
                 </div>
               </div>
             </div>

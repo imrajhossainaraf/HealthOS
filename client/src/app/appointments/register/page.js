@@ -6,10 +6,12 @@ import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   BadgeCheck,
+  Camera,
   CheckCircle2,
   Clock,
   MapPin,
   Stethoscope,
+  Trash2,
 } from "lucide-react";
 import {
   DEFAULT_WEEKLY_SCHEDULE,
@@ -18,6 +20,8 @@ import {
 } from "@/lib/doctorSpecialties";
 import { doctorDirectoryApi } from "@/lib/api";
 import { geocodeArea } from "@/lib/hospitals";
+import { compressProfilePhotoFile } from "@/lib/photoUpload";
+import { KEYS, useLocalState } from "@/lib/storage";
 import { useAuth } from "@/lib/auth";
 import { useToast } from "@/lib/toast";
 import {
@@ -31,6 +35,7 @@ export default function DoctorRegisterPage() {
   const router = useRouter();
   const { user } = useAuth();
   const { push } = useToast();
+  const [profile] = useLocalState(KEYS.profile, {});
 
   const [existing, setExisting] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -55,7 +60,13 @@ export default function DoctorRegisterPage() {
     slotDurationMin: 30,
     acceptingBookings: true,
     weeklySchedule: DEFAULT_WEEKLY_SCHEDULE,
+    photoDataUrl: "",
+    customPhoto: false,
   });
+
+  const effectivePhoto = form.customPhoto
+    ? form.photoDataUrl
+    : form.photoDataUrl || profile?.photoDataUrl || "";
 
   useEffect(() => {
     let cancelled = false;
@@ -93,6 +104,8 @@ export default function DoctorRegisterPage() {
             weeklySchedule: res.doctor.weeklySchedule?.length
               ? res.doctor.weeklySchedule
               : DEFAULT_WEEKLY_SCHEDULE,
+            photoDataUrl: res.doctor.photoDataUrl || "",
+            customPhoto: Boolean(res.doctor.customPhoto),
           });
         } else if (user?.name) {
           setForm((f) => ({ ...f, fullName: f.fullName || `Dr. ${user.name}` }));
@@ -168,12 +181,31 @@ export default function DoctorRegisterPage() {
     }
   };
 
+  const handleDoctorPhotoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const compressed = await compressProfilePhotoFile(file, { maxSize: 220, quality: 0.82 });
+      setForm((f) => ({ ...f, photoDataUrl: compressed, customPhoto: true }));
+      push({ variant: "success", title: "Practice portrait uploaded" });
+    } catch {
+      push({
+        variant: "emergency",
+        title: "Invalid image",
+        body: "Please choose a JPEG, PNG, or WebP portrait photo.",
+      });
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSaving(true);
     try {
       const payload = {
         ...form,
+        photoDataUrl: form.customPhoto ? form.photoDataUrl : effectivePhoto,
+        customPhoto: Boolean(form.customPhoto),
         experienceYears: Number(form.experienceYears) || 0,
         feeBdt: Number(form.feeBdt) || 0,
         slotDurationMin: Number(form.slotDurationMin) || 30,
@@ -232,6 +264,76 @@ export default function DoctorRegisterPage() {
       <form onSubmit={handleSubmit} className="mt-6 space-y-5">
         <section className="app-panel p-5 sm:p-6">
           <PanelHeader icon={Stethoscope} iconTone="blue" title="Clinical Credentials" />
+
+          {/* Doctor Profile Photo (inherits Health Card photo automatically or lets doctor upload a custom portrait) */}
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-black/[0.07] bg-black/[0.02] p-3.5 dark:border-white/[0.08] dark:bg-white/[0.025]">
+            <div className="flex min-w-0 items-center gap-3">
+              {effectivePhoto ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={effectivePhoto}
+                  alt={form.fullName || "Doctor"}
+                  className="h-14 w-14 shrink-0 rounded-2xl border border-black/10 object-cover dark:border-white/15"
+                />
+              ) : (
+                <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-blue-600/15 font-landing-headline text-[16px] font-bold text-blue-700 dark:text-blue-300">
+                  {(form.fullName || user?.name || "DR")
+                    .replace(/^dr\.?\s+/i, "")
+                    .slice(0, 2)
+                    .toUpperCase()}
+                </span>
+              )}
+              <div className="min-w-0">
+                <p className="text-[13px] font-semibold text-zinc-950 dark:text-white">
+                  Doctor Profile Photo
+                </p>
+                <p className="text-[11.5px] text-zinc-500 dark:text-zinc-400">
+                  Shown to patients in the Doctors Directory, Booking dialog, Appointments, and Care Finder map.{" "}
+                  {!form.customPhoto && profile?.photoDataUrl
+                    ? "Currently synced from your Health Card photo."
+                    : ""}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="app-btn-secondary cursor-pointer px-3 py-1.5 text-[12px]">
+                <Camera className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                <span>{effectivePhoto ? "Change Photo" : "Upload Photo"}</span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handleDoctorPhotoUpload}
+                  className="hidden"
+                />
+              </label>
+              {form.customPhoto && profile?.photoDataUrl && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setForm((f) => ({
+                      ...f,
+                      photoDataUrl: profile.photoDataUrl,
+                      customPhoto: false,
+                    }))
+                  }
+                  className="app-btn-secondary px-3 py-1.5 text-[12px]"
+                >
+                  Use Health Card Photo
+                </button>
+              )}
+              {effectivePhoto && (
+                <button
+                  type="button"
+                  onClick={() => setForm((f) => ({ ...f, photoDataUrl: "", customPhoto: true }))}
+                  aria-label="Remove doctor photo"
+                  className="grid h-8 w-8 cursor-pointer place-items-center rounded-full text-zinc-400 hover:bg-rose-500/10 hover:text-rose-600"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             <FormField label="Full Name *">
               <input

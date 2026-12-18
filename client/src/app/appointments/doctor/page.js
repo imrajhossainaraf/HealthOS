@@ -143,7 +143,19 @@ export default function DoctorDashboardPage() {
 
       <PageHeader
         title={`Practice Dashboard · ${doctor.fullName}`}
-        meta={<StatusBadge tone="blue">{doctor.specialty}</StatusBadge>}
+        meta={
+          <div className="flex items-center gap-2">
+            {doctor.photoDataUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={doctor.photoDataUrl}
+                alt={doctor.fullName}
+                className="h-8 w-8 rounded-full border border-black/10 object-cover dark:border-white/15"
+              />
+            )}
+            <StatusBadge tone="blue">{doctor.specialty}</StatusBadge>
+          </div>
+        }
         description="Confirm incoming patient requests, add telehealth links, attach clinical notes, and review attached 24h patient summaries."
         actions={
           <Link href="/appointments/register" className="app-btn-secondary px-4 py-2 text-[12.5px]">

@@ -36,6 +36,7 @@ import {
 } from "lucide-react";
 import { KEYS, calcBMI, readStorage, useLocalState, writeStorage } from "@/lib/storage";
 import { matchesMember, normalizeMemberId } from "@/lib/memberScope";
+import { compressProfilePhotoFile } from "@/lib/photoUpload";
 import { useAuth } from "@/lib/auth";
 import { useActiveMember } from "@/lib/activeMember";
 import { useToast } from "@/lib/toast";
@@ -410,6 +411,14 @@ function MemberWorkspace({ rawMemberId }) {
         title={memberData.name}
         meta={
           <div className="flex flex-wrap items-center gap-1.5">
+            {memberData.photoDataUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={memberData.photoDataUrl}
+                alt={memberData.name}
+                className="h-8 w-8 rounded-full border border-black/10 object-cover dark:border-white/15"
+              />
+            )}
             <StatusBadge tone={isSelf ? "blue" : "purple"}>{memberData.relation}</StatusBadge>
             {memberData.bloodGroup && (
               <StatusBadge tone="rose" mono>
@@ -552,6 +561,7 @@ function MemberWorkspace({ rawMemberId }) {
             latestVitals={vitals}
             publicCardToken={isSelf ? cardMeta?.publicCardToken || null : null}
             cardPrivacy={isSelf ? cardMeta?.cardPrivacy || null : null}
+            push={push}
             onSave={(patch) => {
               if (isSelf) {
                 setProfile((p) => ({ ...p, ...patch }));
@@ -650,10 +660,12 @@ function OverviewTab({
   latestVitals = [],
   publicCardToken = null,
   cardPrivacy = null,
+  push,
   onSave,
 }) {
   const [form, setForm] = useState({
     name: memberData.name || "",
+    photoDataUrl: memberData.photoDataUrl || "",
     relation: memberData.relation || "Parent",
     dob: memberData.dob || "",
     gender: memberData.gender || "",
@@ -670,6 +682,19 @@ function OverviewTab({
     alert: memberData.alert || "",
     emergencyNotes: memberData.emergencyNotes || "",
   });
+
+  const handlePhotoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const compressed = await compressProfilePhotoFile(file, { maxSize: 220, quality: 0.82 });
+      setForm((f) => ({ ...f, photoDataUrl: compressed }));
+      onSave({ photoDataUrl: compressed });
+    } catch {
+      push?.({ variant: "emergency", title: "Invalid image", body: "Please choose a JPEG, PNG, or WebP photo." });
+    }
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -693,6 +718,56 @@ function OverviewTab({
           subtitle="Updates reflect immediately across Emergency Cards, Doctor Summaries, and Medication Safety Checks."
         />
         <form onSubmit={handleSubmit} className="space-y-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-black/[0.07] bg-black/[0.02] p-3.5 dark:border-white/[0.08] dark:bg-white/[0.025]">
+            <div className="flex items-center gap-3">
+              {form.photoDataUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={form.photoDataUrl}
+                  alt={form.name || memberData.name}
+                  className="h-12 w-12 rounded-xl border border-black/10 object-cover dark:border-white/15"
+                />
+              ) : (
+                <span className="grid h-12 w-12 place-items-center rounded-xl bg-violet-600/15 font-landing-headline text-[15px] font-bold text-violet-700 dark:text-violet-300">
+                  {(form.name || memberData.name || "M").slice(0, 2).toUpperCase()}
+                </span>
+              )}
+              <div>
+                <p className="text-[13px] font-semibold text-zinc-950 dark:text-white">
+                  Profile Photo
+                </p>
+                <p className="text-[11.5px] text-zinc-500 dark:text-zinc-400">
+                  Shown on this member&apos;s Health Card, Family Care Circle &amp; summaries.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <label className="app-btn-secondary cursor-pointer px-3 py-1.5 text-[12px]">
+                <Camera className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                <span>{form.photoDataUrl ? "Change Photo" : "Upload Photo"}</span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handlePhotoUpload}
+                  className="hidden"
+                />
+              </label>
+              {form.photoDataUrl && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForm((f) => ({ ...f, photoDataUrl: "" }));
+                    onSave({ photoDataUrl: "" });
+                  }}
+                  aria-label="Remove profile photo"
+                  className="grid h-8 w-8 cursor-pointer place-items-center rounded-full text-zinc-400 hover:bg-rose-500/10 hover:text-rose-600"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <FormField label="Full Name">
               <input
@@ -842,6 +917,7 @@ function OverviewTab({
         <HealthCard
           profile={{
             ...memberData,
+            photoDataUrl: form.photoDataUrl,
             allergies: toList(form.allergies),
             conditions: toList(form.conditions),
             medications: toList(form.medications),
@@ -2001,29 +2077,39 @@ function AppointmentsTab({ memberId, memberName, appointments, loading, onRefres
         <ul className="space-y-3">
           {appointments.map((a) => (
             <li key={a.id} className="app-inset flex flex-wrap items-start justify-between gap-3 p-4">
-              <div className="min-w-0 space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="font-landing-headline text-[15px] font-semibold text-zinc-950 dark:text-white">
-                    {a.doctorName}
+              <div className="flex min-w-0 items-start gap-3">
+                {a.doctorPhotoDataUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={a.doctorPhotoDataUrl}
+                    alt={a.doctorName}
+                    className="mt-0.5 h-10 w-10 shrink-0 rounded-xl border border-black/10 object-cover dark:border-white/15"
+                  />
+                )}
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-landing-headline text-[15px] font-semibold text-zinc-950 dark:text-white">
+                      {a.doctorName}
+                    </p>
+                    <StatusBadge tone="purple">{a.doctorSpecialty}</StatusBadge>
+                    <StatusBadge tone={APPT_TONE[a.status] || "neutral"}>{a.status}</StatusBadge>
+                  </div>
+                  <p className="app-mono text-[12px] text-zinc-600 dark:text-zinc-300">
+                    {a.dateKey} · {a.startTime} ({a.mode === "online" ? "Online" : "In-Person"})
+                    {a.feeBdt > 0 ? ` · ৳${a.feeBdt}` : ""}
                   </p>
-                  <StatusBadge tone="purple">{a.doctorSpecialty}</StatusBadge>
-                  <StatusBadge tone={APPT_TONE[a.status] || "neutral"}>{a.status}</StatusBadge>
+                  {a.chamberName && (
+                    <p className="text-[12px] text-zinc-500">
+                      {a.chamberName} {a.area ? `· ${a.area}` : ""}
+                    </p>
+                  )}
+                  {a.reason && <p className="text-[12.5px] text-zinc-600 dark:text-zinc-300">Reason: {a.reason}</p>}
+                  {a.doctorNotes && (
+                    <p className="rounded-xl bg-blue-500/[0.08] px-3 py-1.5 text-[12px] text-blue-700 dark:text-blue-300">
+                      <strong>Doctor Note:</strong> {a.doctorNotes}
+                    </p>
+                  )}
                 </div>
-                <p className="app-mono text-[12px] text-zinc-600 dark:text-zinc-300">
-                  {a.dateKey} · {a.startTime} ({a.mode === "online" ? "Online" : "In-Person"})
-                  {a.feeBdt > 0 ? ` · ৳${a.feeBdt}` : ""}
-                </p>
-                {a.chamberName && (
-                  <p className="text-[12px] text-zinc-500">
-                    {a.chamberName} {a.area ? `· ${a.area}` : ""}
-                  </p>
-                )}
-                {a.reason && <p className="text-[12.5px] text-zinc-600 dark:text-zinc-300">Reason: {a.reason}</p>}
-                {a.doctorNotes && (
-                  <p className="rounded-xl bg-blue-500/[0.08] px-3 py-1.5 text-[12px] text-blue-700 dark:text-blue-300">
-                    <strong>Doctor Note:</strong> {a.doctorNotes}
-                  </p>
-                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2">

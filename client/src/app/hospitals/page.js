@@ -352,7 +352,7 @@ export default function HospitalsPage() {
               <ul className="space-y-3">
                 {places.map((p) => {
                   const meta = CATEGORY_META[p.category] || CATEGORY_META.clinic;
-                  const photo = placePhotoUrl(p.photoName, 360);
+                  const photo = p.photoDataUrl || placePhotoUrl(p.photoName, 360);
                   return (
                     <li
                       key={p.id}

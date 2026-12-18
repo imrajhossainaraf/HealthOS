@@ -47,8 +47,17 @@ export default function FamilyMemberCard({
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-3 text-left">
-          <span className="grid h-9.5 w-9.5 shrink-0 place-items-center rounded-xl border border-violet-500/20 bg-violet-500/[0.08] text-violet-600 dark:border-violet-400/25 dark:bg-violet-500/[0.12] dark:text-violet-300">
-            <Icon className="h-4.5 w-4.5" strokeWidth={1.85} />
+          <span className="grid h-9.5 w-9.5 shrink-0 place-items-center overflow-hidden rounded-xl border border-violet-500/20 bg-violet-500/[0.08] text-violet-600 dark:border-violet-400/25 dark:bg-violet-500/[0.12] dark:text-violet-300">
+            {member.photoDataUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={member.photoDataUrl}
+                alt={member.name || "Member"}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <Icon className="h-4.5 w-4.5" strokeWidth={1.85} />
+            )}
           </span>
           <div className="min-w-0">
             <p className="truncate font-landing-headline text-[14.5px] font-semibold text-zinc-950 dark:text-white">

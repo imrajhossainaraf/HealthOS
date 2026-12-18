@@ -408,6 +408,20 @@ export const doctorProfileSchema = z.object({
     .optional()
     .default(30),
   weeklySchedule: z.array(weeklyScheduleSlotSchema).max(21).optional().default([]),
+  photoDataUrl: z
+    .string()
+    .max(180_000, "Profile photo too large")
+    .refine(
+      (v) =>
+        v === "" ||
+        v.startsWith("data:image/jpeg;base64,") ||
+        v.startsWith("data:image/png;base64,") ||
+        v.startsWith("data:image/webp;base64,"),
+      { message: "Photo must be a JPEG, PNG, or WebP image" }
+    )
+    .optional()
+    .default(""),
+  customPhoto: z.boolean().optional(),
   acceptingBookings: z.boolean().optional().default(true),
   active: z.boolean().optional().default(true),
 });

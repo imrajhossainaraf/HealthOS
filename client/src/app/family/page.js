@@ -236,8 +236,17 @@ export default function FamilyPage() {
             className="app-inset group flex items-center justify-between gap-3 p-4 transition-colors hover:border-blue-500/40"
           >
             <div className="flex min-w-0 items-center gap-3">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-blue-500/25 bg-blue-500/[0.1] text-blue-600 dark:text-blue-400">
-                <User className="h-4.5 w-4.5" />
+              <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl border border-blue-500/25 bg-blue-500/[0.1] text-blue-600 dark:text-blue-400">
+                {profile?.photoDataUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={profile.photoDataUrl}
+                    alt={profile?.name || "Myself"}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <User className="h-4.5 w-4.5" />
+                )}
               </span>
               <div className="min-w-0">
                 <p className="truncate font-landing-headline text-[14.5px] font-semibold text-zinc-950 dark:text-white">
@@ -261,8 +270,17 @@ export default function FamilyPage() {
                 className="app-inset group flex items-center justify-between gap-3 p-4 transition-colors hover:border-violet-500/40"
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-violet-500/25 bg-violet-500/[0.1] text-violet-600 dark:text-violet-400">
-                    <UsersRound className="h-4.5 w-4.5" />
+                  <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl border border-violet-500/25 bg-violet-500/[0.1] text-violet-600 dark:text-violet-400">
+                    {m.photoDataUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={m.photoDataUrl}
+                        alt={m.name || "Member"}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <UsersRound className="h-4.5 w-4.5" />
+                    )}
                   </span>
                   <div className="min-w-0">
                     <p className="truncate font-landing-headline text-[14.5px] font-semibold text-zinc-950 dark:text-white">
@@ -315,8 +333,17 @@ export default function FamilyPage() {
                     className="app-inset flex items-center justify-between gap-3 px-3.5 py-3 text-[13.5px]"
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      <span className="grid h-8.5 w-8.5 shrink-0 place-items-center rounded-full bg-violet-600 text-[11px] font-semibold text-white">
-                        {(m.name || "F").slice(0, 2).toUpperCase()}
+                      <span className="grid h-8.5 w-8.5 shrink-0 place-items-center overflow-hidden rounded-full bg-violet-600 text-[11px] font-semibold text-white">
+                        {m.photoDataUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={m.photoDataUrl}
+                            alt={m.name || "Member"}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          (m.name || "F").slice(0, 2).toUpperCase()
+                        )}
                       </span>
                       <div className="min-w-0">
                         <p className="truncate font-semibold text-zinc-950 dark:text-white">
@@ -594,6 +621,7 @@ export default function FamilyPage() {
               <HealthCard
                 profile={{
                   name: selected.name,
+                  photoDataUrl: selected.photoDataUrl || "",
                   bloodGroup: selected.bloodGroup,
                   dob: selected.dob,
                   gender: selected.gender,

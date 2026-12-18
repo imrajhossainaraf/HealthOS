@@ -127,9 +127,38 @@ export default function HealthCard({
     ctx.font = "bold 30px sans-serif";
     ctx.fillText("HEALTHORE · EMERGENCY HEALTH ID", headerTextX, 290);
 
+    let nameMaxW = 920;
+    if (photoDataUrl) {
+      try {
+        const avatarImg = await new Promise((resolve, reject) => {
+          const img = new window.Image();
+          img.onload = () => resolve(img);
+          img.onerror = reject;
+          img.src = photoDataUrl;
+        });
+        const ax = 850;
+        const ay = 240;
+        const asize = 150;
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(ax, ay, asize, asize, 28);
+        ctx.clip();
+        ctx.drawImage(avatarImg, ax, ay, asize, asize);
+        ctx.restore();
+        ctx.strokeStyle = "rgba(255,255,255,0.28)";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.roundRect(ax, ay, asize, asize, 28);
+        ctx.stroke();
+        nameMaxW = 730;
+      } catch {
+        // Ignore avatar draw errors cleanly.
+      }
+    }
+
     ctx.fillStyle = "#ffffff";
     ctx.font = "bold 62px sans-serif";
-    ctx.fillText((name || "HealthORE Member").slice(0, 26), 80, 380);
+    ctx.fillText((name || "HealthORE Member").slice(0, 26), 80, 380, nameMaxW);
 
     // Blood group pill
     ctx.fillStyle = "#e11d48";

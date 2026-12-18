@@ -324,23 +324,43 @@ function AppointmentsHub() {
                     className="app-panel flex flex-col justify-between p-5 transition-[border-color] hover:border-blue-500/35"
                   >
                     <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <StatusBadge tone="blue">{doc.specialty}</StatusBadge>
-                            <StatusBadge tone="emerald">
-                              <BadgeCheck className="h-3 w-3" />
-                              {doc.verificationStatus === "verified" ? "Verified" : "Registered"}
-                            </StatusBadge>
-                          </div>
-                          <h2 className="mt-2 truncate font-landing-headline text-[17px] font-semibold text-zinc-950 dark:text-white">
-                            {doc.fullName}
-                          </h2>
-                          {doc.qualifications && (
-                            <p className="truncate text-[12px] text-zinc-500 dark:text-zinc-400">
-                              {doc.qualifications}
-                            </p>
+                      <div className="flex items-start justify-between gap-2.5">
+                        <div className="flex min-w-0 items-start gap-3">
+                          {doc.photoDataUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={doc.photoDataUrl}
+                              alt={doc.fullName}
+                              className="h-13 w-13 shrink-0 rounded-2xl border border-black/10 object-cover dark:border-white/15"
+                            />
+                          ) : (
+                            <span className="grid h-13 w-13 shrink-0 place-items-center rounded-2xl border border-blue-500/20 bg-blue-500/[0.08] font-landing-headline text-[15px] font-bold text-blue-700 dark:border-blue-400/25 dark:bg-blue-500/[0.14] dark:text-blue-300">
+                              {(doc.fullName || "DR")
+                                .replace(/^dr\.?\s+/i, "")
+                                .trim()
+                                .split(/\s+/)
+                                .slice(0, 2)
+                                .map((p) => p[0]?.toUpperCase() || "")
+                                .join("") || "DR"}
+                            </span>
                           )}
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <StatusBadge tone="blue">{doc.specialty}</StatusBadge>
+                              <StatusBadge tone="emerald">
+                                <BadgeCheck className="h-3 w-3" />
+                                {doc.verificationStatus === "verified" ? "Verified" : "Registered"}
+                              </StatusBadge>
+                            </div>
+                            <h2 className="mt-1.5 truncate font-landing-headline text-[17px] font-semibold text-zinc-950 dark:text-white">
+                              {doc.fullName}
+                            </h2>
+                            {doc.qualifications && (
+                              <p className="truncate text-[12px] text-zinc-500 dark:text-zinc-400">
+                                {doc.qualifications}
+                              </p>
+                            )}
+                          </div>
                         </div>
                         <span className="app-mono shrink-0 rounded-full border border-black/[0.08] bg-black/[0.03] px-2.5 py-1 text-[12px] font-semibold text-zinc-950 dark:border-white/[0.1] dark:bg-white/[0.05] dark:text-white">
                           {doc.feeBdt > 0 ? `৳${doc.feeBdt}` : "Free"}
@@ -431,34 +451,44 @@ function AppointmentsHub() {
             <ul className="space-y-3">
               {bookings.map((b) => (
                 <li key={b.id} className="app-panel flex flex-wrap items-start justify-between gap-4 p-4.5">
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-landing-headline text-[15.5px] font-semibold text-zinc-950 dark:text-white">
-                        {b.doctorName}
+                  <div className="flex min-w-0 items-start gap-3">
+                    {b.doctorPhotoDataUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={b.doctorPhotoDataUrl}
+                        alt={b.doctorName}
+                        className="mt-0.5 h-11 w-11 shrink-0 rounded-xl border border-black/10 object-cover dark:border-white/15"
+                      />
+                    )}
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-landing-headline text-[15.5px] font-semibold text-zinc-950 dark:text-white">
+                          {b.doctorName}
+                        </p>
+                        <StatusBadge tone="purple">{b.doctorSpecialty}</StatusBadge>
+                        <StatusBadge tone={APPT_TONE[b.status] || "neutral"}>{b.status}</StatusBadge>
+                      </div>
+                      <p className="app-mono text-[12px] text-zinc-600 dark:text-zinc-300">
+                        {b.dateKey} · {b.startTime}–{b.endTime} ·{" "}
+                        {b.mode === "online" ? "Online" : "In-Person"} · Patient:{" "}
+                        <strong>{b.patientName}</strong> ({b.patientRelation})
                       </p>
-                      <StatusBadge tone="purple">{b.doctorSpecialty}</StatusBadge>
-                      <StatusBadge tone={APPT_TONE[b.status] || "neutral"}>{b.status}</StatusBadge>
+                      {b.chamberName && (
+                        <p className="text-[12px] text-zinc-500">
+                          {b.chamberName} {b.area ? `· ${b.area}` : ""}
+                        </p>
+                      )}
+                      {b.reason && (
+                        <p className="text-[12.5px] text-zinc-600 dark:text-zinc-300">
+                          Reason: {b.reason}
+                        </p>
+                      )}
+                      {b.doctorNotes && (
+                        <p className="rounded-xl bg-blue-500/[0.08] px-3 py-1.5 text-[12px] text-blue-700 dark:text-blue-300">
+                          <strong>Doctor Note:</strong> {b.doctorNotes}
+                        </p>
+                      )}
                     </div>
-                    <p className="app-mono text-[12px] text-zinc-600 dark:text-zinc-300">
-                      {b.dateKey} · {b.startTime}–{b.endTime} ·{" "}
-                      {b.mode === "online" ? "Online" : "In-Person"} · Patient:{" "}
-                      <strong>{b.patientName}</strong> ({b.patientRelation})
-                    </p>
-                    {b.chamberName && (
-                      <p className="text-[12px] text-zinc-500">
-                        {b.chamberName} {b.area ? `· ${b.area}` : ""}
-                      </p>
-                    )}
-                    {b.reason && (
-                      <p className="text-[12.5px] text-zinc-600 dark:text-zinc-300">
-                        Reason: {b.reason}
-                      </p>
-                    )}
-                    {b.doctorNotes && (
-                      <p className="rounded-xl bg-blue-500/[0.08] px-3 py-1.5 text-[12px] text-blue-700 dark:text-blue-300">
-                        <strong>Doctor Note:</strong> {b.doctorNotes}
-                      </p>
-                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -665,17 +695,27 @@ function BookingModal({
       <div className="app-panel-elevated relative z-10 max-h-[90dvh] w-full max-w-xl overflow-y-auto overscroll-contain p-5 sm:p-6">
         <SpecularTopLine tone="blue" />
         <div className="flex items-start justify-between gap-3 border-b border-black/[0.07] pb-3.5 dark:border-white/[0.08]">
-          <div>
-            <p className="text-[11.5px] font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
-              {doctor.specialty}
-            </p>
-            <h2 className="font-landing-headline text-[19px] font-semibold text-zinc-950 dark:text-white">
-              Book with {doctor.fullName}
-            </h2>
-            <p className="text-[12px] text-zinc-500">
-              {[doctor.chamberName, doctor.area].filter(Boolean).join(" · ")} ·{" "}
-              {doctor.feeBdt > 0 ? `৳${doctor.feeBdt}` : "Free"}
-            </p>
+          <div className="flex min-w-0 items-center gap-3">
+            {doctor.photoDataUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={doctor.photoDataUrl}
+                alt={doctor.fullName}
+                className="h-12 w-12 shrink-0 rounded-xl border border-black/10 object-cover dark:border-white/15"
+              />
+            )}
+            <div className="min-w-0">
+              <p className="text-[11.5px] font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+                {doctor.specialty}
+              </p>
+              <h2 className="truncate font-landing-headline text-[19px] font-semibold text-zinc-950 dark:text-white">
+                Book with {doctor.fullName}
+              </h2>
+              <p className="truncate text-[12px] text-zinc-500">
+                {[doctor.chamberName, doctor.area].filter(Boolean).join(" · ")} ·{" "}
+                {doctor.feeBdt > 0 ? `৳${doctor.feeBdt}` : "Free"}
+              </p>
+            </div>
           </div>
           <button
             type="button"

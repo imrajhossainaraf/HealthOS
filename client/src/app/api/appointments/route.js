@@ -5,11 +5,13 @@ import { getCollections, toObjectId } from "@/server/db.js";
 import { json, parseBody, withHandler } from "@/server/http.js";
 import { createNotification } from "@/server/notifications.js";
 import { normalizePhone } from "@/server/phone.js";
+import { sanitizePhotoDataUrl } from "@/server/photo.js";
 import { sendPushToUser } from "@/server/push.js";
 import { emitToUser } from "@/server/realtime.js";
 import {
   appointmentToClient,
   generateSlotsForDate,
+  resolveDoctorPhotos,
 } from "@/server/services/appointments.js";
 import { appointmentCreateSchema } from "@/server/validation.js";
 
@@ -37,14 +39,34 @@ export const GET = withHandler(async (request) => {
     query.status = status;
   }
 
-  const { appointments } = await getCollections();
+  const { appointments, doctors, users, documents } = await getCollections();
   const rows = await appointments
     .find(query)
     .sort({ dateKey: -1, startTime: -1, createdAt: -1 })
     .limit(100)
     .toArray();
 
-  return json({ appointments: rows.map(appointmentToClient) });
+  const docOids = [
+    ...new Set(rows.map((r) => r.doctorId).filter(Boolean).map(toObjectId).filter(Boolean)),
+  ];
+  const doctorPhotoById = new Map();
+  if (docOids.length > 0) {
+    const rawDocs = await doctors.find({ _id: { $in: docOids } }).toArray();
+    const resolvedDocs = await resolveDoctorPhotos(rawDocs, { users, documents });
+    for (const d of resolvedDocs) {
+      const p = sanitizePhotoDataUrl(d?.photoDataUrl);
+      if (p) doctorPhotoById.set(d._id.toString(), p);
+    }
+  }
+
+  return json({
+    appointments: rows.map((r) => {
+      const livePhoto = doctorPhotoById.get(r.doctorId);
+      return appointmentToClient(
+        livePhoto ? { ...r, doctorPhotoDataUrl: livePhoto } : r
+      );
+    }),
+  });
 });
 
 export const POST = withHandler(async (request) => {
@@ -58,9 +80,10 @@ export const POST = withHandler(async (request) => {
   const doctorOid = toObjectId(d.doctorId);
   if (!doctorOid) return json({ error: "Invalid doctorId" }, { status: 400 });
 
-  const { doctors, appointments } = await getCollections();
-  const doctor = await doctors.findOne({ _id: doctorOid, active: { $ne: false } });
-  if (!doctor) return json({ error: "Doctor not found" }, { status: 404 });
+  const { doctors, appointments, users, documents } = await getCollections();
+  const rawDoctor = await doctors.findOne({ _id: doctorOid, active: { $ne: false } });
+  if (!rawDoctor) return json({ error: "Doctor not found" }, { status: 404 });
+  const [doctor] = await resolveDoctorPhotos([rawDoctor], { users, documents });
   if (doctor.acceptingBookings === false) {
     return json({ error: "Doctor is currently not accepting new bookings" }, { status: 400 });
   }
@@ -111,6 +134,7 @@ export const POST = withHandler(async (request) => {
     doctorUserId: doctor.userId,
     doctorName: doctor.fullName,
     doctorSpecialty: doctor.specialty,
+    doctorPhotoDataUrl: sanitizePhotoDataUrl(doctor.photoDataUrl),
     chamberName: doctor.chamberName || "",
     chamberAddress: doctor.chamberAddress || "",
     area: doctor.area || "",

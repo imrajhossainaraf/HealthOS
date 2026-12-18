@@ -3,6 +3,8 @@ import {
   DEFAULT_WEEKLY_SCHEDULE,
   DOCTOR_SPECIALTIES,
 } from "../../lib/doctorSpecialties.js";
+import { toObjectId } from "../db.js";
+import { sanitizePhotoDataUrl } from "../photo.js";
 import { haversineKm } from "../places.js";
 
 export { DEFAULT_WEEKLY_SCHEDULE, DOCTOR_SPECIALTIES };
@@ -152,12 +154,61 @@ export function doctorToClient(doc, originLat = null, originLng = null) {
     distanceKm,
     slotDurationMin: Number(doc.slotDurationMin) || 30,
     weeklySchedule: Array.isArray(doc.weeklySchedule) ? doc.weeklySchedule : [],
+    photoDataUrl: sanitizePhotoDataUrl(doc.photoDataUrl),
+    customPhoto: Boolean(doc.customPhoto),
     verificationStatus: doc.verificationStatus || "registered",
     acceptingBookings: doc.acceptingBookings !== false,
     active: doc.active !== false,
     createdAt: doc.createdAt instanceof Date ? doc.createdAt.toISOString() : doc.createdAt,
     updatedAt: doc.updatedAt instanceof Date ? doc.updatedAt.toISOString() : doc.updatedAt,
   };
+}
+
+/**
+ * Resolve fallback `photoDataUrl` from each doctor's Health Card profile or user doc
+ * whenever `doctor.photoDataUrl` is unset (and not explicitly overridden).
+ */
+export async function resolveDoctorPhotos(doctorRows, { users, documents } = {}) {
+  if (!Array.isArray(doctorRows) || doctorRows.length === 0) return [];
+  const missingUserIds = [
+    ...new Set(
+      doctorRows
+        .filter((d) => d && !sanitizePhotoDataUrl(d.photoDataUrl) && !d.customPhoto && d.userId)
+        .map((d) => String(d.userId))
+    ),
+  ];
+
+  if (missingUserIds.length === 0 || (!users && !documents)) {
+    return doctorRows;
+  }
+
+  const photoByUserId = new Map();
+  const oids = missingUserIds.map(toObjectId).filter(Boolean);
+  const [userRows, profileDocs] = await Promise.all([
+    users && oids.length > 0
+      ? users.find({ _id: { $in: oids } }, { projection: { photoDataUrl: 1 } }).toArray()
+      : [],
+    documents
+      ? documents.find({ userId: { $in: missingUserIds }, key: "healthos:profile" }).toArray()
+      : [],
+  ]);
+
+  for (const u of userRows) {
+    const p = sanitizePhotoDataUrl(u?.photoDataUrl);
+    if (p) photoByUserId.set(u._id.toString(), p);
+  }
+  for (const doc of profileDocs) {
+    const uid = doc?.userId;
+    if (!uid || photoByUserId.has(uid)) continue;
+    const p = sanitizePhotoDataUrl(doc?.value?.photoDataUrl);
+    if (p) photoByUserId.set(uid, p);
+  }
+
+  return doctorRows.map((d) => {
+    if (!d || sanitizePhotoDataUrl(d.photoDataUrl) || d.customPhoto) return d;
+    const fallback = photoByUserId.get(String(d.userId || ""));
+    return fallback ? { ...d, photoDataUrl: fallback } : d;
+  });
 }
 
 export function appointmentToClient(doc) {
@@ -168,6 +219,7 @@ export function appointmentToClient(doc) {
     doctorUserId: doc.doctorUserId,
     doctorName: doc.doctorName || "",
     doctorSpecialty: doc.doctorSpecialty || "",
+    doctorPhotoDataUrl: sanitizePhotoDataUrl(doc.doctorPhotoDataUrl),
     chamberName: doc.chamberName || "",
     chamberAddress: doc.chamberAddress || "",
     area: doc.area || "",

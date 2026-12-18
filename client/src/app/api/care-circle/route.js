@@ -2,6 +2,7 @@ import { requireAuth } from "@/server/auth.js";
 import { getCollections, toObjectId } from "@/server/db.js";
 import { getUserEntitlements } from "@/server/entitlements.js";
 import { json, withHandler } from "@/server/http.js";
+import { sanitizePhotoDataUrl } from "@/server/photo.js";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,7 +13,7 @@ export const GET = withHandler(async (request) => {
 
   const uid = auth.user.id;
   const entitlements = getUserEntitlements(auth.userDoc);
-  const { careMemberships, careInvites, users } = await getCollections();
+  const { careMemberships, careInvites, users, documents } = await getCollections();
 
   const [memberships, invites] = await Promise.all([
     careMemberships
@@ -39,15 +40,33 @@ export const GET = withHandler(async (request) => {
     ? await users
         .find(
           { _id: { $in: peerIds } },
-          { projection: { name: 1, email: 1, phone: 1, lastCheckIn: 1 } }
+          { projection: { name: 1, email: 1, phone: 1, photoDataUrl: 1, lastCheckIn: 1 } }
         )
         .toArray()
     : [];
   const peerById = new Map(peerDocs.map((u) => [u._id.toString(), u]));
 
+  const missingPhotoPeerIds = peerDocs
+    .filter((u) => !sanitizePhotoDataUrl(u.photoDataUrl))
+    .map((u) => u._id.toString());
+  const profilePhotoByUserId = new Map();
+  if (missingPhotoPeerIds.length > 0) {
+    const profileDocs = await documents
+      .find({ userId: { $in: missingPhotoPeerIds }, key: "healthos:profile" })
+      .toArray();
+    for (const d of profileDocs) {
+      const p = sanitizePhotoDataUrl(d?.value?.photoDataUrl);
+      if (p) profilePhotoByUserId.set(d.userId, p);
+    }
+  }
+
   const members = memberships.map((m) => {
     const peerId = m.ownerUserId === uid ? m.memberUserId : m.ownerUserId;
     const peer = peerById.get(peerId);
+    const photoDataUrl =
+      sanitizePhotoDataUrl(peer?.photoDataUrl) ||
+      profilePhotoByUserId.get(peerId) ||
+      "";
     return {
       id: m._id.toString(),
       peerUserId: peerId,
@@ -58,6 +77,7 @@ export const GET = withHandler(async (request) => {
       name: peer?.name || peer?.email?.split("@")[0] || "Family Member",
       email: peer?.email || "",
       phone: peer?.phone || "",
+      photoDataUrl,
       lastCheckIn: peer?.lastCheckIn || null,
       createdAt:
         m.createdAt instanceof Date ? m.createdAt.toISOString() : m.createdAt,

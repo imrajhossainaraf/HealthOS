@@ -184,6 +184,7 @@ export default function AppShell({ children }) {
   const isActive = (href) =>
     href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
   const userInitials = getInitials(user?.name || user?.email);
+  const selfPhoto = members.find((m) => m.isSelf)?.photoDataUrl || "";
 
   return (
     <div className="flex min-h-dvh flex-col bg-transparent font-landing-body text-zinc-950 dark:text-white">
@@ -303,8 +304,17 @@ export default function AppShell({ children }) {
                     : "border-black/[0.09] bg-white/80 hover:border-black/[0.18] dark:border-white/[0.12] dark:bg-white/[0.05] dark:hover:border-white/[0.22]"
                 }`}
               >
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-violet-600 text-[11px] font-semibold text-white">
-                  {userInitials || <User className="h-3.5 w-3.5" />}
+                <span className="grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-full bg-violet-600 text-[11px] font-semibold text-white">
+                  {selfPhoto ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={selfPhoto}
+                      alt={user?.name || "Profile"}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    userInitials || <User className="h-3.5 w-3.5" />
+                  )}
                 </span>
                 <span
                   className={`absolute bottom-0.5 left-6 h-2 w-2 rounded-full ring-2 ring-white dark:ring-[#0c0d14] ${
@@ -395,8 +405,17 @@ export default function AppShell({ children }) {
 
               {/* Signed-In User Header */}
               <div className="flex items-center gap-3 border-b border-black/[0.07] pb-3 dark:border-white/[0.08]">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-violet-600 text-[13px] font-semibold text-white">
-                  {userInitials}
+                <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-violet-600 text-[13px] font-semibold text-white">
+                  {selfPhoto ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={selfPhoto}
+                      alt={user?.name || "Profile"}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    userInitials
+                  )}
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[13.5px] font-semibold text-zinc-950 dark:text-white">
@@ -447,12 +466,26 @@ export default function AppShell({ children }) {
                             : "text-zinc-700 hover:bg-black/[0.04] dark:text-zinc-300 dark:hover:bg-white/[0.05]"
                         }`}
                       >
-                        <div className="min-w-0">
-                          <span className="block truncate font-medium">{m.name}</span>
-                          <span className="app-mono block text-[10.5px] text-zinc-500 dark:text-zinc-400">
-                            {m.isSelf ? "Primary" : m.relation}
-                            {m.bloodGroup ? ` · ${m.bloodGroup}` : ""}
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span className="grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-full border border-black/10 bg-zinc-950/[0.05] text-[10px] font-semibold text-zinc-700 dark:border-white/10 dark:bg-white/[0.08] dark:text-zinc-200">
+                            {m.photoDataUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={m.photoDataUrl}
+                                alt={m.name}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              getInitials(m.name)
+                            )}
                           </span>
+                          <div className="min-w-0">
+                            <span className="block truncate font-medium">{m.name}</span>
+                            <span className="app-mono block text-[10.5px] text-zinc-500 dark:text-zinc-400">
+                              {m.isSelf ? "Primary" : m.relation}
+                              {m.bloodGroup ? ` · ${m.bloodGroup}` : ""}
+                            </span>
+                          </div>
                         </div>
                         {selected && (
                           <Check className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-violet-300" />

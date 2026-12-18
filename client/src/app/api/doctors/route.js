@@ -3,7 +3,8 @@ import { getCollections } from "@/server/db.js";
 import { json, parseBody, withHandler } from "@/server/http.js";
 import { normalizePhone } from "@/server/phone.js";
 import { checkRateLimit } from "@/server/ratelimit.js";
-import { doctorToClient } from "@/server/services/appointments.js";
+import { sanitizePhotoDataUrl } from "@/server/photo.js";
+import { doctorToClient, resolveDoctorPhotos } from "@/server/services/appointments.js";
 import { doctorProfileSchema } from "@/server/validation.js";
 
 export const runtime = "nodejs";
@@ -57,8 +58,9 @@ export const GET = withHandler(async (request) => {
     ];
   }
 
-  const { doctors } = await getCollections();
-  const rows = await doctors.find(query).sort({ createdAt: -1 }).limit(100).toArray();
+  const { doctors, users, documents } = await getCollections();
+  const rawRows = await doctors.find(query).sort({ createdAt: -1 }).limit(100).toArray();
+  const rows = await resolveDoctorPhotos(rawRows, { users, documents });
   const list = rows.map((d) =>
     doctorToClient(d, hasOrigin ? originLat : null, hasOrigin ? originLng : null)
   );
@@ -85,7 +87,7 @@ export const POST = withHandler(async (request) => {
   const parsed = await parseBody(request, doctorProfileSchema);
   if (!parsed.ok) return parsed.response;
 
-  const { doctors } = await getCollections();
+  const { doctors, documents } = await getCollections();
   const existing = await doctors.findOne({ userId: auth.user.id });
   if (existing) {
     return json(
@@ -95,6 +97,15 @@ export const POST = withHandler(async (request) => {
   }
 
   const d = parsed.data;
+  const customPhoto = Boolean(d.customPhoto);
+  let photoDataUrl = sanitizePhotoDataUrl(d.photoDataUrl);
+  if (!photoDataUrl && !customPhoto) {
+    const profileDoc = await documents.findOne({
+      userId: auth.user.id,
+      key: "healthos:profile",
+    });
+    photoDataUrl = sanitizePhotoDataUrl(profileDoc?.value?.photoDataUrl);
+  }
   const hasCoords = typeof d.lat === "number" && typeof d.lng === "number";
   const now = new Date();
   const doc = {
@@ -117,6 +128,8 @@ export const POST = withHandler(async (request) => {
     ...(hasCoords ? { location: { type: "Point", coordinates: [d.lng, d.lat] } } : {}),
     slotDurationMin: d.slotDurationMin,
     weeklySchedule: d.weeklySchedule,
+    photoDataUrl,
+    customPhoto,
     verificationStatus: "registered",
     acceptingBookings: d.acceptingBookings !== false,
     active: d.active !== false,

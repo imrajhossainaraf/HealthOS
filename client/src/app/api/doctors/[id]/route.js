@@ -4,6 +4,7 @@ import {
   doctorToClient,
   generateSlotsForDate,
   getTodayDateKey,
+  resolveDoctorPhotos,
 } from "@/server/services/appointments.js";
 
 export const runtime = "nodejs";
@@ -20,9 +21,10 @@ export const GET = withHandler(async (request, { params }) => {
       ? rawDate
       : getTodayDateKey();
 
-  const { doctors, appointments } = await getCollections();
-  const doctor = await doctors.findOne({ _id: oid, active: { $ne: false } });
-  if (!doctor) return json({ error: "Doctor not found" }, { status: 404 });
+  const { doctors, appointments, users, documents } = await getCollections();
+  const rawDoctor = await doctors.findOne({ _id: oid, active: { $ne: false } });
+  if (!rawDoctor) return json({ error: "Doctor not found" }, { status: 404 });
+  const [doctor] = await resolveDoctorPhotos([rawDoctor], { users, documents });
 
   const existing = await appointments
     .find(

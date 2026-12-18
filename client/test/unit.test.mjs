@@ -16,7 +16,10 @@ const {
   normalizeOverpassElement,
   normalizeDoctorPlace,
 } = await import("../src/server/places.js");
-const { generateSlotsForDate } = await import("../src/server/services/appointments.js");
+const { sanitizePhotoDataUrl } = await import("../src/server/photo.js");
+const { generateSlotsForDate, doctorToClient, appointmentToClient } = await import(
+  "../src/server/services/appointments.js"
+);
 const { normalizeMemberId, matchesMember, mongoMemberFilter } = await import(
   "../src/lib/memberScope.js"
 );
@@ -35,6 +38,7 @@ const { computeNextFireDate, extractMedicineTimes } = await import("../src/serve
 const { googleMapsPinUrl, googleMapsDirectionsUrl, googleMapsEmbedUrl } = await import("../src/lib/maps.js");
 const {
   doctorPrescriptionSchema,
+  doctorProfileSchema,
   rxScanSchema,
   sosActivateSchema,
   sosLocationUpdateSchema,
@@ -546,4 +550,67 @@ test("unit: Plain-Text, Legacy QR, and Online-Only URL parsing", () => {
   assert.equal(onlineOnly.ok, false);
   assert.equal(onlineOnly.kind, "online_only_url");
   assert.equal(onlineOnly.token, "old_token_without_hash");
+});
+
+test("unit: sanitizePhotoDataUrl, doctorProfileSchema & appointment/place photo propagation", () => {
+  const validJpeg = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/";
+  const validPng = "data:image/png;base64,iVBORw0KGgo=";
+  assert.equal(sanitizePhotoDataUrl(validJpeg), validJpeg);
+  assert.equal(sanitizePhotoDataUrl(validPng), validPng);
+  assert.equal(sanitizePhotoDataUrl("data:image/svg+xml;base64,PHN2Zz4="), "");
+  assert.equal(sanitizePhotoDataUrl("https://evil.example/a.jpg"), "");
+  assert.equal(sanitizePhotoDataUrl(`data:image/jpeg;base64,${"A".repeat(185_000)}`), "");
+
+  const validDoc = doctorProfileSchema.safeParse({
+    fullName: "Dr. Farhana Rahman",
+    specialty: "Cardiologist",
+    area: "Dhanmondi",
+    photoDataUrl: validJpeg,
+    customPhoto: true,
+  });
+  assert.equal(validDoc.success, true);
+  assert.equal(validDoc.data.photoDataUrl, validJpeg);
+
+  const badDoc = doctorProfileSchema.safeParse({
+    fullName: "Dr. Farhana Rahman",
+    specialty: "Cardiologist",
+    area: "Dhanmondi",
+    photoDataUrl: "data:image/svg+xml;base64,PHN2Zz4=",
+  });
+  assert.equal(badDoc.success, false);
+
+  const mappedDoc = doctorToClient({
+    _id: { toString: () => "doc_1" },
+    userId: "u1",
+    fullName: "Dr. Farhana",
+    specialty: "Cardiologist",
+    photoDataUrl: validJpeg,
+    customPhoto: false,
+  });
+  assert.equal(mappedDoc.photoDataUrl, validJpeg);
+  assert.equal(mappedDoc.customPhoto, false);
+
+  const mappedAppt = appointmentToClient({
+    _id: { toString: () => "appt_1" },
+    doctorId: "doc_1",
+    doctorName: "Dr. Farhana",
+    doctorPhotoDataUrl: validJpeg,
+    dateKey: "2026-12-21",
+    startTime: "10:00",
+  });
+  assert.equal(mappedAppt.doctorPhotoDataUrl, validJpeg);
+
+  const place = normalizeDoctorPlace(
+    {
+      _id: "doc_1",
+      fullName: "Dr. Farhana",
+      specialty: "Cardiologist",
+      lat: 23.75,
+      lng: 90.38,
+      photoDataUrl: validJpeg,
+    },
+    23.75,
+    90.38
+  );
+  assert.equal(place.photoDataUrl, validJpeg);
 });

@@ -1,7 +1,8 @@
 import { after } from "next/server";
 import { requireAuth } from "@/server/auth.js";
-import { getCollections } from "@/server/db.js";
+import { getCollections, toObjectId } from "@/server/db.js";
 import { json, parseBody, withHandler } from "@/server/http.js";
+import { sanitizePhotoDataUrl } from "@/server/photo.js";
 import { syncMedicineReminders } from "@/server/reminders.js";
 import { docSchema } from "@/server/validation.js";
 
@@ -47,12 +48,29 @@ export const PUT = withHandler(async (request, { params }) => {
   const parsed = await parseBody(request, docSchema);
   if (!parsed.ok) return parsed.response;
 
-  const { documents } = await getCollections();
+  const { documents, users, doctors } = await getCollections();
   await documents.updateOne(
     { userId: auth.user.id, key },
     { $set: { value: parsed.data.value, updatedAt: new Date().toISOString() } },
     { upsert: true }
   );
+
+  if (key === "healthos:profile") {
+    const syncedPhoto = sanitizePhotoDataUrl(parsed.data.value?.photoDataUrl);
+    const uidOid = toObjectId(auth.user.id);
+    const syncTasks = [
+      doctors.updateOne(
+        { userId: auth.user.id, customPhoto: { $ne: true } },
+        { $set: { photoDataUrl: syncedPhoto, updatedAt: new Date() } }
+      ),
+    ];
+    if (uidOid) {
+      syncTasks.push(
+        users.updateOne({ _id: uidOid }, { $set: { photoDataUrl: syncedPhoto } })
+      );
+    }
+    await Promise.all(syncTasks).catch(() => {});
+  }
 
   if (key === "healthos:prescriptions") {
     const origin = request.nextUrl.origin;

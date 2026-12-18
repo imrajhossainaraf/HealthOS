@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { KEYS, useLocalState, calcBMI, writeStorage } from "@/lib/storage";
 import { useAuth } from "@/lib/auth";
+import { compressProfilePhotoFile } from "@/lib/photoUpload";
 import { userApi, vitalsApi } from "@/lib/api";
 import { normalizePhone } from "@/lib/phone";
 import { useToast } from "@/lib/toast";
@@ -128,28 +129,12 @@ export default function ProfilePage() {
 
   const handlePhotoUpload = async (e) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
     try {
-      const bitmap = await createImageBitmap(file);
-      const size = 200;
-      const scale = Math.min(size / bitmap.width, size / bitmap.height, 1);
-      const w = Math.max(1, Math.round(bitmap.width * scale));
-      const h = Math.max(1, Math.round(bitmap.height * scale));
-      const canvas = document.createElement("canvas");
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext("2d");
-      if (ctx) {
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, w, h);
-        ctx.drawImage(bitmap, 0, 0, w, h);
-        const compressed = canvas.toDataURL("image/jpeg", 0.8);
-        bitmap.close?.();
-        setProfile((p) => ({ ...p, photoDataUrl: compressed }));
-        push({ variant: "success", title: "Profile photo saved", body: "Shown on your Health ID & SOS alerts." });
-        return;
-      }
-      bitmap.close?.();
+      const compressed = await compressProfilePhotoFile(file, { maxSize: 220, quality: 0.82 });
+      setProfile((p) => ({ ...p, photoDataUrl: compressed }));
+      push({ variant: "success", title: "Profile photo saved", body: "Synced across your Health ID, account, family circle & alerts." });
     } catch {
       push({ variant: "emergency", title: "Invalid image", body: "Please choose a valid JPEG, PNG, or WebP photo." });
     }

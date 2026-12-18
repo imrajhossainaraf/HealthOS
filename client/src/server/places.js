@@ -6,7 +6,8 @@ import "server-only";
 //   3. OpenStreetMap Overpass API + Photon/Nominatim zero-key fallback (works out of the box)
 // Automatically merges HealthORE-registered doctors/chambers with coordinates.
 import { getConfig } from "./config.js";
-import { getCollections } from "./db.js";
+import { getCollections, toObjectId } from "./db.js";
+import { sanitizePhotoDataUrl } from "./photo.js";
 import { getRedis } from "./redis.js";
 
 const CACHE_TTL_SEC = 600; // 10 minutes
@@ -259,6 +260,7 @@ export function normalizeDoctorPlace(doc, originLat, originLng) {
     openNow: null,
     weekdayHours: [],
     photoName: null,
+    photoDataUrl: sanitizePhotoDataUrl(doc?.photoDataUrl) || null,
     mapsUrl: `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`,
     website: null,
     source: "healthore",
@@ -645,8 +647,8 @@ async function geocodeOsm(clean) {
 async function fetchNearbyRegisteredDoctors({ lat, lng, radius, q, type }) {
   if (type !== "all" && type !== "clinic") return [];
   try {
-    const { doctors } = await getCollections();
-    const rows = await doctors
+    const { doctors, users, documents } = await getCollections();
+    const rawRows = await doctors
       .find({
         active: { $ne: false },
         lat: { $type: "number" },
@@ -654,6 +656,41 @@ async function fetchNearbyRegisteredDoctors({ lat, lng, radius, q, type }) {
       })
       .limit(50)
       .toArray();
+
+    const missingUserIds = [
+      ...new Set(
+        rawRows
+          .filter((d) => !sanitizePhotoDataUrl(d.photoDataUrl) && !d.customPhoto && d.userId)
+          .map((d) => String(d.userId))
+      ),
+    ];
+    const photoByUserId = new Map();
+    if (missingUserIds.length > 0) {
+      const oids = missingUserIds.map(toObjectId).filter(Boolean);
+      const [userRows, profileDocs] = await Promise.all([
+        oids.length > 0
+          ? users.find({ _id: { $in: oids } }, { projection: { photoDataUrl: 1 } }).toArray()
+          : [],
+        documents.find({ userId: { $in: missingUserIds }, key: "healthos:profile" }).toArray(),
+      ]);
+      for (const u of userRows) {
+        const p = sanitizePhotoDataUrl(u?.photoDataUrl);
+        if (p) photoByUserId.set(u._id.toString(), p);
+      }
+      for (const doc of profileDocs) {
+        if (!photoByUserId.has(doc.userId)) {
+          const p = sanitizePhotoDataUrl(doc?.value?.photoDataUrl);
+          if (p) photoByUserId.set(doc.userId, p);
+        }
+      }
+    }
+
+    const rows = rawRows.map((d) => {
+      if (sanitizePhotoDataUrl(d.photoDataUrl) || d.customPhoto) return d;
+      const fallback = photoByUserId.get(String(d.userId || ""));
+      return fallback ? { ...d, photoDataUrl: fallback } : d;
+    });
+
     const maxKm = Math.max(1, radius / 1000);
     return rows
       .map((d) => normalizeDoctorPlace(d, lat, lng))
