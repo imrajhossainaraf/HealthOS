@@ -667,43 +667,6 @@ function InfoCell({ label, value, full = false, mono = false }) {
       >
         {value}
       </p>
-      {qrExpanded && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Enlarged Emergency QR Code"
-          className="no-print fixed inset-0 z-50 flex items-center justify-center p-4"
-        >
-          <button
-            type="button"
-            aria-label="Close QR dialog"
-            onClick={() => setQrExpanded(false)}
-            className="fixed inset-0 bg-black/65 backdrop-blur-[4px]"
-          />
-          <div className="app-panel-elevated relative z-10 w-full max-w-sm p-5 text-center sm:p-6">
-            <SpecularTopLine />
-            <div className="flex items-center justify-between gap-2 pb-3">
-              <span className="text-[13px] font-semibold text-zinc-950 dark:text-white">
-                {name || "Emergency Health ID"}
-              </span>
-              <button
-                type="button"
-                onClick={() => setQrExpanded(false)}
-                aria-label="Close enlarged QR"
-                className="grid h-8 w-8 cursor-pointer place-items-center rounded-full border border-black/[0.09] text-zinc-500 hover:text-zinc-950 dark:border-white/[0.12] dark:text-zinc-300 dark:hover:text-white"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="mx-auto inline-block rounded-3xl border border-black/10 bg-white p-3 shadow-xs">
-              <QrSvg text={qrText} size={288} className="h-auto w-[min(288px,72vw)]" />
-            </div>
-            <p className="mt-3 text-[12px] text-zinc-500 dark:text-zinc-400">
-              Hold camera 15–25 cm away. Pure high-contrast QR with full quiet zone for fast focus.
-            </p>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
