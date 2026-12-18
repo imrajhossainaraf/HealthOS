@@ -17,6 +17,7 @@ const {
   normalizeDoctorPlace,
 } = await import("../src/server/places.js");
 const { sanitizePhotoDataUrl } = await import("../src/server/photo.js");
+const { sanitizeCarePeerProfile } = await import("../src/server/services/careCircle.js");
 const { generateSlotsForDate, doctorToClient, appointmentToClient } = await import(
   "../src/server/services/appointments.js"
 );
@@ -703,4 +704,64 @@ test("unit: HealthCard Smart Hybrid & Plain-Text QR rasterized matrices decode c
   assert.equal(parsedPlain.ok, true);
   assert.equal(parsedPlain.kind, "plaintext");
   assert.equal(parsedPlain.snapshot.b, "O+");
+});
+
+test("unit: sanitizeCarePeerProfile exposes clinical snapshot while stripping vault secrets", () => {
+  const validPhoto = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/";
+  const sanitized = sanitizeCarePeerProfile({
+    userDoc: {
+      name: "Alo Bp",
+      email: "alo@example.com",
+      phone: "+8801711111111",
+      photoDataUrl: validPhoto,
+      publicCardToken: "tok_peer_abc123456789",
+      panicToken: "SECRET_PANIC_TOKEN",
+      passwordHash: "SECRET_PW_HASH",
+      doctorAccessPasswordHash: "SECRET_DOC_PW",
+      lastCheckIn: { status: "ok", at: "2026-12-05T03:01:26.000Z" },
+      cardPrivacy: { enabled: true },
+    },
+    profileDocValue: {
+      name: "Alo Bp",
+      dob: "1968-02-14",
+      gender: "Female",
+      bloodGroup: "A+",
+      nid: "SECRET_NID_12345",
+      guardianNid: "SECRET_GNID_999",
+      guardianEmail: "secret.guardian@example.com",
+      address: "SECRET_STREET_ADDRESS_42",
+      area: "Dhanmondi, Dhaka",
+      heightCm: "158",
+      weightKg: "62",
+      allergies: ["Sulfa"],
+      criticalWarnings: ["Hypertension"],
+      conditions: ["High BP"],
+      medications: ["Amlodipine 5mg"],
+      guardianName: "Kamal",
+      guardianPhone: "+8801811111111",
+    },
+    contactsValue: [{ name: "Child", relation: "Son", phone: "+8801911111111", email: "c@example.com" }],
+  });
+
+  assert.equal(sanitized.name, "Alo Bp");
+  assert.equal(sanitized.bloodGroup, "A+");
+  assert.equal(sanitized.photoDataUrl, validPhoto);
+  assert.deepEqual(sanitized.allergies, ["Sulfa"]);
+  assert.deepEqual(sanitized.criticalWarnings, ["Hypertension"]);
+  assert.deepEqual(sanitized.medications, ["Amlodipine 5mg"]);
+  assert.equal(sanitized.guardian?.phone, "+8801811111111");
+  assert.equal(sanitized.contacts?.[0]?.phone, "+8801911111111");
+  assert.equal(sanitized.publicCardToken, "tok_peer_abc123456789");
+  assert.ok(typeof sanitized.age === "number" && sanitized.age >= 50);
+  assert.equal(sanitized.bmi?.value, 24.8);
+
+  const dump = JSON.stringify(sanitized);
+  assert.equal(dump.includes("SECRET_NID_12345"), false);
+  assert.equal(dump.includes("SECRET_GNID_999"), false);
+  assert.equal(dump.includes("SECRET_STREET_ADDRESS_42"), false);
+  assert.equal(dump.includes("SECRET_PANIC_TOKEN"), false);
+  assert.equal(dump.includes("SECRET_PW_HASH"), false);
+  assert.equal(dump.includes("SECRET_DOC_PW"), false);
+  assert.equal(dump.includes("1968-02-14"), false);
+  assert.equal(dump.includes("secret.guardian@example.com"), false);
 });

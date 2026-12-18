@@ -226,7 +226,8 @@ export default function FamilyPage() {
           subtitle="Every member has one dedicated page combining medications, prescriptions, vitals, documents, medical history, and appointments."
           action={
             <StatusBadge tone="blue" mono>
-              {1 + family.length} member{family.length === 0 ? "" : "s"}
+              {1 + circle.members.length + family.length} member
+              {circle.members.length + family.length === 0 ? "" : "s"}
             </StatusBadge>
           }
         />
@@ -260,6 +261,43 @@ export default function FamilyPage() {
             </div>
             <ArrowRight className="h-4 w-4 shrink-0 text-blue-600 transition-transform group-hover:translate-x-0.5 dark:text-blue-400" />
           </Link>
+
+          {circle.members.map((m) => (
+            <Link
+              key={`linked-${m.id}`}
+              href={`/family/care/${encodeURIComponent(m.id)}`}
+              className="app-inset group flex items-center justify-between gap-3 p-4 transition-colors hover:border-blue-500/40"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl border border-blue-500/25 bg-blue-500/[0.1] text-blue-600 dark:text-blue-400">
+                  {m.photoDataUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={m.photoDataUrl}
+                      alt={m.name || "Member"}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <Link2 className="h-4.5 w-4.5" />
+                  )}
+                </span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <p className="truncate font-landing-headline text-[14.5px] font-semibold text-zinc-950 dark:text-white">
+                      {m.name}
+                    </p>
+                    <StatusBadge tone="purple">Linked</StatusBadge>
+                  </div>
+                  <p className="app-mono truncate text-[11.5px] text-zinc-500 dark:text-zinc-400">
+                    <span className="capitalize">{m.relation}</span> ·{" "}
+                    {m.bloodGroup || "Blood unset"}
+                    {m.lastCheckIn?.status ? ` · ${m.lastCheckIn.status}` : ""}
+                  </p>
+                </div>
+              </div>
+              <ArrowRight className="h-4 w-4 shrink-0 text-blue-600 transition-transform group-hover:translate-x-0.5 dark:text-blue-400" />
+            </Link>
+          ))}
 
           {family.map((m) => {
             const rxCount = prescriptions.filter((rx) => matchesMember(rx, m.id)).length;
@@ -330,9 +368,12 @@ export default function FamilyPage() {
                 {circle.members.map((m) => (
                   <li
                     key={m.id}
-                    className="app-inset flex items-center justify-between gap-3 px-3.5 py-3 text-[13.5px]"
+                    className="app-inset flex items-center justify-between gap-3 px-3.5 py-3 text-[13.5px] transition-colors hover:border-blue-500/35"
                   >
-                    <div className="flex min-w-0 items-center gap-3">
+                    <Link
+                      href={`/family/care/${encodeURIComponent(m.id)}`}
+                      className="flex min-w-0 flex-1 items-center gap-3"
+                    >
                       <span className="grid h-8.5 w-8.5 shrink-0 place-items-center overflow-hidden rounded-full bg-violet-600 text-[11px] font-semibold text-white">
                         {m.photoDataUrl ? (
                           // eslint-disable-next-line @next/next/no-img-element
@@ -345,7 +386,7 @@ export default function FamilyPage() {
                           (m.name || "F").slice(0, 2).toUpperCase()
                         )}
                       </span>
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <p className="truncate font-semibold text-zinc-950 dark:text-white">
                           {m.name}{" "}
                           <span className="text-[12px] font-normal capitalize text-zinc-500 dark:text-zinc-400">
@@ -360,15 +401,24 @@ export default function FamilyPage() {
                             : "No check-in yet"}
                         </p>
                       </div>
+                    </Link>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <Link
+                        href={`/family/care/${encodeURIComponent(m.id)}`}
+                        className="app-btn-secondary px-2.5 py-1 text-[11.5px]"
+                      >
+                        <span>View</span>
+                        <ArrowRight className="h-3 w-3" />
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => removePeer(m.id)}
+                        className="grid h-7.5 w-7.5 shrink-0 cursor-pointer place-items-center rounded-full text-zinc-400 hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-400"
+                        aria-label={`Remove ${m.name}`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => removePeer(m.id)}
-                      className="grid h-7.5 w-7.5 shrink-0 cursor-pointer place-items-center rounded-full text-zinc-400 hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-400"
-                      aria-label={`Remove ${m.name}`}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
                   </li>
                 ))}
               </ul>

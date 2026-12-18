@@ -224,6 +224,10 @@ export const careCircleApi = {
   acceptInvite: (token) =>
     apiFetch(`/api/care-circle/invite/${encodeURIComponent(token)}/accept`, { method: "POST" }),
   checkIn: (payload) => apiFetch("/api/care-circle/checkin", { method: "POST", body: payload }),
+  getMember: (id, dateKey) => {
+    const qs = dateKey ? `?dateKey=${encodeURIComponent(dateKey)}` : "";
+    return apiFetch(`/api/care-circle/members/${encodeURIComponent(id)}${qs}`);
+  },
   removeMember: (id) =>
     apiFetch(`/api/care-circle/members/${encodeURIComponent(id)}`, { method: "DELETE" }),
 };

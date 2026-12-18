@@ -46,26 +46,24 @@ export const GET = withHandler(async (request) => {
     : [];
   const peerById = new Map(peerDocs.map((u) => [u._id.toString(), u]));
 
-  const missingPhotoPeerIds = peerDocs
-    .filter((u) => !sanitizePhotoDataUrl(u.photoDataUrl))
-    .map((u) => u._id.toString());
-  const profilePhotoByUserId = new Map();
-  if (missingPhotoPeerIds.length > 0) {
+  const allPeerIdStrs = [...new Set(peerDocs.map((u) => u._id.toString()))];
+  const profileByUserId = new Map();
+  if (allPeerIdStrs.length > 0) {
     const profileDocs = await documents
-      .find({ userId: { $in: missingPhotoPeerIds }, key: "healthos:profile" })
+      .find({ userId: { $in: allPeerIdStrs }, key: "healthos:profile" })
       .toArray();
     for (const d of profileDocs) {
-      const p = sanitizePhotoDataUrl(d?.value?.photoDataUrl);
-      if (p) profilePhotoByUserId.set(d.userId, p);
+      if (d?.userId) profileByUserId.set(d.userId, d.value || {});
     }
   }
 
   const members = memberships.map((m) => {
     const peerId = m.ownerUserId === uid ? m.memberUserId : m.ownerUserId;
     const peer = peerById.get(peerId);
+    const peerProfile = profileByUserId.get(peerId) || {};
     const photoDataUrl =
+      sanitizePhotoDataUrl(peerProfile?.photoDataUrl) ||
       sanitizePhotoDataUrl(peer?.photoDataUrl) ||
-      profilePhotoByUserId.get(peerId) ||
       "";
     return {
       id: m._id.toString(),
@@ -74,9 +72,14 @@ export const GET = withHandler(async (request) => {
       relation: m.relation || "caregiver",
       role: m.role || "caregiver",
       label: m.label || "",
-      name: peer?.name || peer?.email?.split("@")[0] || "Family Member",
+      name:
+        peerProfile?.name ||
+        peer?.name ||
+        peer?.email?.split("@")[0] ||
+        "Family Member",
       email: peer?.email || "",
-      phone: peer?.phone || "",
+      phone: peerProfile?.phone || peer?.phone || "",
+      bloodGroup: String(peerProfile?.bloodGroup || "").slice(0, 10),
       photoDataUrl,
       lastCheckIn: peer?.lastCheckIn || null,
       createdAt:
