@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "db:indexes": "node scripts/ensure-indexes.mjs",
+    "db:seed-doctors": "node scripts/seed-doctors.mjs",
     "test:api": "node --conditions=react-server --test --test-concurrency=1 test/*.test.mjs"
   },
   "dependencies": {
