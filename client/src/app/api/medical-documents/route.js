@@ -1,3 +1,4 @@
+import { mongoMemberFilter, normalizeMemberId } from "@/lib/memberScope.js";
 import { requireAuth } from "@/server/auth.js";
 import { getCollections } from "@/server/db.js";
 import { json, parseBody, withHandler } from "@/server/http.js";
@@ -6,11 +7,12 @@ import { medicalDocumentSchema } from "@/server/validation.js";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const MAX_DOCS_PER_USER = 25;
+const MAX_DOCS_PER_USER = 60;
 
 function toClientDoc(row) {
   return {
     id: row._id?.toString(),
+    memberId: normalizeMemberId(row.memberId),
     title: row.title || "Medical Document",
     category: row.category || "Other",
     date: row.date || "",
@@ -28,9 +30,16 @@ export const GET = withHandler(async (request) => {
   const auth = await requireAuth(request);
   if (!auth.ok) return auth.response;
 
+  const memberIdParam = request.nextUrl.searchParams.get("memberId");
   const { medicalDocuments } = await getCollections();
   const rows = await medicalDocuments
-    .find({ userId: auth.user.id }, { projection: { fileDataUrl: 0 } })
+    .find(
+      {
+        userId: auth.user.id,
+        ...(memberIdParam ? mongoMemberFilter(memberIdParam) : {}),
+      },
+      { projection: { fileDataUrl: 0 } }
+    )
     .sort({ createdAt: -1 })
     .limit(MAX_DOCS_PER_USER)
     .toArray();
@@ -61,9 +70,11 @@ export const POST = withHandler(async (request) => {
   }
 
   const d = parsed.data;
+  const memberId = normalizeMemberId(d.memberId);
   const now = new Date();
   const doc = {
     userId: auth.user.id,
+    memberId,
     title: d.title,
     category: d.category,
     date: d.date || now.toISOString().slice(0, 10),

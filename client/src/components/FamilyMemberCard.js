@@ -1,6 +1,7 @@
 "use client";
 
-import { Heart, User, UsersRound, X } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, Heart, User, UsersRound, X } from "lucide-react";
 import { StatusBadge } from "@/components/ui/WorkspacePrimitives";
 
 const RISK_TONE = {
@@ -16,7 +17,14 @@ const RELATION_ICON = {
   Other: User,
 };
 
-export default function FamilyMemberCard({ member, onSelect, onRemove, selected }) {
+export default function FamilyMemberCard({
+  member,
+  onSelect,
+  onRemove,
+  selected,
+  href,
+  rxCount = 0,
+}) {
   const risk = member.risk || "Low";
   const Icon = RELATION_ICON[member.relation] || User;
 
@@ -75,6 +83,11 @@ export default function FamilyMemberCard({ member, onSelect, onRemove, selected 
 
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
         <StatusBadge tone={RISK_TONE[risk] || "neutral"}>{risk} risk</StatusBadge>
+        {rxCount > 0 && (
+          <StatusBadge tone="blue" mono>
+            {rxCount} Rx
+          </StatusBadge>
+        )}
         {member.alert && <StatusBadge tone="amber">{member.alert}</StatusBadge>}
       </div>
 
@@ -82,6 +95,19 @@ export default function FamilyMemberCard({ member, onSelect, onRemove, selected 
         <p className="mt-2.5 truncate text-[12px] text-slate-500 dark:text-slate-400">
           Conditions: {member.conditions.join(", ")}
         </p>
+      )}
+
+      {href && (
+        <div className="mt-3 border-t border-black/[0.06] pt-2.5 dark:border-white/[0.07]">
+          <Link
+            href={href}
+            onClick={(e) => e.stopPropagation()}
+            className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-blue-600 hover:underline dark:text-blue-400"
+          >
+            <span>Open Health Page</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
       )}
     </div>
   );

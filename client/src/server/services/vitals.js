@@ -101,6 +101,7 @@ export function defaultUnit(type, unit) {
 export function vitalToClient(row) {
   return {
     id: row._id?.toString(),
+    memberId: row.memberId || "self",
     type: row.type,
     systolic: row.systolic ?? null,
     diastolic: row.diastolic ?? null,

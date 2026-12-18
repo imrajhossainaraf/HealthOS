@@ -5,6 +5,7 @@ import { useState } from "react";
 import {
   Activity,
   Bell,
+  CalendarCheck,
   Check,
   CheckCheck,
   Droplet,
@@ -57,12 +58,18 @@ const CATEGORY_STYLE = {
     Icon: ShieldCheck,
     chip: "border-zinc-500/20 bg-zinc-500/[0.08] text-zinc-600 dark:text-zinc-300",
   },
+  appointment: {
+    Icon: CalendarCheck,
+    chip: "border-emerald-500/25 bg-emerald-500/[0.1] text-emerald-600 dark:text-emerald-400",
+  },
 };
 
 function matchesFilter(notification, filter) {
   if (filter === "all") return true;
   if (filter === "records") {
-    return ["vital", "prescription", "security", "blood"].includes(notification.category);
+    return ["vital", "prescription", "security", "blood", "appointment"].includes(
+      notification.category
+    );
   }
   return notification.category === filter;
 }
@@ -165,6 +172,7 @@ export function NotificationPopover({ onClose }) {
         medicineName: meta.medicineName || notif.title,
         dose: meta.dose || "",
         taken: true,
+        ...(meta.memberId ? { memberId: meta.memberId } : {}),
       });
       if (typeof window !== "undefined") {
         window.dispatchEvent(

@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
   Activity,
   AlertTriangle,
+  ArrowRight,
   Bell,
   Camera,
   ClipboardList,
@@ -23,6 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { KEYS, useLocalState } from "@/lib/storage";
+import { matchesMember, normalizeMemberId } from "@/lib/memberScope";
 import { aiApi, medicalDocApi, prescriptionApi, summaryApi, vitalsApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useActiveMember } from "@/lib/activeMember";
@@ -48,8 +51,22 @@ export default function DocsPage() {
   const [prescriptions, setPrescriptions, hydrated] = useLocalState(KEYS.prescriptions, []);
   const [history, setHistory] = useLocalState(KEYS.medHistory, []);
   const { user } = useAuth();
-  const { activeMember } = useActiveMember();
+  const { activeMember, activeMemberId } = useActiveMember();
   const { push } = useToast();
+
+  const memberId = normalizeMemberId(activeMemberId);
+  const memberProfile = useMemo(
+    () => (memberId === "self" ? profile : activeMember?.profile || {}),
+    [memberId, profile, activeMember]
+  );
+  const memberPrescriptions = useMemo(
+    () => prescriptions.filter((p) => matchesMember(p, memberId)),
+    [prescriptions, memberId]
+  );
+  const memberHistory = useMemo(
+    () => history.filter((h) => matchesMember(h, memberId)),
+    [history, memberId]
+  );
 
   const [summaryUrl, setSummaryUrl] = useState(null);
   const [sharingSummary, setSharingSummary] = useState(false);
@@ -57,6 +74,8 @@ export default function DocsPage() {
   const addToHistory = (presc) => {
     const entry = {
       id: uid(),
+      memberId,
+      memberName: activeMember?.name || memberProfile?.name || "Myself",
       date: today(),
       problems: "",
       solutions: presc.title ? `Prescribed: ${presc.title}` : "Prescription",
@@ -76,10 +95,11 @@ export default function DocsPage() {
     setSharingSummary(true);
     try {
       const res = await summaryApi.create({
-        profile: { ...profile, emergencyContacts: contacts },
-        prescriptions,
+        memberId,
+        profile: { ...memberProfile, emergencyContacts: memberId === "self" ? contacts : [] },
+        prescriptions: memberPrescriptions,
         includeVitals: true,
-        memberName: activeMember?.name || profile.name || user?.name || "Patient",
+        memberName: activeMember?.name || memberProfile?.name || user?.name || "Patient",
       });
       const url = `${window.location.origin}/summary/${res.token}`;
       setSummaryUrl(url);
@@ -118,20 +138,29 @@ export default function DocsPage() {
         title="Care Vault"
         meta={
           <StatusBadge tone="blue" mono>
-            {prescriptions.length} Rx saved
+            {activeMember?.name || "Myself"} · {memberPrescriptions.length} Rx saved
           </StatusBadge>
         }
         description="Prescriptions, AI Rx scanner, automated allergy & duplicate-ingredient checks, visit history, and vitals."
         actions={
-          <button
-            type="button"
-            disabled={sharingSummary}
-            onClick={shareDoctorSummary}
-            className="app-btn-blue px-4 py-2 text-[12.5px]"
-          >
-            <Share2 className="h-3.5 w-3.5" />
-            <span>{sharingSummary ? "Creating…" : "Share 24h Doctor Summary"}</span>
-          </button>
+          <>
+            <Link
+              href={`/family/${encodeURIComponent(memberId)}`}
+              className="app-btn-secondary px-3.5 py-2 text-[12.5px]"
+            >
+              <span>Full Member Page</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+            <button
+              type="button"
+              disabled={sharingSummary}
+              onClick={shareDoctorSummary}
+              className="app-btn-blue px-4 py-2 text-[12.5px]"
+            >
+              <Share2 className="h-3.5 w-3.5" />
+              <span>{sharingSummary ? "Creating…" : "Share 24h Doctor Summary"}</span>
+            </button>
+          </>
         }
       />
 
@@ -223,8 +252,10 @@ export default function DocsPage() {
       <div className="mt-6">
         {tab === "prescriptions" && (
           <Prescriptions
-            profile={profile}
-            prescriptions={prescriptions}
+            memberId={memberId}
+            memberName={activeMember?.name || memberProfile?.name || "Myself"}
+            profile={memberProfile}
+            prescriptions={memberPrescriptions}
             setPrescriptions={setPrescriptions}
             onAddToHistory={addToHistory}
             push={push}
@@ -232,13 +263,15 @@ export default function DocsPage() {
         )}
         {tab === "history" && (
           <History
-            history={history}
+            memberId={memberId}
+            memberName={activeMember?.name || memberProfile?.name || "Myself"}
+            history={memberHistory}
             setHistory={setHistory}
-            prescriptions={prescriptions}
+            prescriptions={memberPrescriptions}
           />
         )}
-        {tab === "vitals" && <VitalsLog push={push} />}
-        {tab === "documents" && <MedicalDocumentsVault push={push} />}
+        {tab === "vitals" && <VitalsLog memberId={memberId} push={push} />}
+        {tab === "documents" && <MedicalDocumentsVault memberId={memberId} push={push} />}
       </div>
     </div>
   );
@@ -246,7 +279,15 @@ export default function DocsPage() {
 
 /* ================= PRESCRIPTIONS + SCANNER + SAFETY ================= */
 
-function Prescriptions({ profile, prescriptions, setPrescriptions, onAddToHistory, push }) {
+function Prescriptions({
+  memberId,
+  memberName,
+  profile,
+  prescriptions,
+  setPrescriptions,
+  onAddToHistory,
+  push,
+}) {
   const [form, setForm] = useState({ title: "", date: today(), notes: "" });
   const [meds, setMeds] = useState([]);
   const [med, setMed] = useState({
@@ -438,6 +479,8 @@ function Prescriptions({ profile, prescriptions, setPrescriptions, onAddToHistor
     if (!form.title.trim() && meds.length === 0) return;
     const presc = {
       id: uid(),
+      memberId,
+      memberName,
       title: form.title.trim() || "Prescription",
       date: form.date,
       notes: form.notes.trim(),
@@ -885,12 +928,15 @@ function Prescriptions({ profile, prescriptions, setPrescriptions, onAddToHistor
 
 /* ================= HISTORY ================= */
 
-function History({ history, setHistory, prescriptions }) {
+function History({ memberId, memberName, history, setHistory, prescriptions }) {
   const [form, setForm] = useState({ date: today(), problems: "", solutions: "", prescriptionId: "" });
 
   const add = () => {
     if (!form.problems.trim() && !form.solutions.trim()) return;
-    setHistory((h) => [{ id: uid(), ...form, createdAt: new Date().toISOString() }, ...h]);
+    setHistory((h) => [
+      { id: uid(), memberId, memberName, ...form, createdAt: new Date().toISOString() },
+      ...h,
+    ]);
     setForm({ date: today(), problems: "", solutions: "", prescriptionId: "" });
   };
 
@@ -1041,14 +1087,14 @@ function History({ history, setHistory, prescriptions }) {
 
 /* ================= VITALS LOG ================= */
 
-function VitalsLog({ push }) {
+function VitalsLog({ memberId, push }) {
   const [vitals, setVitals] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
     vitalsApi
-      .list({ limit: 80 })
+      .list({ limit: 80, memberId })
       .then((res) => {
         if (!cancelled) setVitals(res.vitals || []);
       })
@@ -1059,7 +1105,7 @@ function VitalsLog({ push }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [memberId]);
 
   const removeVital = async (id) => {
     try {
@@ -1162,7 +1208,7 @@ const DOC_CATEGORIES = [
   "Other",
 ];
 
-function MedicalDocumentsVault({ push }) {
+function MedicalDocumentsVault({ memberId, push }) {
   const [docs, setDocs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -1180,7 +1226,7 @@ function MedicalDocumentsVault({ push }) {
   useEffect(() => {
     let cancelled = false;
     medicalDocApi
-      .list()
+      .list({ memberId })
       .then((res) => {
         if (!cancelled) setDocs(res.documents || []);
       })
@@ -1191,7 +1237,7 @@ function MedicalDocumentsVault({ push }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [memberId]);
 
   const handleFilePick = async (e) => {
     const file = e.target.files?.[0];
@@ -1259,6 +1305,7 @@ function MedicalDocumentsVault({ push }) {
     try {
       const res = await medicalDocApi.create({
         ...form,
+        memberId,
         title: form.title.trim(),
         provider: form.provider.trim(),
         summary: form.summary.trim(),

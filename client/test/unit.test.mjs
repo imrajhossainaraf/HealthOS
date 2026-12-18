@@ -8,7 +8,20 @@ process.env.OPENROUTER_API_KEY = "";
 const { normalizePhone } = await import("../src/server/phone.js");
 const { getUserEntitlements } = await import("../src/server/entitlements.js");
 const { checkClinicalSafety, scanPrescription } = await import("../src/server/ai.js");
-const { normalizeGooglePlacesResponse, mergeAndDedupePlaces } = await import("../src/server/places.js");
+const {
+  normalizeGooglePlacesResponse,
+  mergeAndDedupePlaces,
+  resolvePlacesProvider,
+  normalizeGeoapifyFeature,
+  normalizeOverpassElement,
+  normalizeDoctorPlace,
+} = await import("../src/server/places.js");
+const { generateSlotsForDate } = await import("../src/server/services/appointments.js");
+const { normalizeMemberId, matchesMember, mongoMemberFilter } = await import(
+  "../src/lib/memberScope.js"
+);
+const { FIRST_AID_PLAYBOOKS } = await import("../src/lib/firstAidPlaybooks.js");
+const { getWorkspaceForPath } = await import("../src/lib/workspaces.js");
 const { isValidPushSubscription } = await import("../src/server/push.js");
 const { computeNextFireDate, extractMedicineTimes } = await import("../src/server/reminders.js");
 const { googleMapsPinUrl, googleMapsDirectionsUrl, googleMapsEmbedUrl } = await import("../src/lib/maps.js");
@@ -175,4 +188,139 @@ test("unit: timezone-aware medicine reminder next-fire calculator & doctor Rx va
     doctorPrescriptionSchema.safeParse({ title: "Empty", medicines: [] }).success,
     false
   );
+});
+
+test("unit: memberScope helpers & 3-workspace path routing", () => {
+  assert.equal(normalizeMemberId(undefined), "self");
+  assert.equal(normalizeMemberId("  "), "self");
+  assert.equal(normalizeMemberId("fam-1"), "fam-1");
+
+  assert.equal(matchesMember({ title: "Legacy Rx" }, "self"), true);
+  assert.equal(matchesMember({ title: "Mom Rx", memberId: "fam-mom" }, "self"), false);
+  assert.equal(matchesMember({ title: "Mom Rx", memberId: "fam-mom" }, "fam-mom"), true);
+
+  const selfFilter = mongoMemberFilter("self");
+  assert.ok(Array.isArray(selfFilter.$or));
+  assert.deepEqual(mongoMemberFilter("fam-mom"), { memberId: "fam-mom" });
+
+  assert.equal(getWorkspaceForPath("/dashboard").id, "me");
+  assert.equal(getWorkspaceForPath("/family/fam-1").id, "me");
+  assert.equal(getWorkspaceForPath("/appointments/register").id, "services");
+  assert.equal(getWorkspaceForPath("/first-aid").id, "services");
+  assert.equal(getWorkspaceForPath("/community").id, "community");
+  assert.equal(getWorkspaceForPath("/alerts").id, "community");
+});
+
+test("unit: appointment slot generator respects schedule, duration, booked slots & past cutoff", () => {
+  const doc = {
+    slotDurationMin: 30,
+    weeklySchedule: [
+      // Monday (1) 10:00 - 11:30 => 3 slots: 10:00, 10:30, 11:00
+      { dayOfWeek: 1, startTime: "10:00", endTime: "11:30", mode: "both" },
+    ],
+  };
+  // 2026-12-21 is a Monday.
+  const futureMorning = new Date("2026-12-20T06:00:00Z");
+  const slots = generateSlotsForDate(doc, "2026-12-21", new Set(["10:30"]), {
+    now: futureMorning,
+    timeZone: "Asia/Dhaka",
+  });
+  assert.equal(slots.length, 3);
+  assert.equal(slots[0].available, true);
+  assert.equal(slots[1].booked, true);
+  assert.equal(slots[1].available, false);
+  assert.equal(slots[2].startTime, "11:00");
+  assert.equal(slots[2].available, true);
+
+  // Past time check on same day (10:15 Dhaka = 04:15 UTC)
+  const midMorning = new Date("2026-12-21T04:15:00Z");
+  const sameDaySlots = generateSlotsForDate(doc, "2026-12-21", new Set(), {
+    now: midMorning,
+    timeZone: "Asia/Dhaka",
+  });
+  assert.equal(sameDaySlots[0].past, true);
+  assert.equal(sameDaySlots[0].available, false);
+  assert.equal(sameDaySlots[2].available, true);
+
+  // Unscheduled weekday (Tuesday 2026-12-22) returns empty array
+  assert.deepEqual(generateSlotsForDate(doc, "2026-12-22", new Set(), { now: futureMorning }), []);
+});
+
+test("unit: hybrid Places provider resolution & Geoapify/Overpass/Doctor normalizers", () => {
+  assert.equal(
+    resolvePlacesProvider({ placesProvider: "auto", googlePlaces: { enabled: false }, geoapify: { enabled: false } }),
+    "osm"
+  );
+  assert.equal(
+    resolvePlacesProvider({ placesProvider: "auto", googlePlaces: { enabled: false }, geoapify: { enabled: true } }),
+    "geoapify"
+  );
+  assert.equal(
+    resolvePlacesProvider({ placesProvider: "osm", googlePlaces: { enabled: true }, geoapify: { enabled: true } }),
+    "osm"
+  );
+
+  const geoPlace = normalizeGeoapifyFeature(
+    {
+      properties: {
+        place_id: "gp1",
+        name: "Square Hospital",
+        categories: ["healthcare.hospital"],
+        formatted: "Panthapath, Dhaka",
+        lat: 23.753,
+        lon: 90.381,
+      },
+    },
+    23.75,
+    90.38
+  );
+  assert.equal(geoPlace.category, "hospital");
+  assert.equal(geoPlace.source, "geoapify");
+  assert.ok(geoPlace.distanceKm < 1);
+
+  const osmPlace = normalizeOverpassElement(
+    {
+      type: "node",
+      id: 12345,
+      lat: 23.76,
+      lon: 90.39,
+      tags: { amenity: "pharmacy", name: "Lazz Pharma", opening_hours: "24/7" },
+    },
+    23.75,
+    90.38
+  );
+  assert.equal(osmPlace.category, "pharmacy");
+  assert.equal(osmPlace.openNow, true);
+  assert.equal(osmPlace.source, "osm");
+
+  const docPlace = normalizeDoctorPlace(
+    {
+      _id: "doc1",
+      fullName: "Dr. Rahman",
+      specialty: "Cardiologist",
+      chamberName: "Heart Care",
+      area: "Dhanmondi",
+      lat: 23.746,
+      lng: 90.376,
+    },
+    23.75,
+    90.38
+  );
+  assert.equal(docPlace.healthoreDoctorId, "doc1");
+  assert.equal(docPlace.category, "clinic");
+});
+
+test("unit: offline first-aid playbooks have complete EN & Bangla clinical content", () => {
+  assert.equal(FIRST_AID_PLAYBOOKS.length, 10);
+  for (const pb of FIRST_AID_PLAYBOOKS) {
+    assert.ok(pb.id && pb.code && pb.severity);
+    for (const lang of ["en", "bn"]) {
+      const c = pb[lang];
+      assert.ok(c?.title && c?.summary && c?.whenToCall999, `${pb.id}.${lang} missing text`);
+      assert.ok(Array.isArray(c.steps) && c.steps.length >= 3, `${pb.id}.${lang} needs >=3 steps`);
+      assert.ok(Array.isArray(c.dos) && c.dos.length >= 1, `${pb.id}.${lang} needs dos`);
+      assert.ok(Array.isArray(c.donts) && c.donts.length >= 1, `${pb.id}.${lang} needs donts`);
+    }
+  }
+  assert.equal(FIRST_AID_PLAYBOOKS.find((p) => p.id === "cpr")?.hasCprMetronome, true);
 });

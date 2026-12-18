@@ -191,15 +191,21 @@ export const aiApi = {
 
 // Vitals & medication adherence checklist.
 export const vitalsApi = {
-  list: ({ type, limit = 60 } = {}) => {
+  list: ({ type, limit = 60, memberId } = {}) => {
     const qs = new URLSearchParams({ limit: String(limit) });
     if (type) qs.set("type", type);
+    if (memberId) qs.set("memberId", memberId);
     return apiFetch(`/api/vitals?${qs.toString()}`);
   },
   create: (payload) => apiFetch("/api/vitals", { method: "POST", body: payload }),
   remove: (id) => apiFetch(`/api/vitals/${encodeURIComponent(id)}`, { method: "DELETE" }),
-  listDoses: (dateKey) =>
-    apiFetch(`/api/vitals/doses${dateKey ? `?date=${encodeURIComponent(dateKey)}` : ""}`),
+  listDoses: (dateKey, memberId) => {
+    const qs = new URLSearchParams();
+    if (dateKey) qs.set("date", dateKey);
+    if (memberId) qs.set("memberId", memberId);
+    const q = qs.toString();
+    return apiFetch(`/api/vitals/doses${q ? `?${q}` : ""}`);
+  },
   logDose: (payload) => apiFetch("/api/vitals/doses", { method: "POST", body: payload }),
 };
 
@@ -270,7 +276,12 @@ export const notificationApi = {
 
 // Medical Documents Vault.
 export const medicalDocApi = {
-  list: () => apiFetch("/api/medical-documents"),
+  list: ({ memberId } = {}) => {
+    const qs = new URLSearchParams();
+    if (memberId) qs.set("memberId", memberId);
+    const q = qs.toString();
+    return apiFetch(`/api/medical-documents${q ? `?${q}` : ""}`);
+  },
   create: (payload) => apiFetch("/api/medical-documents", { method: "POST", body: payload }),
   remove: (id) => apiFetch(`/api/medical-documents/${encodeURIComponent(id)}`, { method: "DELETE" }),
 };
@@ -313,4 +324,42 @@ export const reminderApi = {
 export const realtimeApi = {
   setVolunteerPresence: (payload) => apiFetch("/api/realtime/volunteer", { method: "POST", body: payload }),
   listVolunteers: () => apiFetch("/api/realtime/volunteers"),
+};
+
+// Registered Doctors Directory & Appointments.
+export const doctorDirectoryApi = {
+  list: ({ q, specialty, mode, area, lat, lng } = {}) => {
+    const qs = new URLSearchParams();
+    if (q) qs.set("q", q);
+    if (specialty && specialty !== "All") qs.set("specialty", specialty);
+    if (mode && mode !== "all") qs.set("mode", mode);
+    if (area) qs.set("area", area);
+    if (typeof lat === "number" && typeof lng === "number") {
+      qs.set("lat", String(lat));
+      qs.set("lng", String(lng));
+    }
+    const query = qs.toString();
+    return apiFetch(`/api/doctors${query ? `?${query}` : ""}`, { auth: false });
+  },
+  getById: (id, dateKey) =>
+    apiFetch(
+      `/api/doctors/${encodeURIComponent(id)}${dateKey ? `?date=${encodeURIComponent(dateKey)}` : ""}`,
+      { auth: false }
+    ),
+  me: () => apiFetch("/api/doctors/me"),
+  register: (payload) => apiFetch("/api/doctors", { method: "POST", body: payload }),
+  updateMe: (payload) => apiFetch("/api/doctors/me", { method: "PUT", body: payload }),
+  removeMe: () => apiFetch("/api/doctors/me", { method: "DELETE" }),
+};
+
+export const appointmentApi = {
+  list: ({ role = "patient", memberId, status } = {}) => {
+    const qs = new URLSearchParams({ role });
+    if (memberId) qs.set("memberId", memberId);
+    if (status && status !== "all") qs.set("status", status);
+    return apiFetch(`/api/appointments?${qs.toString()}`);
+  },
+  create: (payload) => apiFetch("/api/appointments", { method: "POST", body: payload }),
+  update: (id, payload) =>
+    apiFetch(`/api/appointments/${encodeURIComponent(id)}`, { method: "PATCH", body: payload }),
 };

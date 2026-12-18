@@ -49,7 +49,9 @@ export async function ensureIndexes(db) {
     db.collection("auditLogs").createIndex({ createdAt: -1 }),
     db.collection("partnerWaitlist").createIndex({ email: 1 }, { unique: true }),
     db.collection("vitals").createIndex({ userId: 1, recordedAt: -1 }),
+    db.collection("vitals").createIndex({ userId: 1, memberId: 1, recordedAt: -1 }),
     db.collection("doseLogs").createIndex({ userId: 1, dateKey: 1 }),
+    db.collection("doseLogs").createIndex({ userId: 1, memberId: 1, dateKey: 1 }),
     db.collection("careInvites").createIndex({ token: 1 }, { unique: true }),
     db.collection("careInvites").createIndex({ ownerUserId: 1, createdAt: -1 }),
     db.collection("careMemberships").createIndex({ ownerUserId: 1, memberUserId: 1 }, { unique: true }),
@@ -62,11 +64,26 @@ export async function ensureIndexes(db) {
     db.collection("volunteerPresence").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     db.collection("volunteerPresence").createIndex({ location: "2dsphere" }),
     db.collection("medicalDocuments").createIndex({ userId: 1, createdAt: -1 }),
+    db.collection("medicalDocuments").createIndex({ userId: 1, memberId: 1, createdAt: -1 }),
     db.collection("notifications").createIndex({ userId: 1, createdAt: -1 }),
     db.collection("notifications").createIndex({ userId: 1, readAt: 1 }),
     db.collection("notifications").createIndex({ createdAt: 1 }, { expireAfterSeconds: 30 * 86400 }),
     db.collection("medicineReminders").createIndex({ userId: 1, medicineKey: 1 }, { unique: true }),
     db.collection("medicineReminders").createIndex({ enabled: 1, nextFireAt: 1 }),
+    db.collection("doctors").createIndex({ userId: 1 }, { unique: true }),
+    db.collection("doctors").createIndex({ active: 1, specialty: 1 }),
+    db.collection("doctors").createIndex({ area: 1 }),
+    db.collection("doctors").createIndex({ location: "2dsphere" }, { sparse: true }),
+    db.collection("appointments").createIndex(
+      { doctorId: 1, dateKey: 1, startTime: 1 },
+      {
+        unique: true,
+        partialFilterExpression: { status: { $in: ["pending", "confirmed"] } },
+      }
+    ),
+    db.collection("appointments").createIndex({ patientUserId: 1, dateKey: -1 }),
+    db.collection("appointments").createIndex({ patientUserId: 1, memberId: 1, dateKey: -1 }),
+    db.collection("appointments").createIndex({ doctorUserId: 1, status: 1, dateKey: 1 }),
   ]);
 
   // Self-heal: drop empty phone strings so sparse unique index ignores them.

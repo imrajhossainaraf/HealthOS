@@ -11,6 +11,7 @@ const VALID_CATEGORIES = new Set([
   "prescription",
   "blood",
   "security",
+  "appointment",
 ]);
 
 export function notificationToClient(row) {

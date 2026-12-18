@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
   AlertTriangle,
+  ArrowRight,
   CheckCircle2,
   Copy,
   IdCard,
@@ -10,10 +12,12 @@ import {
   Mail,
   Plus,
   Trash2,
+  User,
   UserPlus,
   UsersRound,
 } from "lucide-react";
 import { KEYS, useLocalState } from "@/lib/storage";
+import { matchesMember } from "@/lib/memberScope";
 import { careCircleApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useToast } from "@/lib/toast";
@@ -38,7 +42,9 @@ const EMPTY = {
   relation: "Parent",
   email: "",
   dob: "",
+  gender: "",
   bloodGroup: "",
+  allergies: "",
   conditions: [],
   medications: [],
   risk: "Low",
@@ -46,7 +52,9 @@ const EMPTY = {
 };
 
 export default function FamilyPage() {
+  const [profile] = useLocalState(KEYS.profile, {});
   const [family, setFamily, hydrated] = useLocalState(KEYS.family, []);
+  const [prescriptions] = useLocalState(KEYS.prescriptions, []);
   const [form, setForm] = useState(EMPTY);
   const [selectedId, setSelectedId] = useState(null);
   const { user } = useAuth();
@@ -148,6 +156,7 @@ export default function FamilyPage() {
       ...form,
       name: form.name.trim(),
       email: form.email.trim(),
+      allergies: splitList(form.allergies),
       conditions: splitList(form.conditions),
       medications: splitList(form.medications),
     };
@@ -206,6 +215,69 @@ export default function FamilyPage() {
           </>
         }
       />
+
+      {/* Household Member Health Pages (Self + Every Family Member) */}
+      <section className="app-panel mt-5 p-4.5 sm:mt-6 sm:p-6">
+        <PanelHeader
+          icon={IdCard}
+          iconTone="blue"
+          title="Household Health Pages"
+          subtitle="Every member has one dedicated page combining medications, prescriptions, vitals, documents, medical history, and appointments."
+          action={
+            <StatusBadge tone="blue" mono>
+              {1 + family.length} member{family.length === 0 ? "" : "s"}
+            </StatusBadge>
+          }
+        />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <Link
+            href="/family/self"
+            className="app-inset group flex items-center justify-between gap-3 p-4 transition-colors hover:border-blue-500/40"
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-blue-500/25 bg-blue-500/[0.1] text-blue-600 dark:text-blue-400">
+                <User className="h-4.5 w-4.5" />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate font-landing-headline text-[14.5px] font-semibold text-zinc-950 dark:text-white">
+                  {profile?.name || user?.name || "Myself"}
+                </p>
+                <p className="app-mono text-[11.5px] text-zinc-500 dark:text-zinc-400">
+                  Primary · {profile?.bloodGroup || "Blood unset"} ·{" "}
+                  {prescriptions.filter((rx) => matchesMember(rx, "self")).length} Rx
+                </p>
+              </div>
+            </div>
+            <ArrowRight className="h-4 w-4 shrink-0 text-blue-600 transition-transform group-hover:translate-x-0.5 dark:text-blue-400" />
+          </Link>
+
+          {family.map((m) => {
+            const rxCount = prescriptions.filter((rx) => matchesMember(rx, m.id)).length;
+            return (
+              <Link
+                key={m.id}
+                href={`/family/${encodeURIComponent(m.id)}`}
+                className="app-inset group flex items-center justify-between gap-3 p-4 transition-colors hover:border-violet-500/40"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-violet-500/25 bg-violet-500/[0.1] text-violet-600 dark:text-violet-400">
+                    <UsersRound className="h-4.5 w-4.5" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate font-landing-headline text-[14.5px] font-semibold text-zinc-950 dark:text-white">
+                      {m.name}
+                    </p>
+                    <p className="app-mono text-[11.5px] text-zinc-500 dark:text-zinc-400">
+                      {m.relation} · {m.bloodGroup || "Blood unset"} · {rxCount} Rx
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="h-4 w-4 shrink-0 text-violet-600 transition-transform group-hover:translate-x-0.5 dark:text-violet-400" />
+              </Link>
+            );
+          })}
+        </div>
+      </section>
 
       {/* Connected Care Circle Accounts */}
       <section className="app-panel mt-5 p-4.5 sm:mt-6 sm:p-6">
@@ -405,6 +477,8 @@ export default function FamilyPage() {
                   <FamilyMemberCard
                     key={m.id}
                     member={m}
+                    href={`/family/${encodeURIComponent(m.id)}`}
+                    rxCount={prescriptions.filter((rx) => matchesMember(rx, m.id)).length}
                     selected={selectedId === m.id}
                     onSelect={() => setSelectedId(m.id)}
                     onRemove={() => removeMember(m.id)}
@@ -462,6 +536,12 @@ export default function FamilyPage() {
                   <option key={b}>{b}</option>
                 ))}
               </select>
+              <input
+                className="app-input sm:col-span-2"
+                placeholder="Allergies (comma separated)"
+                value={form.allergies}
+                onChange={(e) => setForm({ ...form, allergies: e.target.value })}
+              />
               <input
                 className="app-input"
                 placeholder="Conditions (comma separated)"
@@ -536,6 +616,13 @@ export default function FamilyPage() {
                     />
                   )}
                 </dl>
+                <Link
+                  href={`/family/${encodeURIComponent(selected.id)}`}
+                  className="app-btn-primary mt-3 w-full px-4 py-2 text-[12.5px]"
+                >
+                  <span>Open {selected.name}&apos;s Full Health Page</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
               </div>
             </div>
           ) : (

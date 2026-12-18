@@ -65,6 +65,15 @@ export function getConfig() {
       },
     },
 
+    geoapify: {
+      apiKey: process.env.GEOAPIFY_API_KEY || "",
+      get enabled() {
+        return Boolean(this.apiKey);
+      },
+    },
+
+    placesProvider: (process.env.PLACES_PROVIDER || "auto").trim().toLowerCase(),
+
     ai: {
       apiKey: process.env.OPENROUTER_API_KEY || "",
       model: process.env.OPENROUTER_MODEL || "openai/gpt-oss-120b:free",

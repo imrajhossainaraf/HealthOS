@@ -120,6 +120,7 @@ export const vitalSchema = z
     context: z.enum(["fasting", "post_meal", "resting", "active", "other"]).default("resting"),
     note: z.string().trim().max(240).optional().default(""),
     recordedAt: z.string().trim().max(40).optional(),
+    memberId: z.string().trim().max(64).optional().default("self"),
   })
   .refine(
     (d) =>
@@ -135,6 +136,7 @@ export const doseLogSchema = z.object({
   medicineName: z.string().trim().min(1).max(120),
   dose: z.string().trim().max(80).optional().default(""),
   taken: z.boolean().default(true),
+  memberId: z.string().trim().max(64).optional().default("self"),
 });
 
 export const safetyCheckSchema = z.object({
@@ -162,6 +164,7 @@ export const summaryCreateSchema = z.object({
   prescriptions: z.array(z.any()).max(40).optional().default([]),
   includeVitals: z.boolean().optional().default(true),
   memberName: z.string().trim().max(80).optional().default(""),
+  memberId: z.string().trim().max(64).optional().default("self"),
 });
 
 export const careInviteSchema = z.object({
@@ -279,6 +282,7 @@ export const medicalDocumentSchema = z.object({
     )
     .optional()
     .default(""),
+  memberId: z.string().trim().max(64).optional().default("self"),
 });
 
 export const doctorAccessUpdateSchema = z
@@ -343,4 +347,96 @@ export const volunteerPresenceSchema = z
   .refine(
     (d) => !d.online || (typeof d.lat === "number" && typeof d.lng === "number"),
     { message: "Valid GPS coordinates (lat, lng) are required when going online" }
+  );
+
+export const DOCTOR_SPECIALTY_VALUES = [
+  "General Physician",
+  "Cardiologist",
+  "Pediatrician",
+  "Gynecologist",
+  "Dermatologist",
+  "Orthopedic",
+  "Neurologist",
+  "Psychiatrist",
+  "ENT Specialist",
+  "Ophthalmologist",
+  "Dentist",
+  "Endocrinologist",
+  "Diabetologist",
+  "Pulmonologist",
+  "Gastroenterologist",
+  "Other",
+];
+
+export const weeklyScheduleSlotSchema = z
+  .object({
+    dayOfWeek: z.number().int().min(0).max(6),
+    startTime: z.string().regex(HHMM_RE, "Use HH:MM 24h format"),
+    endTime: z.string().regex(HHMM_RE, "Use HH:MM 24h format"),
+    mode: z.enum(["in_person", "online", "both"]).default("both"),
+  })
+  .refine((d) => d.endTime > d.startTime, {
+    message: "End time must be after start time",
+  });
+
+export const doctorProfileSchema = z.object({
+  fullName: z.string().trim().min(2, "Enter doctor's full name").max(80),
+  specialty: z.enum(DOCTOR_SPECIALTY_VALUES),
+  qualifications: z.string().trim().max(160).optional().default(""),
+  licenseNumber: z.string().trim().max(60).optional().default(""),
+  experienceYears: z.number().int().min(0).max(70).optional().default(0),
+  bio: z.string().trim().max(800).optional().default(""),
+  languages: z.array(z.string().trim().min(1).max(40)).max(6).optional().default(["English", "বাংলা"]),
+  consultationModes: z
+    .array(z.enum(["in_person", "online"]))
+    .min(1, "Select at least one consultation mode")
+    .max(2)
+    .default(["in_person"]),
+  feeBdt: z.number().min(0).max(50_000).optional().default(0),
+  chamberName: z.string().trim().max(120).optional().default(""),
+  chamberAddress: z.string().trim().max(240).optional().default(""),
+  area: z.string().trim().min(1, "Enter city or neighborhood").max(80),
+  phone: phoneField,
+  lat: z.number().min(-90).max(90).nullable().optional(),
+  lng: z.number().min(-180).max(180).nullable().optional(),
+  slotDurationMin: z
+    .number()
+    .int()
+    .refine((v) => [15, 20, 30, 45, 60].includes(v), {
+      message: "Slot duration must be 15, 20, 30, 45, or 60 minutes",
+    })
+    .optional()
+    .default(30),
+  weeklySchedule: z.array(weeklyScheduleSlotSchema).max(21).optional().default([]),
+  acceptingBookings: z.boolean().optional().default(true),
+  active: z.boolean().optional().default(true),
+});
+
+export const appointmentCreateSchema = z.object({
+  doctorId: z.string().trim().min(12).max(40),
+  dateKey: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u, "Use YYYY-MM-DD date format"),
+  startTime: z.string().regex(HHMM_RE, "Use HH:MM 24h slot format"),
+  mode: z.enum(["in_person", "online"]),
+  memberId: z.string().trim().max(64).optional().default("self"),
+  patientName: z.string().trim().min(1, "Patient name is required").max(80),
+  patientRelation: z.string().trim().max(40).optional().default("Self"),
+  patientPhone: phoneField,
+  reason: z.string().trim().max(400).optional().default(""),
+  summaryToken: z.string().trim().max(120).optional().default(""),
+});
+
+export const appointmentPatchSchema = z
+  .object({
+    status: z.enum(["confirmed", "completed", "cancelled"]).optional(),
+    doctorNotes: z.string().trim().max(800).optional(),
+    meetingLink: z.string().trim().max(300).optional(),
+    cancelReason: z.string().trim().max(240).optional(),
+  })
+  .refine(
+    (d) =>
+      d.status !== undefined ||
+      d.doctorNotes !== undefined ||
+      d.meetingLink !== undefined ||
+      d.cancelReason !== undefined,
+    { message: "Provide status, doctorNotes, meetingLink, or cancelReason" }
   );

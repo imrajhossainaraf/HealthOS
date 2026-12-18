@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useDeferredValue, useEffect, useState } from "react";
 import {
+  CalendarCheck,
   Hospital,
   Stethoscope,
   Pill,
@@ -90,7 +92,6 @@ export default function HospitalsPage() {
 
   const [places, setPlaces] = useState([]);
   const [source, setSource] = useState(null);
-  const [googleConfigured, setGoogleConfigured] = useState(false);
   const [fetchError, setFetchError] = useState(null);
   const [fetching, setFetching] = useState(false);
 
@@ -119,7 +120,6 @@ export default function HospitalsPage() {
         if (cancelled) return;
         setPlaces(res.places || []);
         setSource(res.source || null);
-        setGoogleConfigured(Boolean(res.googleConfigured));
         setFetchError(res.error || null);
       })
       .catch((err) => {
@@ -163,8 +163,8 @@ export default function HospitalsPage() {
     return {
       lat: p.lat,
       lng: p.lng,
-      color: meta.marker,
-      popup: `${p.name} (${meta.label}) · ${p.distanceKm.toFixed(1)} km${
+      color: p.healthoreDoctorId ? "doctor" : meta.marker,
+      popup: `${p.name} (${p.healthoreDoctorId ? "HealthORE Doctor" : meta.label}) · ${p.distanceKm.toFixed(1)} km${
         p.phone ? ` · ${p.phone}` : ""
       }`,
     };
@@ -381,7 +381,9 @@ export default function HospitalsPage() {
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center justify-between gap-1.5">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge>
+                            <StatusBadge tone={p.healthoreDoctorId ? "emerald" : meta.tone}>
+                              {p.healthoreDoctorId ? "HealthORE Doctor" : meta.label}
+                            </StatusBadge>
                             {p.openNow === true && (
                               <StatusBadge tone="emerald" dot>
                                 Open now
@@ -437,6 +439,15 @@ export default function HospitalsPage() {
                             <Navigation className="h-3 w-3 text-blue-700 dark:text-blue-300" />
                             <span>Directions</span>
                           </a>
+                          {p.healthoreDoctorId && (
+                            <Link
+                              href={`/appointments?doctorId=${encodeURIComponent(p.healthoreDoctorId)}`}
+                              className="app-btn-emerald px-3 py-1.5 text-[11.5px]"
+                            >
+                              <CalendarCheck className="h-3 w-3" />
+                              <span>Book Slot</span>
+                            </Link>
+                          )}
                         </div>
                       </div>
                     </li>
@@ -457,9 +468,11 @@ export default function HospitalsPage() {
                   {places.length} live result{places.length === 1 ? "" : "s"}
                 </StatusBadge>
                 <span>
-                  {source === "google" && googleConfigured
+                  {source === "google"
                     ? "Live · Google Places & Google Maps"
-                    : "Google Maps · Configure GOOGLE_PLACES_API_KEY for live Care Finder results"}
+                    : source === "geoapify"
+                    ? "Live · Geoapify Places & Leaflet OSM Map"
+                    : "Live · OpenStreetMap Overpass & Leaflet Map"}
                 </span>
               </div>
             </div>

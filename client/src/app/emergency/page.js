@@ -921,13 +921,13 @@ export default function EmergencyPage() {
             <span className="truncate">Sign in</span>
           </Link>
         )}
-        <a
-          href="#first-aid"
+        <Link
+          href="/first-aid"
           className="app-panel flex items-center justify-center gap-2 p-3.5 text-[12.5px] font-medium text-zinc-950 transition-colors hover:border-blue-500/35 sm:gap-2.5 sm:p-4 sm:text-[13px] dark:text-white dark:hover:border-blue-400/35"
         >
           <HeartPulse className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" />
-          <span className="truncate">First Aid Guide</span>
-        </a>
+          <span className="truncate">Offline First Aid</span>
+        </Link>
       </div>
 
       {/* Live Beacon Server Status Confirmation */}

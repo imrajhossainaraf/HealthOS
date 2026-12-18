@@ -26,6 +26,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { KEYS, useLocalState, calcBMI } from "@/lib/storage";
+import { matchesMember, normalizeMemberId } from "@/lib/memberScope";
 import { useAuth } from "@/lib/auth";
 import { useBeaconContext } from "@/lib/beacon";
 import { useActiveMember } from "@/lib/activeMember";
@@ -110,7 +111,12 @@ export default function DashboardPage() {
   const [prescriptions] = useLocalState(KEYS.prescriptions, []);
   const { user } = useAuth();
   const { recentAlerts } = useBeaconContext();
-  const { activeMember } = useActiveMember();
+  const { activeMember, activeMemberId } = useActiveMember();
+  const memberId = normalizeMemberId(activeMemberId);
+  const memberProfile = useMemo(
+    () => (memberId === "self" ? profile : activeMember?.profile || {}),
+    [memberId, profile, activeMember]
+  );
   const { setOpen: setCopilotOpen } = useCopilot();
   const { t } = useI18n();
   const { push } = useToast();
@@ -138,8 +144,8 @@ export default function DashboardPage() {
     if (!user?.id) return;
     let cancelled = false;
     Promise.allSettled([
-      vitalsApi.list({ limit: 30 }),
-      vitalsApi.listDoses(todayKey),
+      vitalsApi.list({ limit: 30, memberId }),
+      vitalsApi.listDoses(todayKey, memberId),
       careCircleApi.get(),
     ]).then(([vRes, dRes, cRes]) => {
       if (cancelled) return;
@@ -159,7 +165,7 @@ export default function DashboardPage() {
     return () => {
       cancelled = true;
     };
-  }, [user?.id, todayKey]);
+  }, [user?.id, todayKey, memberId]);
 
   // Sync live dose updates dispatched by Navbar Notification Bell ("Mark Taken")
   // and highlight deep-linked ?take=<medicineKey> from medicine push notifications.
@@ -187,9 +193,10 @@ export default function DashboardPage() {
 
   const todayMeds = useMemo(() => {
     const list = [];
-    for (const rx of prescriptions) {
+    for (const rx of prescriptions.filter((p) => matchesMember(p, memberId))) {
       for (const m of rx.medicines || []) {
-        const key = `${rx.id || rx.title || "rx"}:${m.id || m.name}:${m.when || ""}`;
+        const baseKey = `${rx.id || rx.title || "rx"}:${m.id || m.name}:${m.when || ""}`;
+        const key = memberId === "self" ? baseKey : `${memberId}:${baseKey}`;
         const times =
           Array.isArray(m.times) && m.times.length > 0
             ? m.times
@@ -208,7 +215,7 @@ export default function DashboardPage() {
       }
     }
     return list.slice(0, 12);
-  }, [prescriptions]);
+  }, [prescriptions, memberId]);
 
   const takenCount = todayMeds.filter((m) => doseMap[m.key]).length;
   const adherencePct = todayMeds.length ? Math.round((takenCount / todayMeds.length) * 100) : 0;
@@ -218,6 +225,7 @@ export default function DashboardPage() {
     setDoseMap((prev) => ({ ...prev, [med.key]: nextTaken }));
     try {
       await vitalsApi.logDose({
+        memberId,
         dateKey: todayKey,
         medicineKey: med.key,
         medicineName: med.name,
@@ -235,6 +243,7 @@ export default function DashboardPage() {
     setSavingVital(true);
     try {
       const payload = {
+        memberId,
         type: vitalForm.type,
         context: vitalForm.context,
         note: vitalForm.note.trim(),
@@ -295,10 +304,11 @@ export default function DashboardPage() {
     setCreatingSummary(true);
     try {
       const res = await summaryApi.create({
-        profile: { ...profile, emergencyContacts: contacts },
-        prescriptions,
+        memberId,
+        profile: { ...memberProfile, emergencyContacts: memberId === "self" ? contacts : [] },
+        prescriptions: prescriptions.filter((p) => matchesMember(p, memberId)),
         includeVitals: true,
-        memberName: activeMember?.name || profile.name || user?.name || "Patient",
+        memberName: activeMember?.name || memberProfile?.name || user?.name || "Patient",
       });
       const url = `${window.location.origin}/summary/${res.token}`;
       setSummaryLink(url);
@@ -337,8 +347,8 @@ export default function DashboardPage() {
   }
 
   const firstName =
-    (activeMember?.name || profile.name || user?.name || "").split(" ")[0] || "there";
-  const bmi = calcBMI(profile.heightCm, profile.weightKg);
+    (activeMember?.name || memberProfile?.name || user?.name || "").split(" ")[0] || "there";
+  const bmi = calcBMI(memberProfile?.heightCm, memberProfile?.weightKg);
   const bpTrend = vitals.filter((v) => v.type === "bp" && v.systolic).slice(0, 8).reverse();
   const latestBp = vitals.find((v) => v.type === "bp");
   const latestSugar = vitals.find((v) => v.type === "sugar");
@@ -388,7 +398,7 @@ export default function DashboardPage() {
           <>
             Blood group{" "}
             <span className="app-mono font-semibold text-rose-600 dark:text-rose-400">
-              {profile.bloodGroup || "Unset"}
+              {memberProfile?.bloodGroup || "Unset"}
             </span>
             {bmi ? (
               <>
@@ -442,6 +452,14 @@ export default function DashboardPage() {
               <Sparkles className="h-3.5 w-3.5" />
               <span>Ask AI</span>
             </button>
+
+            <Link
+              href={`/family/${encodeURIComponent(memberId)}`}
+              className="app-btn-secondary px-4 py-2 text-[12.5px]"
+            >
+              <IdCard className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400" />
+              <span>Member Page</span>
+            </Link>
           </>
         }
       />

@@ -15,6 +15,7 @@ const ALLOWED_CATEGORIES = new Set([
   "prescription",
   "blood",
   "security",
+  "appointment",
 ]);
 
 export const GET = withHandler(async (request) => {

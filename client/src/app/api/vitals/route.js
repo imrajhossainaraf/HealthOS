@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { mongoMemberFilter, normalizeMemberId } from "@/lib/memberScope.js";
 import { requireAuth } from "@/server/auth.js";
 import { getCollections } from "@/server/db.js";
 import { json, parseBody, withHandler } from "@/server/http.js";
@@ -18,7 +19,11 @@ export const GET = withHandler(async (request) => {
   if (!auth.ok) return auth.response;
 
   const sp = request.nextUrl.searchParams;
-  const query = { userId: auth.user.id };
+  const memberIdParam = sp.get("memberId");
+  const query = {
+    userId: auth.user.id,
+    ...(memberIdParam ? mongoMemberFilter(memberIdParam) : {}),
+  };
   const type = sp.get("type");
   if (type && VALID_VITAL_TYPES.has(type)) query.type = type;
 
@@ -43,6 +48,7 @@ export const POST = withHandler(async (request) => {
   if (!parsed.ok) return parsed.response;
 
   const d = parsed.data;
+  const memberId = normalizeMemberId(d.memberId);
   const { risk, riskReason } = classifyVital(d);
   const recordedAt =
     d.recordedAt && !Number.isNaN(Date.parse(d.recordedAt))
@@ -51,6 +57,7 @@ export const POST = withHandler(async (request) => {
 
   const doc = {
     userId: auth.user.id,
+    memberId,
     type: d.type,
     systolic: d.type === "bp" ? d.systolic : null,
     diastolic: d.type === "bp" ? d.diastolic : null,

@@ -59,6 +59,10 @@ export const DELETE = withHandler(async (request) => {
     }),
     cols.doctorSummaries.deleteMany({ userId }),
     cols.bloodRequests.deleteMany({ userId }),
+    cols.doctors.deleteMany({ userId }),
+    cols.appointments.deleteMany({
+      $or: [{ patientUserId: userId }, { doctorUserId: userId }],
+    }),
     cols.users.deleteOne({ _id: oid }),
     removeVolunteerPresence(userId).catch(() => {}),
   ]);

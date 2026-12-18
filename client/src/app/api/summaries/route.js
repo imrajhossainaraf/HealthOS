@@ -1,3 +1,4 @@
+import { mongoMemberFilter, normalizeMemberId } from "@/lib/memberScope.js";
 import { requireAuth } from "@/server/auth.js";
 import { getCollections, newRandomToken } from "@/server/db.js";
 import { getUserEntitlements } from "@/server/entitlements.js";
@@ -7,6 +8,11 @@ import { summaryCreateSchema } from "@/server/validation.js";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+function flatText(v, max = 400) {
+  if (Array.isArray(v)) return v.map((s) => String(s || "").trim()).filter(Boolean).join(", ").slice(0, max);
+  return String(v || "").slice(0, max);
+}
+
 function sanitizeProfile(profile = {}, fallbackName = "") {
   return {
     name: String(profile.name || fallbackName || "Patient").slice(0, 80),
@@ -15,10 +21,10 @@ function sanitizeProfile(profile = {}, fallbackName = "") {
     bloodGroup: String(profile.bloodGroup || "").slice(0, 10),
     heightCm: profile.heightCm || "",
     weightKg: profile.weightKg || "",
-    allergies: String(profile.allergies || "").slice(0, 400),
-    conditions: String(profile.conditions || "").slice(0, 400),
-    medications: String(profile.medications || "").slice(0, 400),
-    vaccinations: String(profile.vaccinations || "").slice(0, 400),
+    allergies: flatText(profile.allergies, 400),
+    conditions: flatText(profile.conditions, 400),
+    medications: flatText(profile.medications, 400),
+    vaccinations: flatText(profile.vaccinations, 400),
     emergencyContacts: Array.isArray(profile.emergencyContacts)
       ? profile.emergencyContacts.slice(0, 5).map((c) => ({
           name: String(c?.name || "").slice(0, 60),
@@ -37,6 +43,7 @@ export const POST = withHandler(async (request) => {
   if (!parsed.ok) return parsed.response;
 
   const { profile, prescriptions, includeVitals, memberName } = parsed.data;
+  const memberId = normalizeMemberId(parsed.data.memberId);
   const entitlements = getUserEntitlements(auth.userDoc);
   const ttlHours = entitlements.summaryTtlHours || 24;
   const token = newRandomToken();
@@ -47,7 +54,7 @@ export const POST = withHandler(async (request) => {
   let recentVitals = [];
   if (includeVitals) {
     const rows = await vitals
-      .find({ userId: auth.user.id })
+      .find({ userId: auth.user.id, ...mongoMemberFilter(memberId) })
       .sort({ recordedAt: -1 })
       .limit(15)
       .toArray();
@@ -80,6 +87,7 @@ export const POST = withHandler(async (request) => {
   const summaryDoc = {
     token,
     userId: auth.user.id,
+    memberId,
     memberName: memberName || profile.name || auth.userDoc?.name || "Patient",
     profile: sanitizeProfile(profile, auth.userDoc?.name),
     prescriptions: safePrescriptions,

@@ -24,12 +24,16 @@ import {
   Check,
   Globe,
   User,
+  Stethoscope,
+  HeartPulse,
+  BriefcaseMedical,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { useBeaconContext } from "@/lib/beacon";
 import { useActiveMember } from "@/lib/activeMember";
 import { useCopilot } from "@/lib/copilot";
 import { useI18n } from "@/lib/i18n";
+import { WORKSPACES, getWorkspaceForPath, isItemActive } from "@/lib/workspaces";
 import ThemeToggle from "@/components/ThemeToggle";
 import NotificationBell, { NotificationPopover } from "@/components/NotificationBell";
 import { BrandWordmark, SpecularTopLine } from "@/components/ui/WorkspacePrimitives";
@@ -38,65 +42,26 @@ const CopilotDrawer = dynamic(() => import("@/components/CopilotDrawer"), {
   ssr: false,
 });
 
-const PRIMARY_NAV = [
-  { href: "/dashboard", key: "nav.today", label: "Today", Icon: LayoutDashboard },
-  { href: "/emergency", key: "nav.emergency", label: "Emergency", Icon: Siren },
-  { href: "/hospitals", key: "nav.careFinder", label: "Care Finder", Icon: Hospital },
-  { href: "/docs", key: "nav.careVault", label: "Care Vault", Icon: FileText },
-  { href: "/family", key: "nav.family", label: "Family", Icon: UsersRound },
-];
+const ICON_MAP = {
+  LayoutDashboard,
+  Siren,
+  Hospital,
+  FileText,
+  IdCard,
+  UsersRound,
+  Droplet,
+  Bell,
+  History,
+  Sparkles,
+  Stethoscope,
+  HeartPulse,
+};
 
-const MORE_NAV = [
-  {
-    href: "/profile",
-    key: "nav.healthId",
-    label: "Health ID",
-    desc: "Opaque QR card & lock-screen",
-    Icon: IdCard,
-    accent: "text-blue-600 dark:text-blue-400",
-  },
-  {
-    href: "/community",
-    key: "nav.blood",
-    label: "Blood Network",
-    desc: "Urgent requests & masked donors",
-    Icon: Droplet,
-    accent: "text-rose-600 dark:text-rose-400",
-  },
-  {
-    href: "/alerts",
-    key: "nav.liveAlerts",
-    label: "Live Alerts",
-    desc: "Real-time community SOS feed",
-    Icon: Bell,
-    accent: "text-violet-600 dark:text-violet-400",
-  },
-  {
-    href: "/emergency-history",
-    key: "nav.incidentLog",
-    label: "Incident Log",
-    desc: "Private timestamped audit log",
-    Icon: History,
-    accent: "text-zinc-700 dark:text-zinc-300",
-  },
-  {
-    href: "/ai-assistant",
-    key: "nav.copilot",
-    label: "AI Care Copilot",
-    desc: "Full-screen clinical guidance",
-    Icon: Sparkles,
-    accent: "text-violet-600 dark:text-violet-400",
-  },
-];
-
-const MOBILE_SHEET_LINKS = [
-  { href: "/profile", label: "Health ID", Icon: IdCard, accent: "text-blue-600 dark:text-blue-400" },
-  { href: "/family", label: "Family Circle", Icon: UsersRound, accent: "text-violet-600 dark:text-violet-400" },
-  { href: "/community", label: "Blood Network", Icon: Droplet, accent: "text-rose-600 dark:text-rose-400" },
-  { href: "/alerts", label: "Live Alerts", Icon: Bell, accent: "text-violet-600 dark:text-violet-400" },
-  { href: "/emergency-history", label: "Incident Log", Icon: History, accent: "text-zinc-700 dark:text-zinc-300" },
-  { href: "/account", label: "Account & Security", Icon: Settings, accent: "text-blue-600 dark:text-blue-400" },
-];
+const WORKSPACE_ICON = {
+  me: UsersRound,
+  services: BriefcaseMedical,
+  community: Globe,
+};
 
 function isShellHidden(pathname, status) {
   if (status !== "authed") return true;
@@ -134,14 +99,12 @@ export default function AppShell({ children }) {
   const { lang, setLang, t } = useI18n();
 
   const [scrolled, setScrolled] = useState(false);
-  // Scope popover state to pathname so navigating automatically closes open menus cleanly.
   const [openMenu, setOpenMenu] = useState({ type: null, path: null });
   const navRef = useRef(null);
   const mobileFloatingRef = useRef(null);
   const progressRef = useRef(null);
 
   const activeMenu = openMenu.path === pathname ? openMenu.type : null;
-  const moreOpen = activeMenu === "more";
   const notifOpen = activeMenu === "notifications";
   const profileOpen = activeMenu === "profile";
   const mobileMenuOpen = activeMenu === "mobile";
@@ -154,7 +117,7 @@ export default function AppShell({ children }) {
         : { type, path: pathname }
     );
 
-  // Subtle elevated scroll state & purple-blue hairline scroll progress (mirrors ElevatedNavbar)
+  // Subtle elevated scroll state & blue hairline scroll progress
   useEffect(() => {
     if (isShellHidden(pathname, status)) return;
     let rafId = 0;
@@ -214,15 +177,14 @@ export default function AppShell({ children }) {
     return <main className="min-h-dvh flex-1">{children}</main>;
   }
 
+  const activeWorkspace = getWorkspaceForPath(pathname);
   const isActive = (href) =>
     href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
-
-  const isMoreRouteActive = MORE_NAV.some((item) => isActive(item.href));
   const userInitials = getInitials(user?.name || user?.email);
 
   return (
     <div className="flex min-h-dvh flex-col bg-transparent font-landing-body text-zinc-950 dark:text-white">
-      {/* Mobile Fixed Floating Circles (Notification Bell + Theme Toggle, no top navbar) */}
+      {/* Mobile Fixed Floating Circles (Notification Bell + Theme Toggle) */}
       <div
         ref={mobileFloatingRef}
         className="fixed top-[max(0.75rem,env(safe-area-inset-top))] right-3 z-40 md:hidden"
@@ -241,7 +203,7 @@ export default function AppShell({ children }) {
         {notifOpen && <NotificationPopover onClose={closeMenus} />}
       </div>
 
-      {/* Tablet & Desktop Elevated Floating Navbar (hidden on mobile phones) */}
+      {/* Tablet & Desktop Elevated 3-Workspace Floating Navbar + Contextual Sub-Nav */}
       <header
         ref={navRef}
         className="sticky top-[max(0.75rem,env(safe-area-inset-top))] z-40 hidden px-3 sm:px-6 md:block"
@@ -257,26 +219,29 @@ export default function AppShell({ children }) {
               <BrandWordmark href="/dashboard" size="responsive" />
             </div>
 
-            {/* Center: Whisper-Clean Horizontal Navigation + More Menu */}
+            {/* Center: 3-Workspace Switcher (Me & Family · Services · Community) */}
             <nav
-              aria-label="Primary navigation"
-              className="hidden items-center gap-0.5 lg:flex"
+              aria-label="Primary workspaces"
+              className="hidden items-center gap-1 rounded-full border border-black/[0.07] bg-black/[0.03] p-1 lg:flex dark:border-white/[0.09] dark:bg-white/[0.04]"
             >
-              {PRIMARY_NAV.map((item) => {
-                const active = isActive(item.href);
-                const showAlertDot = item.href === "/emergency" && recentAlerts.length > 0;
+              {WORKSPACES.map((ws) => {
+                const WsIcon = WORKSPACE_ICON[ws.id] || UsersRound;
+                const active = activeWorkspace.id === ws.id;
+                const showAlertBadge =
+                  (ws.id === "community" || ws.id === "services") && recentAlerts.length > 0;
                 return (
                   <Link
-                    key={item.href}
-                    href={item.href}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors duration-150 ${
+                    key={ws.id}
+                    href={ws.defaultHref}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-all duration-150 ${
                       active
-                        ? "bg-zinc-950/[0.07] text-zinc-950 dark:bg-white/[0.11] dark:text-white"
-                        : "text-zinc-600 hover:bg-zinc-950/[0.04] hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[0.05] dark:hover:text-white"
+                        ? "bg-white text-zinc-950 shadow-xs dark:bg-white/[0.14] dark:text-white"
+                        : "text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
                     }`}
                   >
-                    <span>{t(item.key, item.label)}</span>
-                    {showAlertDot && (
+                    <WsIcon className="h-3.5 w-3.5 opacity-80" />
+                    <span>{t(ws.key, ws.label)}</span>
+                    {showAlertBadge && (
                       <span
                         className="h-1.5 w-1.5 rounded-full bg-rose-500"
                         aria-label="Active alerts"
@@ -285,35 +250,9 @@ export default function AppShell({ children }) {
                   </Link>
                 );
               })}
-
-              {/* More Icon Dropdown Trigger */}
-              <button
-                type="button"
-                onClick={() => toggleMenu("more")}
-                aria-expanded={moreOpen}
-                aria-haspopup="menu"
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors duration-150 ${
-                  moreOpen || isMoreRouteActive
-                    ? "bg-zinc-950/[0.07] text-zinc-950 dark:bg-white/[0.11] dark:text-white"
-                    : "text-zinc-600 hover:bg-zinc-950/[0.04] hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[0.05] dark:hover:text-white"
-                }`}
-              >
-                <LayoutGrid className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400" />
-                <span>More</span>
-                {recentAlerts.length > 0 && (
-                  <span className="app-mono rounded-full bg-rose-600 px-1.5 py-0.25 text-[10px] font-semibold text-white">
-                    {recentAlerts.length}
-                  </span>
-                )}
-                <ChevronDown
-                  className={`h-3.5 w-3.5 opacity-65 transition-transform duration-150 ${
-                    moreOpen ? "rotate-180" : ""
-                  }`}
-                />
-              </button>
             </nav>
 
-            {/* Right: Copilot, SOS (tablet/desktop; phones have bottom SOS dock), Notifications, Theme, Profile */}
+            {/* Right: Copilot, SOS, Notifications, Theme, Profile */}
             <div className="flex shrink-0 items-center gap-1 sm:gap-2">
               <button
                 type="button"
@@ -377,7 +316,7 @@ export default function AppShell({ children }) {
                 />
               </button>
 
-              {/* Tablet Menu Trigger (Phones use bottom floating dock's More button) */}
+              {/* Tablet Menu Trigger */}
               <button
                 type="button"
                 onClick={() => toggleMenu("mobile")}
@@ -402,55 +341,42 @@ export default function AppShell({ children }) {
             </div>
           </div>
 
-          {/* ===== Elevated Glass "More" Popover Menu ===== */}
-          {moreOpen && (
-            <div
-              role="menu"
-              aria-label="More workspaces"
-              className="app-panel-elevated animate-enter absolute left-1/2 top-[calc(100%+10px)] z-50 hidden w-[340px] -translate-x-1/2 overflow-hidden p-2 lg:block"
+          {/* Contextual Workspace Sub-Nav Pill Strip (Desktop) */}
+          <div className="mt-2 hidden justify-center lg:flex">
+            <nav
+              aria-label={`${activeWorkspace.label} pages`}
+              className="app-navbar inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full px-2 py-1"
             >
-              <SpecularTopLine />
-              <div className="space-y-0.5">
-                {MORE_NAV.map((item) => {
-                  const active = isActive(item.href);
-                  const badge =
-                    item.href === "/alerts" && recentAlerts.length > 0 ? recentAlerts.length : 0;
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      role="menuitem"
-                      onClick={closeMenus}
-                      className={`flex items-center justify-between gap-3 rounded-2xl px-3 py-2.5 transition-colors duration-150 ${
-                        active
-                          ? "bg-zinc-950/[0.06] dark:bg-white/[0.09]"
-                          : "hover:bg-zinc-950/[0.04] dark:hover:bg-white/[0.055]"
-                      }`}
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-black/[0.07] bg-black/[0.025] dark:border-white/[0.08] dark:bg-white/[0.04]">
-                          <item.Icon className={`h-4 w-4 ${item.accent}`} strokeWidth={1.85} />
-                        </span>
-                        <div className="min-w-0">
-                          <p className="truncate text-[13px] font-semibold text-zinc-950 dark:text-white">
-                            {t(item.key, item.label)}
-                          </p>
-                          <p className="truncate text-[11.5px] text-zinc-500 dark:text-zinc-400">
-                            {item.desc}
-                          </p>
-                        </div>
-                      </div>
-                      {badge > 0 && (
-                        <span className="app-mono rounded-full bg-rose-600 px-2 py-0.5 text-[10.5px] font-semibold text-white">
-                          {badge}
-                        </span>
-                      )}
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+              <span className="px-2.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+                {t(activeWorkspace.key, activeWorkspace.label)}
+              </span>
+              {activeWorkspace.items.map((item) => {
+                const Icon = ICON_MAP[item.iconName] || LayoutDashboard;
+                const active = isItemActive(pathname, item);
+                const badge =
+                  item.href === "/alerts" && recentAlerts.length > 0 ? recentAlerts.length : 0;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-[12.5px] font-medium transition-colors duration-150 ${
+                      active
+                        ? "bg-zinc-950/[0.08] text-zinc-950 dark:bg-white/[0.12] dark:text-white"
+                        : "text-zinc-600 hover:bg-zinc-950/[0.04] hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[0.06] dark:hover:text-white"
+                    }`}
+                  >
+                    <Icon className={`h-3.5 w-3.5 ${active ? item.accent : "opacity-70"}`} />
+                    <span>{t(item.key, item.label)}</span>
+                    {badge > 0 && (
+                      <span className="app-mono rounded-full bg-rose-600 px-1.5 text-[10px] font-semibold text-white">
+                        {badge}
+                      </span>
+                    )}
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
 
           {/* ===== Elevated Glass "Notifications" Popover ===== */}
           {notifOpen && <NotificationPopover onClose={closeMenus} />}
@@ -537,14 +463,14 @@ export default function AppShell({ children }) {
               {/* Profile & Account Links */}
               <div className="space-y-0.5 border-b border-black/[0.07] py-2 dark:border-white/[0.08]">
                 <Link
-                  href="/profile"
+                  href={`/family/${encodeURIComponent(activeMemberId)}`}
                   role="menuitem"
                   onClick={closeMenus}
                   className="flex items-center justify-between rounded-xl px-2.5 py-2 text-[13px] font-medium text-zinc-800 transition-colors hover:bg-black/[0.04] dark:text-zinc-200 dark:hover:bg-white/[0.06]"
                 >
                   <span className="flex items-center gap-2.5">
                     <IdCard className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                    <span>Personal Health ID</span>
+                    <span>{activeMember?.name || "Member"} Health Page</span>
                   </span>
                   {activeMember?.bloodGroup && (
                     <span className="app-mono text-[11px] font-semibold text-rose-600 dark:text-rose-400">
@@ -607,12 +533,39 @@ export default function AppShell({ children }) {
         </div>
       </header>
 
+      {/* Mobile / Tablet Contextual Workspace Sub-Nav Strip */}
+      <div className="px-3.5 pt-[calc(3.6rem+env(safe-area-inset-top))] md:pt-2 lg:hidden">
+        <div className="mx-auto flex max-w-[1280px] items-center gap-1.5 overflow-x-auto pb-1">
+          <span className="shrink-0 rounded-full bg-zinc-950/[0.06] px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-zinc-600 dark:bg-white/[0.08] dark:text-zinc-300">
+            {t(activeWorkspace.key, activeWorkspace.label)}
+          </span>
+          {activeWorkspace.items.map((item) => {
+            const Icon = ICON_MAP[item.iconName] || LayoutDashboard;
+            const active = isItemActive(pathname, item);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-[12px] font-medium transition-colors ${
+                  active
+                    ? "border-blue-500/35 bg-blue-500/[0.1] text-blue-700 dark:border-violet-400/40 dark:bg-violet-500/[0.18] dark:text-white"
+                    : "border-black/[0.08] bg-white/80 text-zinc-600 dark:border-white/[0.1] dark:bg-white/[0.04] dark:text-zinc-300"
+                }`}
+              >
+                <Icon className="h-3 w-3" />
+                <span>{t(item.key, item.label)}</span>
+              </Link>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Main Full-Width Editorial Workspace */}
-      <main className="flex-1 pt-[calc(3rem+env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))] md:pt-0 lg:pb-12">
+      <main className="flex-1 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-12">
         {children}
       </main>
 
-      {/* Minimal Architectural Footer (mirrors Landing.js) */}
+      {/* Minimal Architectural Footer */}
       <footer className="hidden border-t border-black/[0.07] lg:block dark:border-white/[0.075]">
         <div className="mx-auto flex max-w-[1280px] items-center justify-between px-6 py-5 text-[12px] text-zinc-500 dark:text-zinc-400">
           <div className="flex items-center gap-2.5">
@@ -632,22 +585,22 @@ export default function AppShell({ children }) {
         </div>
       </footer>
 
-      {/* Floating Mobile Pill Bottom Dock */}
+      {/* Floating Mobile Pill Bottom Dock (3 Workspaces + SOS + More) */}
       <nav
         aria-label="Mobile navigation"
         className="app-navbar app-navbar-elevated fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 grid grid-cols-5 rounded-full px-1.5 py-1.5 lg:hidden"
       >
         <MobileTab
           href="/dashboard"
-          label="Today"
-          Icon={LayoutDashboard}
-          active={isActive("/dashboard")}
+          label={t("ws.me", "Me & Family").split(" ")[0]}
+          Icon={UsersRound}
+          active={activeWorkspace.id === "me"}
         />
         <MobileTab
-          href="/hospitals"
-          label="Care"
-          Icon={Hospital}
-          active={isActive("/hospitals")}
+          href="/appointments"
+          label={t("ws.services", "Services")}
+          Icon={BriefcaseMedical}
+          active={activeWorkspace.id === "services" && !isActive("/emergency")}
         />
         <Link
           href="/emergency"
@@ -664,15 +617,18 @@ export default function AppShell({ children }) {
           </span>
           <span>SOS</span>
         </Link>
-        <MobileTab href="/docs" label="Vault" Icon={FileText} active={isActive("/docs")} />
+        <MobileTab
+          href="/community"
+          label={t("ws.community", "Community")}
+          Icon={Globe}
+          active={activeWorkspace.id === "community"}
+        />
         <button
           type="button"
           onClick={() => toggleMenu("mobile")}
           aria-expanded={mobileMenuOpen}
           className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
-            mobileMenuOpen || isMoreRouteActive
-              ? "text-violet-600 dark:text-violet-400"
-              : "text-zinc-500 dark:text-zinc-400"
+            mobileMenuOpen ? "text-violet-600 dark:text-violet-400" : "text-zinc-500 dark:text-zinc-400"
           }`}
         >
           <span className="grid h-8 w-8 place-items-center">
@@ -682,7 +638,7 @@ export default function AppShell({ children }) {
         </button>
       </nav>
 
-      {/* Mobile Elevated Glass Slide-Up Sheet */}
+      {/* Mobile Elevated Glass Slide-Up Sheet (Grouped by 3 Workspaces) */}
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 flex flex-col justify-end lg:hidden">
           <button
@@ -726,25 +682,50 @@ export default function AppShell({ children }) {
               </select>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              {MOBILE_SHEET_LINKS.map((item) => {
-                const active = isActive(item.href);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={closeMenus}
-                    className={`flex min-h-[44px] items-center gap-2 rounded-2xl border px-3 py-2.5 text-[12.5px] font-medium transition-colors ${
-                      active
-                        ? "border-blue-500/30 bg-blue-500/[0.08] text-zinc-950 dark:border-violet-400/35 dark:bg-violet-500/[0.14] dark:text-white"
-                        : "app-tile text-zinc-800 dark:text-zinc-200"
-                    }`}
-                  >
-                    <item.Icon className={`h-4 w-4 shrink-0 ${item.accent}`} strokeWidth={1.85} />
-                    <span className="truncate">{item.label}</span>
-                  </Link>
-                );
-              })}
+            <div className="space-y-4">
+              {WORKSPACES.map((ws) => (
+                <div key={ws.id}>
+                  <p className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                    {t(ws.key, ws.label)}
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {ws.items.map((item) => {
+                      const Icon = ICON_MAP[item.iconName] || LayoutDashboard;
+                      const active = isItemActive(pathname, item);
+                      return (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          onClick={closeMenus}
+                          className={`flex min-h-[44px] items-center gap-2 rounded-2xl border px-3 py-2.5 text-[12.5px] font-medium transition-colors ${
+                            active
+                              ? "border-blue-500/30 bg-blue-500/[0.08] text-zinc-950 dark:border-violet-400/35 dark:bg-violet-500/[0.14] dark:text-white"
+                              : "app-tile text-zinc-800 dark:text-zinc-200"
+                          }`}
+                        >
+                          <Icon className={`h-4 w-4 shrink-0 ${item.accent}`} strokeWidth={1.85} />
+                          <span className="truncate">{t(item.key, item.label)}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+
+              <div>
+                <Link
+                  href="/account"
+                  onClick={closeMenus}
+                  className={`flex min-h-[44px] items-center gap-2 rounded-2xl border px-3 py-2.5 text-[12.5px] font-medium transition-colors ${
+                    isActive("/account")
+                      ? "border-blue-500/30 bg-blue-500/[0.08] text-zinc-950 dark:border-violet-400/35 dark:bg-violet-500/[0.14] dark:text-white"
+                      : "app-tile text-zinc-800 dark:text-zinc-200"
+                  }`}
+                >
+                  <Settings className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" />
+                  <span>Account &amp; Security</span>
+                </Link>
+              </div>
             </div>
 
             <div className="mt-4 flex items-center justify-between border-t border-black/[0.07] pt-3.5 dark:border-white/[0.08]">
@@ -818,7 +799,7 @@ function MobileTab({ href, label, Icon, active }) {
       <span className="grid h-8 w-8 place-items-center">
         <Icon className="h-4 w-4" strokeWidth={active ? 2.15 : 1.75} />
       </span>
-      <span>{label}</span>
+      <span className="truncate max-w-full px-1">{label}</span>
     </Link>
   );
 }

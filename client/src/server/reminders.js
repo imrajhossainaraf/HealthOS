@@ -4,6 +4,7 @@ import "server-only";
 //   (~1 message per scheduled dose, zero polling waste, works even when PWA/browser is closed).
 // - Local dev / test: falls back to tracked local setTimeout timers + checkDueRemindersForUser safety net.
 import { Client as QStashClient } from "@upstash/qstash";
+import { mongoMemberFilter, normalizeMemberId } from "../lib/memberScope.js";
 import { getConfig } from "./config.js";
 import { getCollections, toObjectId } from "./db.js";
 import { createNotification } from "./notifications.js";
@@ -270,15 +271,20 @@ export async function syncMedicineReminders(
   const desired = new Map();
   const rxList = Array.isArray(prescriptions) ? prescriptions : [];
   for (const rx of rxList) {
+    const memberId = normalizeMemberId(rx?.memberId);
+    const memberName = String(rx?.memberName || "").trim();
     const meds = Array.isArray(rx?.medicines) ? rx.medicines : [];
     for (const m of meds) {
       if (!m?.name) continue;
       if (m.reminderEnabled === false) continue;
       const times = extractMedicineTimes(m);
       if (times.length === 0) continue;
-      const medicineKey = `${rx.id || rx.title || "rx"}:${m.id || m.name}:${m.when || ""}`;
+      const baseKey = `${rx.id || rx.title || "rx"}:${m.id || m.name}:${m.when || ""}`;
+      const medicineKey = memberId === "self" ? baseKey : `${memberId}:${baseKey}`;
       desired.set(medicineKey, {
         userId: uid,
+        memberId,
+        memberName,
         medicineKey,
         prescriptionId: rx.id || "",
         rxTitle: rx.title || "Prescription",
@@ -443,10 +449,12 @@ export async function fireMedicineReminder(
   };
 
   // Skip if user already logged this dose as taken today.
+  const docMemberId = normalizeMemberId(doc.memberId);
   const alreadyTaken = await doseLogs.findOne({
     userId: doc.userId,
     dateKey,
     medicineKey: doc.medicineKey,
+    ...(docMemberId === "self" ? mongoMemberFilter("self") : { memberId: docMemberId }),
     taken: true,
   });
   if (alreadyTaken) {
@@ -463,10 +471,15 @@ export async function fireMedicineReminder(
     return { fired: false, reason: "already_sent" };
   }
 
-  const title = `💊 Medicine Reminder: ${doc.medicineName}`;
+  const memberPrefix =
+    docMemberId !== "self" && doc.memberName ? `${doc.memberName} · ` : "";
+  const title = `💊 ${memberPrefix}Medicine Reminder: ${doc.medicineName}`;
   const detailParts = [doc.dose, doc.meal, `Scheduled ${activeSlot}`].filter(Boolean);
   const body = detailParts.join(" · ");
-  const url = `/dashboard?take=${encodeURIComponent(doc.medicineKey)}`;
+  const url =
+    docMemberId !== "self"
+      ? `/family/${encodeURIComponent(docMemberId)}?tab=medications&take=${encodeURIComponent(doc.medicineKey)}`
+      : `/dashboard?take=${encodeURIComponent(doc.medicineKey)}`;
 
   await Promise.all([
     createNotification(doc.userId, {
@@ -476,6 +489,7 @@ export async function fireMedicineReminder(
       url,
       urgent: false,
       meta: {
+        memberId: docMemberId,
         medicineKey: doc.medicineKey,
         medicineName: doc.medicineName,
         dose: doc.dose || "",

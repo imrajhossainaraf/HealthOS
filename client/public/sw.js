@@ -2,12 +2,37 @@
    when the site or installed PWA is closed. The browser's push service wakes
    this worker on every incoming push message. */
 
-self.addEventListener("install", () => {
-  self.skipWaiting();
+const OFFLINE_CACHE = "healthore-offline-v2";
+const PRECACHE_URLS = ["/first-aid"];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches
+      .open(OFFLINE_CACHE)
+      .then((cache) => cache.addAll(PRECACHE_URLS).catch(() => {}))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
+});
+
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET" || req.mode !== "navigate") return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin || url.pathname !== "/first-aid") return;
+
+  event.respondWith(
+    fetch(req)
+      .then((res) => {
+        const clone = res.clone();
+        caches.open(OFFLINE_CACHE).then((c) => c.put(req, clone)).catch(() => {});
+        return res;
+      })
+      .catch(() => caches.match(req))
+  );
 });
 
 self.addEventListener("push", (event) => {

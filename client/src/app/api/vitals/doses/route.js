@@ -1,3 +1,4 @@
+import { mongoMemberFilter, normalizeMemberId } from "@/lib/memberScope.js";
 import { requireAuth } from "@/server/auth.js";
 import { getCollections } from "@/server/db.js";
 import { json, parseBody, withHandler } from "@/server/http.js";
@@ -11,6 +12,7 @@ export const GET = withHandler(async (request) => {
   if (!auth.ok) return auth.response;
 
   const rawDate = request.nextUrl.searchParams.get("date");
+  const memberIdParam = request.nextUrl.searchParams.get("memberId");
   const dateKey =
     typeof rawDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(rawDate)
       ? rawDate
@@ -18,7 +20,11 @@ export const GET = withHandler(async (request) => {
 
   const { doseLogs } = await getCollections();
   const rows = await doseLogs
-    .find({ userId: auth.user.id, dateKey })
+    .find({
+      userId: auth.user.id,
+      dateKey,
+      ...(memberIdParam ? mongoMemberFilter(memberIdParam) : {}),
+    })
     .sort({ updatedAt: -1 })
     .toArray();
 
@@ -26,6 +32,7 @@ export const GET = withHandler(async (request) => {
     dateKey,
     doses: rows.map((r) => ({
       id: r._id?.toString(),
+      memberId: normalizeMemberId(r.memberId),
       dateKey: r.dateKey,
       medicineKey: r.medicineKey,
       medicineName: r.medicineName,
@@ -45,13 +52,20 @@ export const POST = withHandler(async (request) => {
   if (!parsed.ok) return parsed.response;
 
   const { dateKey, medicineKey, medicineName, dose, taken } = parsed.data;
+  const memberId = normalizeMemberId(parsed.data.memberId);
   const now = new Date();
   const { doseLogs } = await getCollections();
   await doseLogs.updateOne(
-    { userId: auth.user.id, dateKey, medicineKey },
+    {
+      userId: auth.user.id,
+      dateKey,
+      medicineKey,
+      ...(memberId === "self" ? mongoMemberFilter("self") : { memberId }),
+    },
     {
       $set: {
         userId: auth.user.id,
+        memberId,
         dateKey,
         medicineKey,
         medicineName,
@@ -65,6 +79,7 @@ export const POST = withHandler(async (request) => {
 
   return json({
     dose: {
+      memberId,
       dateKey,
       medicineKey,
       medicineName,
