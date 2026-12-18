@@ -54,6 +54,7 @@ const EMPTY = {
 export default function FamilyPage() {
   const [profile] = useLocalState(KEYS.profile, {});
   const [family, setFamily, hydrated] = useLocalState(KEYS.family, []);
+  const [contacts] = useLocalState(KEYS.emergencyContacts, []);
   const [prescriptions] = useLocalState(KEYS.prescriptions, []);
   const [form, setForm] = useState(EMPTY);
   const [selectedId, setSelectedId] = useState(null);
@@ -595,11 +596,15 @@ export default function FamilyPage() {
                   name: selected.name,
                   bloodGroup: selected.bloodGroup,
                   dob: selected.dob,
+                  gender: selected.gender,
                   conditions: selected.conditions,
                   medications: selected.medications,
-                  allergies: [],
+                  allergies: splitList(selected.allergies || []),
+                  criticalWarnings: splitList(selected.criticalWarnings || []),
                 }}
-                contacts={[]}
+                contacts={contacts}
+                memberRelation={selected.relation || ""}
+                emergencyNotes={selected.emergencyNotes || ""}
               />
               <div className="app-panel p-4">
                 <dl className="divide-y divide-slate-200 dark:divide-[#263147]">

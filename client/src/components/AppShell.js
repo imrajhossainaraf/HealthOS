@@ -27,6 +27,7 @@ import {
   Stethoscope,
   HeartPulse,
   BriefcaseMedical,
+  QrCode,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { useBeaconContext } from "@/lib/beacon";
@@ -55,6 +56,7 @@ const ICON_MAP = {
   Sparkles,
   Stethoscope,
   HeartPulse,
+  QrCode,
 };
 
 const WORKSPACE_ICON = {
@@ -70,6 +72,7 @@ function isShellHidden(pathname, status) {
     pathname === "/login" ||
     pathname === "/privacy" ||
     pathname === "/terms" ||
+    pathname === "/offline-card" ||
     pathname.startsWith("/u/") ||
     pathname.startsWith("/p/") ||
     pathname.startsWith("/doctor/") ||

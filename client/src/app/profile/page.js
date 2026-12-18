@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
   Activity,
@@ -22,9 +23,9 @@ import {
   UsersRound,
   X,
 } from "lucide-react";
-import { KEYS, useLocalState, calcBMI } from "@/lib/storage";
+import { KEYS, useLocalState, calcBMI, writeStorage } from "@/lib/storage";
 import { useAuth } from "@/lib/auth";
-import { userApi } from "@/lib/api";
+import { userApi, vitalsApi } from "@/lib/api";
 import { normalizePhone } from "@/lib/phone";
 import { useToast } from "@/lib/toast";
 import HealthCard from "@/components/HealthCard";
@@ -93,6 +94,7 @@ export default function ProfilePage() {
   const [doctorAccess, setDoctorAccess] = useState(null);
   const [doctorPw, setDoctorPw] = useState("");
   const [savingDoctorPw, setSavingDoctorPw] = useState(false);
+  const [latestVitals, setLatestVitals] = useState([]);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -101,11 +103,23 @@ export default function ProfilePage() {
       userApi.cardMeta(),
       userApi.cardScans(),
       userApi.getDoctorAccess(),
-    ]).then(([mRes, sRes, dRes]) => {
+      vitalsApi.list({ memberId: "self", limit: 12 }),
+    ]).then(([mRes, sRes, dRes, vRes]) => {
       if (cancelled) return;
-      if (mRes.status === "fulfilled") setCardMeta(mRes.value);
+      if (mRes.status === "fulfilled") {
+        setCardMeta(mRes.value);
+        writeStorage(
+          "healthos:cardMetaCache",
+          {
+            publicCardToken: mRes.value?.publicCardToken || null,
+            cardPrivacy: mRes.value?.cardPrivacy || null,
+          },
+          { sync: false }
+        );
+      }
       if (sRes.status === "fulfilled") setCardScans(sRes.value.scans || []);
       if (dRes.status === "fulfilled") setDoctorAccess(dRes.value);
+      if (vRes.status === "fulfilled") setLatestVitals(vRes.value.vitals || []);
     });
     return () => {
       cancelled = true;
@@ -213,7 +227,18 @@ export default function ProfilePage() {
     setCardMeta((m) => ({ ...m, cardPrivacy: optimistic }));
     try {
       const res = await userApi.updateCardPrivacy({ [key]: nextVal });
-      setCardMeta((m) => ({ ...m, cardPrivacy: res.cardPrivacy }));
+      setCardMeta((m) => {
+        const next = { ...m, cardPrivacy: res.cardPrivacy };
+        writeStorage(
+          "healthos:cardMetaCache",
+          {
+            publicCardToken: next.publicCardToken || null,
+            cardPrivacy: next.cardPrivacy || null,
+          },
+          { sync: false }
+        );
+        return next;
+      });
     } catch {
       push({ variant: "emergency", title: "Save failed", body: "Could not update QR privacy." });
     }
@@ -224,6 +249,14 @@ export default function ProfilePage() {
     try {
       const res = await userApi.rotateTokens(target);
       setCardMeta(res);
+      writeStorage(
+        "healthos:cardMetaCache",
+        {
+          publicCardToken: res?.publicCardToken || null,
+          cardPrivacy: res?.cardPrivacy || null,
+        },
+        { sync: false }
+      );
       push({
         variant: "success",
         title: "Links rotated",
@@ -577,17 +610,28 @@ export default function ProfilePage() {
         {/* ---------------- HEALTH CARD & PRIVACY (5 cols) ---------------- */}
         <div className="min-w-0 space-y-5 lg:sticky lg:top-22 lg:col-span-5 lg:self-start">
           <div>
-            <div className="no-print mb-3 flex items-center justify-between">
+            <div className="no-print mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="flex items-center gap-2 font-landing-headline text-[16px] font-semibold tracking-[-0.02em] text-zinc-950 dark:text-white">
                 <IdCard className="h-4.5 w-4.5 text-blue-600 dark:text-blue-400" />
                 <span>Live Health Card Preview</span>
               </h2>
-              <StatusBadge tone="neutral">Printable</StatusBadge>
+              <div className="flex items-center gap-2">
+                <Link
+                  href="/scan"
+                  className="app-btn-secondary px-2.5 py-1 text-[11.5px]"
+                >
+                  <QrCode className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                  <span>Scan Offline</span>
+                </Link>
+                <StatusBadge tone="neutral">Printable</StatusBadge>
+              </div>
             </div>
             <HealthCard
               profile={profile}
               contacts={contacts}
               publicCardToken={cardMeta?.publicCardToken || null}
+              cardPrivacy={cardMeta?.cardPrivacy || null}
+              latestVitals={latestVitals}
             />
             <VaccineReminders items={profile.vaccinations} />
           </div>

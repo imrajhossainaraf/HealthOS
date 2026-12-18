@@ -83,6 +83,15 @@ export const WORKSPACES = [
         accent: "text-rose-600 dark:text-rose-400",
       },
       {
+        href: "/scan",
+        matchPrefixes: ["/scan"],
+        key: "nav.scanQr",
+        label: "Scan QR",
+        desc: "Scan Health Card QR offline or online",
+        iconName: "QrCode",
+        accent: "text-blue-600 dark:text-blue-400",
+      },
+      {
         href: "/emergency",
         matchPrefixes: ["/emergency"],
         key: "nav.emergency",

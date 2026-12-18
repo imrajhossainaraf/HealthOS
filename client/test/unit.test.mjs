@@ -22,6 +22,14 @@ const { normalizeMemberId, matchesMember, mongoMemberFilter } = await import(
 );
 const { FIRST_AID_PLAYBOOKS } = await import("../src/lib/firstAidPlaybooks.js");
 const { getWorkspaceForPath } = await import("../src/lib/workspaces.js");
+const {
+  buildOfflineSnapshot,
+  encodeOfflinePayload,
+  decodeOfflinePayload,
+  buildSmartQrPayload,
+  formatPlainTextEmergencyQr,
+  parseAnyQrPayload,
+} = await import("../src/lib/offlineQr.js");
 const { isValidPushSubscription } = await import("../src/server/push.js");
 const { computeNextFireDate, extractMedicineTimes } = await import("../src/server/reminders.js");
 const { googleMapsPinUrl, googleMapsDirectionsUrl, googleMapsEmbedUrl } = await import("../src/lib/maps.js");
@@ -323,4 +331,219 @@ test("unit: offline first-aid playbooks have complete EN & Bangla clinical conte
     }
   }
   assert.equal(FIRST_AID_PLAYBOOKS.find((p) => p.id === "cpr")?.hasCprMetronome, true);
+});
+
+test("unit: Smart Hybrid QR encodes/decodes round-trip for self and family cards", () => {
+  const selfSnapshot = buildOfflineSnapshot({
+    profile: {
+      name: "Amina Rahman",
+      dob: "1992-05-14",
+      gender: "Female",
+      bloodGroup: "O+",
+      phone: "+8801711223344",
+      area: "Dhanmondi, Dhaka",
+      criticalWarnings: ["Pacemaker implanted"],
+      allergies: ["Penicillin", "Sulfa"],
+      conditions: ["Asthma"],
+      medications: ["Salbutamol inhaler"],
+      guardianName: "Karim Rahman",
+      guardianPhone: "+8801811223344",
+    },
+    contacts: [{ name: "Tariq", relation: "Spouse", phone: "+8801911223344" }],
+    latestVitals: [
+      { type: "bp", systolic: 118, diastolic: 76, unit: "mmHg", risk: "normal", recordedAt: "2026-12-10T10:00:00Z" },
+      { type: "spo2", value: 98, unit: "%", risk: "normal", recordedAt: "2026-12-10T10:00:00Z" },
+    ],
+  });
+
+  const selfQr = buildSmartQrPayload({
+    origin: "https://healthore.app",
+    publicCardToken: "tok_live_abc123xyz",
+    snapshot: selfSnapshot,
+    mode: "hybrid",
+  });
+  assert.ok(selfQr.text.startsWith("https://healthore.app/u/tok_live_abc123xyz#h="));
+  assert.equal(selfQr.hasLiveToken, true);
+
+  const parsedSelf = parseAnyQrPayload(selfQr.text);
+  assert.equal(parsedSelf.ok, true);
+  assert.equal(parsedSelf.kind, "hybrid");
+  assert.equal(parsedSelf.token, "tok_live_abc123xyz");
+  assert.equal(parsedSelf.snapshot.n, "Amina Rahman");
+  assert.equal(parsedSelf.snapshot.b, "O+");
+  assert.deepEqual(parsedSelf.snapshot.w, ["Pacemaker implanted"]);
+  assert.deepEqual(parsedSelf.snapshot.al, ["Penicillin", "Sulfa"]);
+  assert.equal(parsedSelf.snapshot.gd?.p, "+8801811223344");
+  assert.equal(parsedSelf.snapshot.ic?.[0]?.p, "+8801911223344");
+
+  const familySnapshot = buildOfflineSnapshot({
+    profile: { name: "Nusrat", bloodGroup: "B+", allergies: ["Peanuts"] },
+    contacts: [{ name: "Amina", relation: "Mother", phone: "+8801711223344" }],
+    memberRelation: "Child",
+    emergencyNotes: "Needs pediatric inhaler",
+  });
+  const familyQr = buildSmartQrPayload({
+    origin: "https://healthore.app",
+    publicCardToken: null,
+    snapshot: familySnapshot,
+    mode: "hybrid",
+  });
+  assert.ok(familyQr.text.startsWith("https://healthore.app/u/offline#h="));
+  assert.equal(familyQr.hasLiveToken, false);
+
+  const parsedFamily = parseAnyQrPayload(familyQr.text);
+  assert.equal(parsedFamily.ok, true);
+  assert.equal(parsedFamily.token, null);
+  assert.equal(parsedFamily.snapshot.rel, "Child");
+  assert.equal(parsedFamily.snapshot.nt, "Needs pediatric inhaler");
+});
+
+test("unit: Offline QR strictly enforces vault secrets exclusion and cardPrivacy toggles", () => {
+  const secretSnapshot = buildOfflineSnapshot({
+    profile: {
+      name: "Secret Holder",
+      dob: "1988-03-21",
+      nid: "SECRET_NID_99887766",
+      guardianNid: "SECRET_GNID_55443322",
+      address: "SECRET_HOUSE_42_ROAD_9",
+      photoDataUrl: "data:image/jpeg;base64,SECRETPHOTO",
+      bloodGroup: "AB-",
+      allergies: ["Latex"],
+      medications: ["PrivateMed"],
+    },
+    contacts: [{ name: "Hidden Contact", relation: "Brother", phone: "+8801555000111", email: "hidden@example.com" }],
+    cardPrivacy: {
+      enabled: true,
+      showName: false,
+      showMedications: false,
+      showContacts: false,
+    },
+  });
+
+  const { encoded } = encodeOfflinePayload(secretSnapshot);
+  const decoded = decodeOfflinePayload(encoded);
+  assert.ok(decoded);
+  assert.equal(decoded.n, "HealthORE Member");
+  assert.equal(decoded.b, "AB-");
+  assert.deepEqual(decoded.al, ["Latex"]);
+  assert.equal(decoded.m, undefined);
+  assert.equal(decoded.ic, undefined);
+
+  const rawDump = JSON.stringify(decoded);
+  assert.equal(rawDump.includes("SECRET_NID_99887766"), false);
+  assert.equal(rawDump.includes("SECRET_GNID_55443322"), false);
+  assert.equal(rawDump.includes("SECRET_HOUSE_42_ROAD_9"), false);
+  assert.equal(rawDump.includes("SECRETPHOTO"), false);
+  assert.equal(rawDump.includes("1988-03-21"), false);
+  assert.equal(rawDump.includes("hidden@example.com"), false);
+  assert.equal(rawDump.includes("PrivateMed"), false);
+
+  const disabledSnapshot = buildOfflineSnapshot({
+    profile: { name: "Disabled User", bloodGroup: "A+" },
+    cardPrivacy: { enabled: false },
+  });
+  assert.equal(disabledSnapshot.disabled, 1);
+  assert.equal(disabledSnapshot.b, undefined);
+
+  const disabledQr = buildSmartQrPayload({
+    origin: "https://healthore.app",
+    publicCardToken: "tok_disabled_123",
+    snapshot: disabledSnapshot,
+  });
+  assert.equal(disabledQr.text, "https://healthore.app/u/tok_disabled_123");
+  assert.equal(disabledQr.text.includes("#h="), false);
+});
+
+test("unit: Offline QR triage budget trimming preserves life-safety fields", () => {
+  const oversized = buildOfflineSnapshot({
+    profile: {
+      name: "Tariqul Islam Chowdhury",
+      bloodGroup: "O-",
+      area: "Mirpur 10, Dhaka North Metropolitan",
+      criticalWarnings: ["Anaphylaxis risk — carries EpiPen", "Insulin dependent", "Pacemaker"],
+      allergies: ["Penicillin", "Aspirin", "Sulfonamides", "Shellfish", "Contrast Dye", "Ibuprofen"],
+      conditions: [
+        "Type 1 Diabetes Mellitus with Hypoglycemia",
+        "Severe Persistent Bronchial Asthma",
+        "Stage 2 Essential Hypertension",
+        "Chronic Kidney Disease Stage 3",
+        "Coronary Artery Disease Post Stent",
+        "Atrial Fibrillation Paroxysmal",
+      ],
+      medications: [
+        "Insulin Glargine 24 units bedtime",
+        "Aspirin 75mg once daily morning",
+        "Clopidogrel 75mg once daily",
+        "Atorvastatin 40mg night",
+        "Salbutamol HFA Inhaler PRN",
+        "Losartan Potassium 50mg morning",
+      ],
+      guardianName: "Farhana Chowdhury",
+      guardianPhone: "+8801711998877",
+    },
+    contacts: [
+      { name: "Primary ICE", relation: "Spouse", phone: "+8801811998877" },
+      { name: "Secondary ICE", relation: "Brother", phone: "+8801911998877" },
+      { name: "Third ICE", relation: "Uncle", phone: "+8801611998877" },
+    ],
+    latestVitals: [
+      { type: "bp", systolic: 145, diastolic: 92, unit: "mmHg", risk: "elevated" },
+      { type: "sugar", value: 11.4, unit: "mmol/L", risk: "high" },
+      { type: "spo2", value: 96, unit: "%", risk: "normal" },
+      { type: "hr", value: 88, unit: "bpm", risk: "normal" },
+    ],
+    emergencyNotes: "Do not give beta blockers or NSAIDs under any emergency scenario; contact spouse first.",
+  });
+
+  const result = encodeOfflinePayload(oversized, { maxEncodedChars: 360 });
+  assert.ok(result.byteLength <= 360, `Expected <= 360 chars, got ${result.byteLength}`);
+  assert.equal(result.truncated, true);
+  assert.equal(result.snapshot.tr, 1);
+
+  const decoded = decodeOfflinePayload(result.encoded);
+  assert.equal(decoded.b, "O-");
+  assert.equal(decoded.n, "Tariqul Islam Chowdhury");
+  assert.ok(decoded.w?.length >= 1);
+  assert.ok(decoded.al?.length >= 1);
+  assert.equal(decoded.ic?.[0]?.p, "+8801811998877");
+});
+
+test("unit: Plain-Text, Legacy QR, and Online-Only URL parsing", () => {
+  const snap = buildOfflineSnapshot({
+    profile: {
+      name: "Hasibul Hasan",
+      dob: "1990-01-01",
+      gender: "Male",
+      bloodGroup: "B-",
+      allergies: ["Sulfa"],
+      medications: ["Napa 500mg"],
+    },
+    contacts: [{ name: "Rana", relation: "Brother", phone: "+8801712345678" }],
+  });
+  const plainText = formatPlainTextEmergencyQr(snap);
+  const parsedNew = parseAnyQrPayload(plainText);
+  assert.equal(parsedNew.ok, true);
+  assert.equal(parsedNew.kind, "plaintext");
+  assert.equal(parsedNew.snapshot.b, "B-");
+  assert.deepEqual(parsedNew.snapshot.al, ["Sulfa"]);
+  assert.equal(parsedNew.snapshot.ic?.[0]?.p, "+8801712345678");
+
+  const legacyText = [
+    "HealthORE Emergency Card",
+    "Name: Legacy Patient",
+    "Blood: A+",
+    "Allergies: Penicillin",
+    "ICE: Mom +8801700001111",
+  ].join("\n");
+  const parsedLegacy = parseAnyQrPayload(legacyText);
+  assert.equal(parsedLegacy.ok, true);
+  assert.equal(parsedLegacy.kind, "plaintext");
+  assert.equal(parsedLegacy.snapshot.n, "Legacy Patient");
+  assert.equal(parsedLegacy.snapshot.b, "A+");
+  assert.equal(parsedLegacy.snapshot.ic?.[0]?.p, "+8801700001111");
+
+  const onlineOnly = parseAnyQrPayload("https://healthore.app/u/old_token_without_hash");
+  assert.equal(onlineOnly.ok, false);
+  assert.equal(onlineOnly.kind, "online_only_url");
+  assert.equal(onlineOnly.token, "old_token_without_hash");
 });

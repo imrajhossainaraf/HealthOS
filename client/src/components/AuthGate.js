@@ -8,14 +8,20 @@ import { BrandWordmark } from "@/components/ui/WorkspacePrimitives";
 // Routes a signed-out visitor is allowed to see. Everything else requires auth.
 //  /          → landing page
 //  /login     → sign in / register / reset password
-//  /u/...     → public emergency card (scanned from QR)
-//  /p/...     → confirmation-gated panic link
-//  /emergency → emergency 999, nearby hospitals & offline first aid
+//  /u/...         → public emergency card (scanned from QR)
+//  /offline-card  → offline QR emergency card fallback
+//  /scan          → offline camera / photo Health Card QR scanner
+//  /first-aid     → offline emergency first-aid playbooks
+//  /p/...         → confirmation-gated panic link
+//  /emergency     → emergency 999, nearby hospitals & offline first aid
 function isPublicPath(pathname) {
   return (
     pathname === "/" ||
     pathname === "/login" ||
     pathname === "/emergency" ||
+    pathname === "/scan" ||
+    pathname === "/offline-card" ||
+    pathname === "/first-aid" ||
     pathname === "/privacy" ||
     pathname === "/terms" ||
     pathname.startsWith("/u/") ||

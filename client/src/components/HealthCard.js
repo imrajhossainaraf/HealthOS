@@ -1,17 +1,28 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
-import { BadgeCheck, Download, EyeOff, Printer } from "lucide-react";
+import Link from "next/link";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import { BadgeCheck, ChevronDown, Download, EyeOff, Printer, QrCode, WifiOff } from "lucide-react";
 import QRCode from "qrcode";
 import BrandLogo, { BRAND_LOGO_SRC } from "@/components/BrandLogo";
+import { buildOfflineSnapshot, buildSmartQrPayload } from "@/lib/offlineQr";
 import { SpecularTopLine, StatusBadge } from "@/components/ui/WorkspacePrimitives";
 
 /**
- * Printable emergency medical card. Pass `profile`, `contacts`, and
- * `publicCardToken` (when signed in) so the QR links to `/u/<publicCardToken>`
- * rather than exposing the user's database id.
+ * Printable emergency medical card. Pass `profile`, `contacts`,
+ * `publicCardToken`, `cardPrivacy`, `latestVitals`, `memberRelation`, and
+ * `emergencyNotes`. Encodes ONE unified Smart Hybrid QR (`<origin>/u/<token|offline>#h=...`)
+ * that opens the live portal when online and decodes embedded medical data offline.
  */
-export default function HealthCard({ profile = {}, contacts = [], publicCardToken = null }) {
+export default function HealthCard({
+  profile = {},
+  contacts = [],
+  publicCardToken = null,
+  cardPrivacy = null,
+  latestVitals = [],
+  memberRelation = "",
+  emergencyNotes = "",
+}) {
   const {
     name,
     photoDataUrl,
@@ -33,7 +44,7 @@ export default function HealthCard({ profile = {}, contacts = [], publicCardToke
   const criticalWarnings = Array.isArray(rawWarnings) ? rawWarnings : [];
   const conditions = Array.isArray(rawConditions) ? rawConditions : [];
   const medications = Array.isArray(rawMedications) ? rawMedications : [];
-  const safeContacts = Array.isArray(contacts) ? contacts : [];
+  const safeContacts = useMemo(() => (Array.isArray(contacts) ? contacts : []), [contacts]);
 
   const age = dob ? calcAge(dob) : null;
   const dobText = dob
@@ -41,25 +52,42 @@ export default function HealthCard({ profile = {}, contacts = [], publicCardToke
     : null;
   const hasGuardian = guardianName || guardianPhone || guardianNid;
 
+  const [qrMode, setQrMode] = useState("hybrid");
+  const [showInspect, setShowInspect] = useState(false);
+
   const origin = useSyncExternalStore(
     () => () => {},
     () => (typeof window !== "undefined" ? window.location.origin : ""),
     () => ""
   );
 
-  const publicUrl = publicCardToken && origin ? `${origin}/u/${publicCardToken}` : null;
-  const qrText =
-    publicUrl ||
-    [
-      `HealthORE Emergency Card`,
-      `Name: ${name || "—"}`,
-      `Blood: ${bloodGroup || "—"}`,
-      allergies.length ? `Allergies: ${allergies.slice(0, 4).join(", ")}` : null,
-      safeContacts[0] ? `ICE: ${safeContacts[0].name} ${safeContacts[0].phone}` : null,
-    ]
-      .filter(Boolean)
-      .join("\n")
-      .slice(0, 280);
+  const snapshot = useMemo(
+    () =>
+      buildOfflineSnapshot({
+        profile,
+        contacts: safeContacts,
+        cardPrivacy,
+        latestVitals,
+        memberRelation,
+        emergencyNotes,
+      }),
+    [profile, safeContacts, cardPrivacy, latestVitals, memberRelation, emergencyNotes]
+  );
+
+  const qrBundle = useMemo(
+    () =>
+      buildSmartQrPayload({
+        origin,
+        publicCardToken,
+        snapshot,
+        mode: qrMode,
+      }),
+    [origin, publicCardToken, snapshot, qrMode]
+  );
+
+  const qrText = qrBundle.text;
+  const densityLabel =
+    qrBundle.byteLength <= 420 ? "Optimal" : qrBundle.byteLength <= 620 ? "Good" : "Compact";
 
   const print = () => {
     if (typeof window !== "undefined") window.print();
@@ -115,16 +143,16 @@ export default function HealthCard({ profile = {}, contacts = [], publicCardToke
     // QR box on the right
     try {
       const qrCanvas = document.createElement("canvas");
-      await QRCode.toCanvas(qrCanvas, qrText, { width: 320, margin: 2 });
+      await QRCode.toCanvas(qrCanvas, qrText, { width: 360, margin: 2, errorCorrectionLevel: "M" });
       ctx.fillStyle = "#ffffff";
-      ctx.fillRect(660, 520, 340, 380);
+      ctx.fillRect(620, 500, 380, 420);
       ctx.strokeStyle = "#e2e8f0";
       ctx.lineWidth = 4;
-      ctx.strokeRect(660, 520, 340, 380);
-      ctx.drawImage(qrCanvas, 670, 530, 320, 320);
+      ctx.strokeRect(620, 500, 380, 420);
+      ctx.drawImage(qrCanvas, 630, 510, 360, 360);
       ctx.fillStyle = "#475569";
-      ctx.font = "bold 22px sans-serif";
-      ctx.fillText("SCAN FOR EMERGENCY INFO", 680, 882);
+      ctx.font = "bold 20px sans-serif";
+      ctx.fillText("SCAN ONLINE OR OFFLINE · EMERGENCY ID", 634, 902);
     } catch {
       // Ignore QR canvas fallback errors.
     }
@@ -226,7 +254,11 @@ export default function HealthCard({ profile = {}, contacts = [], publicCardToke
             </span>
           </div>
           <StatusBadge tone="blue" dot mono>
-            {publicUrl ? "QR Active" : "Offline QR"}
+            {qrMode === "plaintext"
+              ? "Offline Text QR"
+              : qrBundle.hasLiveToken
+              ? "Online + Offline QR"
+              : "Offline Hybrid QR"}
           </StatusBadge>
         </div>
 
@@ -263,11 +295,15 @@ export default function HealthCard({ profile = {}, contacts = [], publicCardToke
             </div>
 
             <div className="flex flex-col items-center gap-1">
-              <div className="rounded-xl border border-black/10 bg-white p-1 shadow-2xs dark:border-white/15">
-                <QrSvg text={qrText} size={54} />
+              <div className="rounded-xl border border-black/10 bg-white p-1.5 shadow-2xs dark:border-white/15">
+                <QrSvg text={qrText} size={76} />
               </div>
               <span className="app-mono text-[9px] leading-none text-zinc-500 dark:text-zinc-400">
-                {publicUrl ? "Scan info" : "Offline"}
+                {qrMode === "plaintext"
+                  ? "Offline Text"
+                  : qrBundle.hasLiveToken
+                  ? "Online + Offline"
+                  : "Offline Hybrid"}
               </span>
             </div>
           </div>
@@ -408,6 +444,75 @@ export default function HealthCard({ profile = {}, contacts = [], publicCardToke
           <Download className="h-4 w-4 shrink-0" />
           <span>Lock-Screen PNG</span>
         </button>
+      </div>
+
+      {/* Offline QR Controls & Payload Inspector (never printed) */}
+      <div className="no-print app-inset space-y-2.5 px-3.5 py-2.5 text-[12px]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="app-pill-tabs p-0.5">
+            <button
+              type="button"
+              data-active={qrMode === "hybrid"}
+              onClick={() => setQrMode("hybrid")}
+              className="app-pill-tab px-2.5 py-1 text-[11px]"
+            >
+              Smart Hybrid (1 QR)
+            </button>
+            <button
+              type="button"
+              data-active={qrMode === "plaintext"}
+              onClick={() => setQrMode("plaintext")}
+              className="app-pill-tab px-2.5 py-1 text-[11px]"
+            >
+              Plain-Text (Zero-App)
+            </button>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setShowInspect((v) => !v)}
+              className="inline-flex cursor-pointer items-center gap-1 font-medium text-zinc-600 hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-white"
+            >
+              <WifiOff className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+              <span>Inspect Offline QR</span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform ${showInspect ? "rotate-180" : ""}`}
+              />
+            </button>
+            <Link
+              href="/scan"
+              className="inline-flex items-center gap-1 font-semibold text-blue-600 hover:underline dark:text-blue-400"
+            >
+              <QrCode className="h-3.5 w-3.5" />
+              <span>Test Scanner</span>
+            </Link>
+          </div>
+        </div>
+
+        {showInspect && (
+          <div className="space-y-1.5 border-t border-black/[0.07] pt-2 text-[11.5px] text-zinc-600 dark:border-white/[0.08] dark:text-zinc-300">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="app-mono">
+                Payload: {qrBundle.byteLength} chars · Scan density:{" "}
+                <strong className="text-zinc-950 dark:text-white">{densityLabel}</strong>
+              </span>
+              <span className="font-medium text-blue-600 dark:text-blue-400">
+                NID, DOB &amp; Street Address excluded
+              </span>
+            </div>
+            {qrBundle.truncated && (
+              <p className="text-amber-700 dark:text-amber-300">
+                Lower-priority notes/lists were shortened so the QR stays fast to scan offline.
+              </p>
+            )}
+            <p className="leading-relaxed text-zinc-500 dark:text-zinc-400">
+              {qrMode === "hybrid"
+                ? "Online scans open the full live portal. Offline PWA cameras or /scan decode the #h= clinical snapshot directly."
+                : "Zero-app camera text format displays medical details directly in any phone camera without internet or apps."}
+            </p>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -51,6 +51,7 @@ const PRIVATE_NOINDEX_PATHS = [
   "/hospitals",
   "/invite/:path*",
   "/login",
+  "/offline-card",
   "/p/:path*",
   "/profile",
   "/summary/:path*",

@@ -34,7 +34,7 @@ import {
   Video,
   X,
 } from "lucide-react";
-import { KEYS, calcBMI, useLocalState } from "@/lib/storage";
+import { KEYS, calcBMI, readStorage, useLocalState, writeStorage } from "@/lib/storage";
 import { matchesMember, normalizeMemberId } from "@/lib/memberScope";
 import { useAuth } from "@/lib/auth";
 import { useActiveMember } from "@/lib/activeMember";
@@ -45,6 +45,7 @@ import {
   medicalDocApi,
   prescriptionApi,
   summaryApi,
+  userApi,
   vitalsApi,
 } from "@/lib/api";
 import HealthCard from "@/components/HealthCard";
@@ -227,6 +228,7 @@ function MemberWorkspace({ rawMemberId }) {
   const [loadingRemote, setLoadingRemote] = useState(true);
   const [summaryUrl, setSummaryUrl] = useState(null);
   const [sharingSummary, setSharingSummary] = useState(false);
+  const [cardMeta, setCardMeta] = useState(null);
 
   const loadRemote = async () => {
     if (!user?.id) {
@@ -259,12 +261,20 @@ function MemberWorkspace({ rawMemberId }) {
       });
       return;
     }
+    if (isSelf) {
+      queueMicrotask(() => {
+        if (cancelled) return;
+        const cached = readStorage("healthos:cardMetaCache", null);
+        if (cached) setCardMeta(cached);
+      });
+    }
     Promise.allSettled([
       vitalsApi.list({ limit: 80, memberId }),
       vitalsApi.listDoses(todayKey, memberId),
       medicalDocApi.list({ memberId }),
       appointmentApi.list({ role: "patient", memberId }),
-    ]).then(([vRes, dRes, docRes, apptRes]) => {
+      isSelf ? userApi.cardMeta() : Promise.resolve(null),
+    ]).then(([vRes, dRes, docRes, apptRes, mRes]) => {
       if (cancelled) return;
       if (vRes.status === "fulfilled") setVitals(vRes.value.vitals || []);
       if (dRes.status === "fulfilled") {
@@ -274,12 +284,23 @@ function MemberWorkspace({ rawMemberId }) {
       }
       if (docRes.status === "fulfilled") setDocs(docRes.value.documents || []);
       if (apptRes.status === "fulfilled") setAppointments(apptRes.value.appointments || []);
+      if (isSelf && mRes.status === "fulfilled" && mRes.value) {
+        setCardMeta(mRes.value);
+        writeStorage(
+          "healthos:cardMetaCache",
+          {
+            publicCardToken: mRes.value.publicCardToken || null,
+            cardPrivacy: mRes.value.cardPrivacy || null,
+          },
+          { sync: false }
+        );
+      }
       setLoadingRemote(false);
     });
     return () => {
       cancelled = true;
     };
-  }, [user?.id, memberId, todayKey]);
+  }, [user?.id, memberId, todayKey, isSelf]);
 
   const changeTab = (nextTab) => {
     setTab(nextTab);
@@ -528,6 +549,9 @@ function MemberWorkspace({ rawMemberId }) {
             memberData={memberData}
             isSelf={isSelf}
             contacts={contacts}
+            latestVitals={vitals}
+            publicCardToken={isSelf ? cardMeta?.publicCardToken || null : null}
+            cardPrivacy={isSelf ? cardMeta?.cardPrivacy || null : null}
             onSave={(patch) => {
               if (isSelf) {
                 setProfile((p) => ({ ...p, ...patch }));
@@ -619,7 +643,15 @@ function MemberWorkspace({ rawMemberId }) {
 
 /* ==================== TAB 1: OVERVIEW & HEALTH ID ==================== */
 
-function OverviewTab({ memberData, isSelf, contacts, onSave }) {
+function OverviewTab({
+  memberData,
+  isSelf,
+  contacts,
+  latestVitals = [],
+  publicCardToken = null,
+  cardPrivacy = null,
+  onSave,
+}) {
   const [form, setForm] = useState({
     name: memberData.name || "",
     relation: memberData.relation || "Parent",
@@ -815,9 +847,15 @@ function OverviewTab({ memberData, isSelf, contacts, onSave }) {
             medications: toList(form.medications),
             bloodGroup: form.bloodGroup,
             dob: form.dob,
+            phone: form.phone,
             name: form.name || memberData.name,
           }}
-          contacts={isSelf ? contacts : []}
+          contacts={contacts}
+          publicCardToken={publicCardToken}
+          cardPrivacy={cardPrivacy}
+          latestVitals={latestVitals}
+          memberRelation={isSelf ? "" : form.relation || memberData.relation || ""}
+          emergencyNotes={form.emergencyNotes || memberData.emergencyNotes || ""}
         />
       </div>
     </div>

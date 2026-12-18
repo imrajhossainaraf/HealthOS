@@ -15,16 +15,18 @@ import {
   Navigation,
   Phone,
   PhoneCall,
+  QrCode,
   Radio,
   ShieldCheck,
   Siren,
   Users,
 } from "lucide-react";
-import { KEYS, useLocalState, logEmergencyEvent } from "@/lib/storage";
+import { KEYS, useLocalState, logEmergencyEvent, readStorage, writeStorage } from "@/lib/storage";
 import { MAP_FALLBACK_CENTER, distanceKm } from "@/lib/geo";
 import { googleMapsDirectionsUrl, googleMapsPinUrl } from "@/lib/maps";
 import { useLocation } from "@/lib/location";
 import { useAuth } from "@/lib/auth";
+import { userApi, vitalsApi } from "@/lib/api";
 import { fetchNearbyPlaces, directionsUrl } from "@/lib/hospitals";
 import { useBeaconContext } from "@/lib/beacon";
 import { useToast } from "@/lib/toast";
@@ -204,6 +206,39 @@ export default function EmergencyPage() {
   } = useLocation();
   const [liveReach, setLiveReach] = useState(null);
   const [selectedSosId, setSelectedSosId] = useState(null);
+  const [cardMeta, setCardMeta] = useState(null);
+  const [latestVitals, setLatestVitals] = useState([]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      const cached = readStorage("healthos:cardMetaCache", null);
+      if (cached) setCardMeta(cached);
+    });
+    Promise.allSettled([
+      userApi.cardMeta(),
+      vitalsApi.list({ memberId: "self", limit: 8 }),
+    ]).then(([mRes, vRes]) => {
+      if (cancelled) return;
+      if (mRes.status === "fulfilled") {
+        setCardMeta(mRes.value);
+        writeStorage(
+          "healthos:cardMetaCache",
+          {
+            publicCardToken: mRes.value?.publicCardToken || null,
+            cardPrivacy: mRes.value?.cardPrivacy || null,
+          },
+          { sync: false }
+        );
+      }
+      if (vRes.status === "fulfilled") setLatestVitals(vRes.value.vitals || []);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
   const {
     connected,
     activate,
@@ -494,10 +529,16 @@ export default function EmergencyPage() {
         }
         description="Instant one-tap SOS with zero countdown: alerts Family & Care Circle first, then escalates to nearby community volunteers with live Google Maps tracking and essential medical info."
         actions={
-          <a href="tel:999" className="app-btn-danger px-4.5 py-2 text-[12.5px]">
-            <PhoneCall className="h-3.5 w-3.5" />
-            <span>Call 999 Dispatch</span>
-          </a>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href="/scan" className="app-btn-secondary px-3.5 py-2 text-[12.5px]">
+              <QrCode className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+              <span>Scan QR Offline</span>
+            </Link>
+            <a href="tel:999" className="app-btn-danger px-4.5 py-2 text-[12.5px]">
+              <PhoneCall className="h-3.5 w-3.5" />
+              <span>Call 999 Dispatch</span>
+            </a>
+          </div>
         }
       />
 
@@ -1005,10 +1046,25 @@ export default function EmergencyPage() {
       <div className="mt-7 grid grid-cols-1 gap-5 sm:mt-8 sm:gap-6 lg:grid-cols-2">
         {isAuthed && (
           <section className="min-w-0">
-            <h2 className="mb-3 font-landing-headline text-[17px] font-semibold tracking-[-0.02em] text-slate-950 sm:text-[18px] dark:text-white">
-              Emergency Profile
-            </h2>
-            <HealthCard profile={profile} contacts={contacts} />
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 className="font-landing-headline text-[17px] font-semibold tracking-[-0.02em] text-slate-950 sm:text-[18px] dark:text-white">
+                Emergency Profile
+              </h2>
+              <Link
+                href="/scan"
+                className="inline-flex items-center gap-1 text-[12.5px] font-medium text-blue-600 hover:underline dark:text-blue-400"
+              >
+                <QrCode className="h-3.5 w-3.5" />
+                <span>Scan QR Offline</span>
+              </Link>
+            </div>
+            <HealthCard
+              profile={profile}
+              contacts={contacts}
+              publicCardToken={cardMeta?.publicCardToken || null}
+              cardPrivacy={cardMeta?.cardPrivacy || null}
+              latestVitals={latestVitals}
+            />
             {(!profile?.bloodGroup || contacts.length === 0) && (
               <p className="mt-2.5 text-[12.5px] text-amber-700 dark:text-amber-300">
                 Complete your{" "}
