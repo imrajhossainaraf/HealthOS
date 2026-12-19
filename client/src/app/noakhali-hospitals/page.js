@@ -130,6 +130,7 @@ export default function NoakhaliHospitalsPage() {
   const [nowMs, setNowMs] = useState(0);
 
   const [selectedHospitalId, setSelectedHospitalId] = useState(NOAKHALI_HOSPITALS[0].id);
+  const [pinnedHospitalId, setPinnedHospitalId] = useState(null);
   const [history, setHistory] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(false);
 
@@ -297,10 +298,18 @@ export default function NoakhaliHospitalsPage() {
     });
   }, [filteredHospitals, selectedHospital, reportsById, effectiveNow, isBn]);
 
+  const mapCenterAndZoom = useMemo(() => {
+    if (zone === "sonaimuri") return { center: [23.028, 91.109], zoom: 13 };
+    if (zone === "maijdee") return { center: [22.871, 91.097], zoom: 14 };
+    if (zone === "chowmuhani") return { center: [22.946, 91.118], zoom: 14 };
+    return { center: NOAKHALI_CENTER, zoom: 11 };
+  }, [zone]);
+
   const mapFocus = useMemo(() => {
-    if (!selectedHospital) return null;
-    return { lat: selectedHospital.lat, lng: selectedHospital.lng };
-  }, [selectedHospital]);
+    if (!pinnedHospitalId) return null;
+    const h = NOAKHALI_HOSPITALS.find((item) => item.id === pinnedHospitalId);
+    return h ? [h.lat, h.lng] : null;
+  }, [pinnedHospitalId]);
 
   const handleCopyPhone = useCallback(
     async (phone) => {
@@ -564,7 +573,10 @@ export default function NoakhaliHospitalsPage() {
                 type="button"
                 aria-selected={zone === z.id}
                 data-active={zone === z.id}
-                onClick={() => setZone(z.id)}
+                onClick={() => {
+                  setZone(z.id);
+                  setPinnedHospitalId(null);
+                }}
                 className="app-pill-tab shrink-0"
               >
                 {isBn ? z.labelBn : z.labelEn}
@@ -861,14 +873,25 @@ export default function NoakhaliHospitalsPage() {
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() => setSelectedHospitalId(h.id)}
+                        onClick={() => {
+                          setSelectedHospitalId(h.id);
+                          setPinnedHospitalId(h.id);
+                        }}
                         className={`rounded-xl border px-2.5 py-1.5 text-[12px] font-medium transition ${
-                          isSelected
+                          pinnedHospitalId === h.id
+                            ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                            : isSelected
                             ? "border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-300"
                             : "border-black/[0.08] text-zinc-600 hover:bg-black/[0.04] dark:border-white/[0.1] dark:text-zinc-300"
                         }`}
                       >
-                        {isSelected ? (isBn ? "ম্যাপে পিন করা" : "Pinned") : isBn ? "ম্যাপে দেখুন" : "Pin"}
+                        {pinnedHospitalId === h.id
+                          ? isBn
+                            ? "ম্যাপে পিন করা"
+                            : "Pinned"
+                          : isBn
+                          ? "ম্যাপে দেখুন"
+                          : "Pin"}
                       </button>
                       <a
                         href={googleMapsDirectionsUrl(h.lat, h.lng)}
@@ -903,18 +926,32 @@ export default function NoakhaliHospitalsPage() {
                   ? "পিন ট্যাপ করে বিস্তারিত দেখুন"
                   : "Tap any hospital pin for details"
               }
+              action={
+                pinnedHospitalId ? (
+                  <button
+                    type="button"
+                    onClick={() => setPinnedHospitalId(null)}
+                    className="app-btn-secondary px-2.5 py-1 text-[11px]"
+                  >
+                    {isBn ? "সব পিন দেখুন" : "Reset Map"}
+                  </button>
+                ) : null
+              }
             />
 
-            <div className="overflow-hidden rounded-2xl border border-black/[0.08] dark:border-white/[0.08]">
+            <div className="h-[340px] overflow-hidden rounded-2xl border border-black/[0.08] sm:h-[380px] dark:border-white/[0.08]">
               <MapView
-                center={NOAKHALI_CENTER}
-                zoom={11}
+                center={mapCenterAndZoom.center}
+                zoom={mapCenterAndZoom.zoom}
                 you={coords ? { lat: coords.lat, lng: coords.lng } : null}
                 focus={mapFocus}
                 markers={mapMarkers}
-                height={360}
+                height="100%"
                 onSelectMarker={(m) => {
-                  if (m?.id) setSelectedHospitalId(m.id);
+                  if (m?.id) {
+                    setSelectedHospitalId(m.id);
+                    setPinnedHospitalId(m.id);
+                  }
                 }}
               />
             </div>

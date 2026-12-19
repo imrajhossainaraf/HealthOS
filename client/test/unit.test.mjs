@@ -44,6 +44,7 @@ const {
   filterNoakhaliHospitals,
 } = await import("../src/lib/noakhaliHospitals.js");
 const { hospitalBedReportSchema } = await import("../src/server/validation.js");
+const { normalizeLatLng } = await import("../src/lib/geo.js");
 const {
   buildOfflineSnapshot,
   encodeOfflinePayload,
@@ -868,6 +869,18 @@ test("hospitalBedReportSchema accepts verified hospital updates and rejects inva
     status: "available",
   });
   assert.equal(badId.success, false);
+});
+
+test("normalizeLatLng accepts [lat, lng] tuples and { lat, lng } objects safely", () => {
+  assert.deepEqual(normalizeLatLng([23.0039, 91.095]), [23.0039, 91.095]);
+  assert.deepEqual(normalizeLatLng({ lat: 22.8724, lng: 91.0973 }), [22.8724, 91.0973]);
+  assert.deepEqual(normalizeLatLng({ lat: "22.944", lng: "91.106" }), [22.944, 91.106]);
+  assert.equal(normalizeLatLng(null), null);
+  assert.equal(normalizeLatLng(undefined), null);
+  assert.equal(normalizeLatLng({ lat: "", lng: 91 }), null);
+  assert.equal(normalizeLatLng([95, 91]), null);
+  assert.equal(normalizeLatLng([23, 200]), null);
+  assert.equal(normalizeLatLng({ lat: NaN, lng: 91 }), null);
 });
 
 test("unit: responder tracking ETA calculator, status meta, and validation schemas", () => {

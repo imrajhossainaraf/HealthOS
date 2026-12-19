@@ -4,6 +4,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ExternalLink, MapPin, Navigation, Siren } from "lucide-react";
+import { MAP_FALLBACK_CENTER, normalizeLatLng } from "@/lib/geo";
 import { googleMapsDirectionsUrl, googleMapsPinUrl } from "@/lib/maps";
 
 const MARKER_COLORS = {
@@ -71,6 +72,40 @@ function getTileConfig(isDark) {
       };
 }
 
+const OSM_FALLBACK_TILE = {
+  url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  attribution: "&copy; OpenStreetMap contributors",
+};
+
+function attachResilientTileLayer(map, tileRef, isDark) {
+  if (tileRef.current) {
+    map.removeLayer(tileRef.current);
+    tileRef.current = null;
+  }
+  const tc = getTileConfig(isDark);
+  let errorCount = 0;
+  let switchedToFallback = false;
+
+  const layer = L.tileLayer(tc.url, {
+    attribution: tc.attribution,
+    maxZoom: 19,
+  });
+
+  layer.on("tileerror", () => {
+    errorCount += 1;
+    if (!switchedToFallback && errorCount >= 3 && tileRef.current === layer) {
+      switchedToFallback = true;
+      map.removeLayer(layer);
+      tileRef.current = L.tileLayer(OSM_FALLBACK_TILE.url, {
+        attribution: OSM_FALLBACK_TILE.attribution,
+        maxZoom: 19,
+      }).addTo(map);
+    }
+  });
+
+  tileRef.current = layer.addTo(map);
+}
+
 export default function LeafletMapView({
   center = [23.8103, 90.4125],
   zoom = 13,
@@ -80,7 +115,9 @@ export default function LeafletMapView({
   polylines = [],
   height = 360,
   onSelectMarker,
+  onMarkerClick,
 }) {
+  const handleSelectMarker = onSelectMarker || onMarkerClick;
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const tileRef = useRef(null);
@@ -112,37 +149,47 @@ export default function LeafletMapView({
   );
   const emergencyMarker = validMarkers.find((m) => m.color === "emergency") || null;
 
+  const focusTuple = normalizeLatLng(focus);
+  const youTuple = normalizeLatLng(you);
+  const centerTuple = normalizeLatLng(center);
   const target =
-    focus ||
+    focusTuple ||
     (emergencyMarker ? [emergencyMarker.lat, emergencyMarker.lng] : null) ||
-    (you ? [you.lat, you.lng] : center);
+    youTuple ||
+    centerTuple ||
+    MAP_FALLBACK_CENTER;
 
-  const lat = Number(target?.[0]);
-  const lng = Number(target?.[1]);
+  const [lat, lng] = target;
   const hasCoords = Number.isFinite(lat) && Number.isFinite(lng);
+  const hasFocus = focusTuple !== null;
 
-  // Initialize Leaflet map once
+  // Initialize Leaflet map once + keep viewport size synced
   useEffect(() => {
-    if (!containerRef.current || mapRef.current) return;
-    const initLat = Number.isFinite(lat) ? lat : 23.8103;
-    const initLng = Number.isFinite(lng) ? lng : 90.4125;
+    const el = containerRef.current;
+    if (!el || mapRef.current) return;
 
-    const map = L.map(containerRef.current, {
-      center: [initLat, initLng],
+    const map = L.map(el, {
+      center: [lat, lng],
       zoom,
       zoomControl: true,
     });
 
-    const tc = getTileConfig(document.documentElement.classList.contains("dark"));
-    tileRef.current = L.tileLayer(tc.url, {
-      attribution: tc.attribution,
-      maxZoom: 19,
-    }).addTo(map);
-
     layerGroupRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
 
+    const rafId = requestAnimationFrame(() => map.invalidateSize());
+    const timerId = window.setTimeout(() => map.invalidateSize(), 150);
+
+    let ro = null;
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(() => map.invalidateSize());
+      ro.observe(el);
+    }
+
     return () => {
+      cancelAnimationFrame(rafId);
+      window.clearTimeout(timerId);
+      if (ro) ro.disconnect();
       map.remove();
       mapRef.current = null;
       tileRef.current = null;
@@ -151,24 +198,19 @@ export default function LeafletMapView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Update tile layer on dark mode change
+  // Load/update tile layer on mount and dark mode change (with automatic OSM fallback)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    if (tileRef.current) map.removeLayer(tileRef.current);
-    const tc = getTileConfig(isDark);
-    tileRef.current = L.tileLayer(tc.url, {
-      attribution: tc.attribution,
-      maxZoom: 19,
-    }).addTo(map);
+    attachResilientTileLayer(map, tileRef, isDark);
   }, [isDark]);
 
   // Smooth pan/zoom when focus/center changes
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !hasCoords) return;
-    map.setView([lat, lng], focus ? Math.max(zoom, 15) : zoom, { animate: true });
-  }, [lat, lng, zoom, focus, hasCoords]);
+    map.setView([lat, lng], hasFocus ? Math.max(zoom, 15) : zoom, { animate: true });
+  }, [lat, lng, zoom, hasFocus, hasCoords]);
 
   // Render markers
   useEffect(() => {
@@ -221,12 +263,12 @@ export default function LeafletMapView({
         zIndexOffset: iconKey === "emergency" ? 900 : iconKey === "responder" ? 800 : 100,
       }).bindPopup(popupHtml);
 
-      if (onSelectMarker) {
-        marker.on("click", () => onSelectMarker(m));
+      if (handleSelectMarker) {
+        marker.on("click", () => handleSelectMarker(m));
       }
       group.addLayer(marker);
     }
-  }, [you, validMarkers, polylines, onSelectMarker]);
+  }, [you, validMarkers, polylines, handleSelectMarker]);
 
   const openUrl = hasCoords ? googleMapsPinUrl(lat, lng) : null;
   const dirsUrl = hasCoords ? googleMapsDirectionsUrl(lat, lng) : null;

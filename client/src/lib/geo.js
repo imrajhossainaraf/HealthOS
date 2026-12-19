@@ -6,6 +6,32 @@
  */
 export const MAP_FALLBACK_CENTER = [23.8103, 90.4125];
 
+/**
+ * Normalizes either a `[lat, lng]` tuple or a `{ lat, lng }` object into a
+ * validated `[lat, lng]` numeric tuple, or `null` if invalid/out of range.
+ */
+export function normalizeLatLng(point) {
+  if (!point) return null;
+  let rawLat;
+  let rawLng;
+  if (Array.isArray(point)) {
+    rawLat = point[0];
+    rawLng = point[1];
+  } else if (typeof point === "object") {
+    rawLat = point.lat;
+    rawLng = point.lng;
+  } else {
+    return null;
+  }
+  if (rawLat === null || rawLat === undefined || rawLat === "") return null;
+  if (rawLng === null || rawLng === undefined || rawLng === "") return null;
+  const lat = Number(rawLat);
+  const lng = Number(rawLng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+  return [lat, lng];
+}
+
 /** Haversine distance in km between two [lat,lng] points. */
 export function distanceKm(a, b) {
   const toRad = (d) => (d * Math.PI) / 180;

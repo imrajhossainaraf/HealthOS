@@ -9,12 +9,15 @@ import {
   useMap,
 } from "@vis.gl/react-google-maps";
 import { useEffect, useState } from "react";
+import { MAP_FALLBACK_CENTER, normalizeLatLng } from "@/lib/geo";
 import { googleMapsPinUrl } from "@/lib/maps";
 
 const COLORS = {
   emergency: "#e11d48",
   primary: "#0d9488",
   responder: "#059669",
+  doctor: "#059669",
+  volunteer: "#0d9488",
   info: "#2563eb",
   warning: "#b45309",
   family: "#7c3aed",
@@ -96,7 +99,7 @@ function MapMarker({ m, index, onClick }) {
   const isEmergency = m.color === "emergency";
   const isResponder = m.color === "responder";
   const [open, setOpen] = useState(Boolean(m.defaultOpen));
-  const color = COLORS[m.color] || m.color || COLORS.info;
+  const color = COLORS[m.color] || COLORS.info;
   return (
     <>
       <AdvancedMarker
@@ -168,8 +171,15 @@ export default function GoogleMapView({
   height = 360,
   focus = null,
   onMarkerClick,
+  onSelectMarker,
 }) {
-  const target = focus || (you ? [you.lat, you.lng] : center);
+  const handleMarkerClick = onMarkerClick || onSelectMarker;
+  const target =
+    normalizeLatLng(focus) ||
+    normalizeLatLng(you) ||
+    normalizeLatLng(center) ||
+    MAP_FALLBACK_CENTER;
+  const youCoords = normalizeLatLng(you);
 
   return (
     <div style={{ height, width: "100%", borderRadius: 16, overflow: "hidden" }}>
@@ -183,21 +193,30 @@ export default function GoogleMapView({
           clickableIcons={false}
           style={{ width: "100%", height: "100%" }}
         >
-          <Recenter lat={target?.[0]} lng={target?.[1]} />
+          <Recenter lat={target[0]} lng={target[1]} />
 
-          {you && (
-            <AdvancedMarker position={{ lat: you.lat, lng: you.lng }}>
+          {youCoords && (
+            <AdvancedMarker position={{ lat: youCoords[0], lng: youCoords[1] }}>
               <Pin background={COLORS.primary} borderColor="#fff" glyphColor="#fff" />
             </AdvancedMarker>
           )}
-          {you && radiusMeters > 0 && (
-            <RadiusCircle center={you} radius={radiusMeters} color={COLORS.emergency} />
+          {youCoords && radiusMeters > 0 && (
+            <RadiusCircle
+              center={{ lat: youCoords[0], lng: youCoords[1] }}
+              radius={radiusMeters}
+              color={COLORS.emergency}
+            />
           )}
 
           {polylines.length > 0 && <MapPolylines polylines={polylines} />}
 
           {markers.map((m, i) => (
-            <MapMarker key={m.id || `${m.lat}-${m.lng}-${i}`} m={m} index={i} onClick={onMarkerClick} />
+            <MapMarker
+              key={m.id || `${m.lat}-${m.lng}-${i}`}
+              m={m}
+              index={i}
+              onClick={handleMarkerClick}
+            />
           ))}
         </Map>
       </APIProvider>
