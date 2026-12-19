@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -45,16 +46,25 @@ const SOS_LOC_MIN_INTERVAL_MS = 8_000;
 const SOS_LOC_MIN_DISTANCE_KM = 0.015; // 15 meters
 const REMINDER_POLL_MS = 60_000;
 
-function withResponder(alert, responder) {
+function upsertResponder(alert, responder) {
   if (!alert || !responder) return alert;
   const existing = Array.isArray(alert.responders) ? alert.responders : [];
-  if (
-    responder.userId &&
-    existing.some((r) => r.userId && r.userId === responder.userId)
-  ) {
-    return alert;
+  if (!responder.userId) {
+    return { ...alert, responders: [...existing, responder] };
   }
-  return { ...alert, responders: [...existing, responder] };
+  const idx = existing.findIndex((r) => r.userId && r.userId === responder.userId);
+  if (idx === -1) {
+    return { ...alert, responders: [...existing, responder] };
+  }
+  const merged = { ...existing[idx], ...responder };
+  const next = [...existing];
+  next[idx] = merged;
+  return { ...alert, responders: next };
+}
+
+function patchResponderLocation(alert, payload) {
+  if (!alert || !payload?.id || !payload?.responder || alert.id !== payload.id) return alert;
+  return upsertResponder(alert, payload.responder);
 }
 
 function patchAlertLocation(alert, loc) {
@@ -84,6 +94,7 @@ export function BeaconProvider({ children }) {
   const coordsRef = useRef(gpsCoords);
   const activeAlertRef = useRef(null);
   const lastLocPushRef = useRef({ at: 0, lat: null, lng: null });
+  const lastResponderPushRef = useRef({ at: 0, lat: null, lng: null, key: "" });
 
   const [connected, setConnected] = useState(false);
   const [incomingAlert, setIncomingAlert] = useState(null);
@@ -301,17 +312,33 @@ export function BeaconProvider({ children }) {
     return alert.area ? `in ${alert.area}` : "in your network";
   }, []);
 
-  // Live GPS streaming whenever the signed-in user has an ongoing SOS alert.
+  // Live GPS streaming whenever the signed-in user has an ongoing SOS OR is actively responding.
   const myActiveAlertId = myActiveAlert?.status === "active" ? myActiveAlert.id : null;
+  const respondingAlertIds = useMemo(() => {
+    if (!user?.id) return [];
+    return recentAlerts
+      .filter(
+        (a) =>
+          a.status === "active" &&
+          a.userId !== user.id &&
+          Array.isArray(a.responders) &&
+          a.responders.some((r) => r.userId === user.id)
+      )
+      .map((a) => a.id);
+  }, [recentAlerts, user]);
+  const respondingAlertKey = respondingAlertIds.join(",");
+  const needsLiveGps = Boolean(myActiveAlertId || respondingAlertIds.length > 0);
+
   useEffect(() => {
-    if (!myActiveAlertId) {
+    if (!needsLiveGps) {
       stopLiveWatch();
       lastLocPushRef.current = { at: 0, lat: null, lng: null };
+      lastResponderPushRef.current = { at: 0, lat: null, lng: null, key: "" };
       return;
     }
     startLiveWatch();
     return () => stopLiveWatch();
-  }, [myActiveAlertId, startLiveWatch, stopLiveWatch]);
+  }, [needsLiveGps, startLiveWatch, stopLiveWatch]);
 
   useEffect(() => {
     if (!myActiveAlertId || !liveFix || typeof liveFix.lat !== "number") return;
@@ -342,6 +369,51 @@ export function BeaconProvider({ children }) {
       })
       .catch(() => {});
   }, [myActiveAlertId, liveFix]);
+
+  useEffect(() => {
+    if (!respondingAlertKey || !liveFix || typeof liveFix.lat !== "number") return;
+    const ids = respondingAlertKey.split(",").filter(Boolean);
+    if (!ids.length) return;
+    const now = Date.now();
+    const prev = lastResponderPushRef.current;
+    const elapsed = now - prev.at;
+    const movedKm =
+      prev.lat !== null && prev.lng !== null
+        ? distanceKm([prev.lat, prev.lng], [liveFix.lat, liveFix.lng])
+        : 999;
+    const keyChanged = prev.key !== respondingAlertKey;
+
+    if (!keyChanged && elapsed < SOS_LOC_MIN_INTERVAL_MS && movedKm < SOS_LOC_MIN_DISTANCE_KM) {
+      return;
+    }
+    lastResponderPushRef.current = {
+      at: now,
+      lat: liveFix.lat,
+      lng: liveFix.lng,
+      key: respondingAlertKey,
+    };
+
+    const telemetry = {
+      lat: liveFix.lat,
+      lng: liveFix.lng,
+      accuracy: liveFix.accuracy ?? null,
+      heading: liveFix.heading ?? null,
+      speed: liveFix.speed ?? null,
+    };
+
+    for (const alertId of ids) {
+      sosApi
+        .updateResponderLocation(alertId, telemetry)
+        .then((res) => {
+          if (res?.responder) {
+            const payload = { id: alertId, responder: res.responder };
+            setRecentAlerts((list) => list.map((a) => patchResponderLocation(a, payload)));
+            setIncomingAlert((cur) => patchResponderLocation(cur, payload));
+          }
+        })
+        .catch(() => {});
+    }
+  }, [respondingAlertKey, liveFix]);
 
   // Lightweight due-reminder safety check while the app is open (ensures localhost dev reminders
   // fire even when QStash public webhooks cannot reach localhost).
@@ -505,6 +577,13 @@ export function BeaconProvider({ children }) {
       setMyActiveAlert((cur) => patchAlertLocation(cur, loc));
     };
 
+    const handleResponderLocation = (payload) => {
+      if (!payload?.id || !payload?.responder) return;
+      setRecentAlerts((list) => list.map((a) => patchResponderLocation(a, payload)));
+      setIncomingAlert((cur) => patchResponderLocation(cur, payload));
+      setMyActiveAlert((cur) => patchResponderLocation(cur, payload));
+    };
+
     if (!PUSHER_KEY) {
       queueMicrotask(() => {
         if (!cancelled) setConnected(true);
@@ -573,16 +652,17 @@ export function BeaconProvider({ children }) {
         authedCh.bind("sos:active", handleSosMapSync);
         authedCh.bind("sos:alert", handleSosIncoming);
         authedCh.bind("sos:location", handleSosLocation);
+        authedCh.bind("sos:responder-location", handleResponderLocation);
         authedCh.bind("sos:responded", ({ id, responder } = {}) => {
           if (!id || !responder) return;
           setRecentAlerts((list) =>
-            list.map((a) => (a.id === id ? withResponder(a, responder) : a))
+            list.map((a) => (a.id === id ? upsertResponder(a, responder) : a))
           );
           setIncomingAlert((cur) =>
-            cur && cur.id === id ? withResponder(cur, responder) : cur
+            cur && cur.id === id ? upsertResponder(cur, responder) : cur
           );
           setMyActiveAlert((cur) =>
-            cur && cur.id === id ? withResponder(cur, responder) : cur
+            cur && cur.id === id ? upsertResponder(cur, responder) : cur
           );
         });
         authedCh.bind("sos:cancel", (payload) => handleSosCancelled(payload));
@@ -590,13 +670,14 @@ export function BeaconProvider({ children }) {
         // Priority 1 family alerts & direct updates on private user channel
         userCh.bind("sos:alert", handleSosIncoming);
         userCh.bind("sos:location", handleSosLocation);
+        userCh.bind("sos:responder-location", handleResponderLocation);
         userCh.bind("sos:responded", ({ id, responder } = {}) => {
           if (!id || !responder) return;
           setMyActiveAlert((cur) =>
-            cur && cur.id === id ? withResponder(cur, responder) : cur
+            cur && cur.id === id ? upsertResponder(cur, responder) : cur
           );
           setRecentAlerts((list) =>
-            list.map((a) => (a.id === id ? withResponder(a, responder) : a))
+            list.map((a) => (a.id === id ? upsertResponder(a, responder) : a))
           );
         });
         userCh.bind("sos:cancelled", (payload) =>
@@ -890,19 +971,39 @@ export function BeaconProvider({ children }) {
         return { ok: false };
       }
 
+      const here = coordsRef.current;
+      const initGeo =
+        here && typeof here.lat === "number" && typeof here.lng === "number"
+          ? { lat: here.lat, lng: here.lng, accuracy: here.accuracy ?? null }
+          : null;
       const me = {
         userId: user.id,
         name: user.name || "A responder",
         at: new Date().toISOString(),
+        status: "en_route",
+        ...(initGeo
+          ? {
+              lat: initGeo.lat,
+              lng: initGeo.lng,
+              accuracy: initGeo.accuracy,
+              locationUpdatedAt: new Date().toISOString(),
+            }
+          : {}),
       };
       setRecentAlerts((list) =>
-        list.map((a) => (a.id === id ? withResponder(a, me) : a))
+        list.map((a) => (a.id === id ? upsertResponder(a, me) : a))
       );
       setIncomingAlert((cur) =>
-        cur && cur.id === id ? withResponder(cur, me) : cur
+        cur && cur.id === id ? upsertResponder(cur, me) : cur
       );
       try {
-        return await sosApi.respond(id);
+        const res = await sosApi.respond(id, initGeo ? { ...initGeo, status: "en_route" } : undefined);
+        if (res?.responder) {
+          const payload = { id, responder: res.responder };
+          setRecentAlerts((list) => list.map((a) => patchResponderLocation(a, payload)));
+          setIncomingAlert((cur) => patchResponderLocation(cur, payload));
+        }
+        return res;
       } catch (err) {
         push({
           variant: "emergency",
@@ -923,11 +1024,54 @@ export function BeaconProvider({ children }) {
     [user, recentAlerts, incomingAlert, myActiveAlert?.id, push]
   );
 
+  const updateResponderStatus = useCallback(
+    async (id, nextStatus) => {
+      if (!id || !user?.id || !nextStatus) return { ok: false };
+      const here = coordsRef.current;
+      const payload = {
+        status: nextStatus,
+        ...(here && typeof here.lat === "number" && typeof here.lng === "number"
+          ? { lat: here.lat, lng: here.lng, accuracy: here.accuracy ?? null }
+          : {}),
+      };
+      const optimistic = {
+        id,
+        responder: {
+          userId: user.id,
+          name: user.name || "Responder",
+          status: nextStatus,
+          ...(typeof payload.lat === "number" ? { lat: payload.lat, lng: payload.lng } : {}),
+          locationUpdatedAt: new Date().toISOString(),
+        },
+      };
+      setRecentAlerts((list) => list.map((a) => patchResponderLocation(a, optimistic)));
+      setIncomingAlert((cur) => patchResponderLocation(cur, optimistic));
+      try {
+        const res = await sosApi.updateResponderLocation(id, payload);
+        if (res?.responder) {
+          const confirmed = { id, responder: res.responder };
+          setRecentAlerts((list) => list.map((a) => patchResponderLocation(a, confirmed)));
+          setIncomingAlert((cur) => patchResponderLocation(cur, confirmed));
+        }
+        return res;
+      } catch (err) {
+        push({
+          variant: "emergency",
+          title: "Status update failed",
+          body: err?.message || "Could not update responder status.",
+        });
+        return { ok: false, error: err?.message };
+      }
+    },
+    [user, push]
+  );
+
   const value = {
     connected,
     activate,
     cancel,
     respond,
+    updateResponderStatus,
     incomingAlert,
     myActiveAlert,
     clearAlert,

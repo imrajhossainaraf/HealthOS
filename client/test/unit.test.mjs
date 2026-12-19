@@ -9,7 +9,9 @@ process.env.OPENROUTER_API_KEY = "";
 
 const { normalizePhone } = await import("../src/server/phone.js");
 const { getUserEntitlements } = await import("../src/server/entitlements.js");
-const { checkClinicalSafety, scanPrescription } = await import("../src/server/ai.js");
+const { analyzeMediLens, checkClinicalSafety, recommendDoctorSpecialty, scanPrescription } = await import("../src/server/ai.js");
+const { evaluateSymptomTriage } = await import("../src/lib/symptomTriage.js");
+const { estimateResponderEta, getResponderStatusMeta } = await import("../src/lib/responderTracking.js");
 const {
   normalizeGooglePlacesResponse,
   mergeAndDedupePlaces,
@@ -48,9 +50,13 @@ const { googleMapsPinUrl, googleMapsDirectionsUrl, googleMapsEmbedUrl } = await 
 const {
   doctorPrescriptionSchema,
   doctorProfileSchema,
+  doctorRecommendSchema,
+  mediLensSchema,
   rxScanSchema,
   sosActivateSchema,
   sosLocationUpdateSchema,
+  sosRespondSchema,
+  sosResponderLocationSchema,
   volunteerPresenceSchema,
 } = await import("../src/server/validation.js");
 
@@ -854,4 +860,118 @@ test("hospitalBedReportSchema accepts verified hospital updates and rejects inva
     status: "available",
   });
   assert.equal(badId.success, false);
+});
+
+test("unit: responder tracking ETA calculator, status meta, and validation schemas", () => {
+  const arrived = estimateResponderEta([22.9765, 91.0972], [22.97652, 91.09722]);
+  assert.equal(arrived.etaLabel, "Arrived");
+  assert.equal(arrived.etaMinutes, 0);
+
+  const walking = estimateResponderEta([22.9765, 91.0972], [22.9795, 91.0972]);
+  assert.equal(walking.mode, "walking");
+  assert.ok(walking.etaMinutes >= 1);
+
+  const gpsSpeed = estimateResponderEta([22.9765, 91.0972], [22.9965, 91.0972], 10);
+  assert.equal(gpsSpeed.mode, "gps");
+  assert.ok(gpsSpeed.etaMinutes >= 1);
+
+  assert.equal(getResponderStatusMeta("arrived", "en").label, "Arrived");
+  assert.equal(getResponderStatusMeta("assisting", "bn").tone, "purple");
+  assert.equal(getResponderStatusMeta("unknown").status, "en_route");
+
+  assert.equal(sosRespondSchema.safeParse({}).success, true);
+  assert.equal(sosRespondSchema.safeParse({ lat: 22.97, lng: 91.09, status: "en_route" }).success, true);
+  assert.equal(sosResponderLocationSchema.safeParse({}).success, false);
+  assert.equal(sosResponderLocationSchema.safeParse({ status: "arrived" }).success, true);
+  assert.equal(sosResponderLocationSchema.safeParse({ lat: 22.97, lng: 91.09 }).success, true);
+});
+
+test("unit: mediLensSchema & analyzeMediLens offline safety cross-checking", async () => {
+  assert.equal(mediLensSchema.safeParse({ mode: "lab_report" }).success, false);
+  assert.equal(
+    mediLensSchema.safeParse({ mode: "medicine_strip", rawText: "Napa Extra 500mg" }).success,
+    true
+  );
+
+  const stripResult = await analyzeMediLens({
+    mode: "medicine_strip",
+    rawText: "Napa Extra 500mg 1+0+1 after meal\nClofenac 50mg 1+0+1 after meal\nWarfarin 5mg 0+0+1",
+    allergies: ["NSAID"],
+    conditions: ["Asthma"],
+  });
+  assert.equal(stripResult.source, "parser");
+  assert.ok(stripResult.medicines.length >= 2);
+  const warningTitles = stripResult.safety.warnings.map((w) => w.title).join(" | ");
+  assert.match(warningTitles, /NSAID|bleeding/i);
+
+  const labResult = await analyzeMediLens({
+    mode: "lab_report",
+    rawText: "CBC Report\nHemoglobin: 13.8 g/dL\nPlatelets: 62 K/uL",
+  });
+  assert.equal(labResult.detectedType, "lab_report");
+  assert.ok(labResult.labFindings.length >= 2);
+  assert.equal(getWorkspaceForPath("/medilens").id, "services");
+});
+
+test("unit: symptom triage engine maps EN/Bangla/Banglish symptoms and escalates red flags", async () => {
+  // Specialty routing across English, Bangla, and Banglish
+  assert.equal(
+    evaluateSymptomTriage({ symptoms: "skin rash and itching for 4 days", duration: "few_days" }).primarySpecialty,
+    "Dermatologist"
+  );
+  assert.equal(
+    evaluateSymptomTriage({ symptoms: "chokh lal hoye ache and eye pain" }).primarySpecialty,
+    "Ophthalmologist"
+  );
+  assert.equal(
+    evaluateSymptomTriage({ symptoms: "dat betha ar mari fula" }).primarySpecialty,
+    "Dentist"
+  );
+  assert.equal(
+    evaluateSymptomTriage({ symptoms: "pet betha ar gastric acidity" }).primarySpecialty,
+    "Gastroenterologist"
+  );
+  assert.equal(
+    evaluateSymptomTriage({ symptoms: "পিরিয়ডের সমস্যা" }).primarySpecialty,
+    "Gynecologist"
+  );
+  assert.equal(
+    evaluateSymptomTriage({ symptoms: "high blood sugar and insulin check" }).primarySpecialty,
+    "Diabetologist"
+  );
+  // Child age automatically routes general fever to Pediatrician
+  assert.equal(
+    evaluateSymptomTriage({ symptoms: "fever and cough", age: 6 }).primarySpecialty,
+    "Pediatrician"
+  );
+
+  // Red-flag emergency escalation
+  const cardiac = evaluateSymptomTriage({
+    symptoms: "crushing chest pain spreading to left arm with sweating",
+    severity: "severe",
+  });
+  assert.equal(cardiac.urgency, "emergency");
+  assert.equal(cardiac.primarySpecialty, "Cardiologist");
+  assert.ok(cardiac.redFlags.length >= 1);
+
+  const stroke = evaluateSymptomTriage({ symptoms: "মুখ বেঁকে গেছে and arm weakness" });
+  assert.equal(stroke.urgency, "emergency");
+  assert.equal(stroke.primarySpecialty, "Neurologist");
+
+  const snake = evaluateSymptomTriage({ symptoms: "sape kamor diyeche" });
+  assert.equal(snake.urgency, "emergency");
+
+  // Validation schema & workspace routing
+  assert.equal(doctorRecommendSchema.safeParse({}).success, false);
+  assert.equal(doctorRecommendSchema.safeParse({ selectedChips: ["skin"] }).success, true);
+  assert.equal(getWorkspaceForPath("/symptom-checker").id, "services");
+
+  // Offline fallback via recommendDoctorSpecialty (OPENROUTER_API_KEY="")
+  const offline = await recommendDoctorSpecialty({
+    symptoms: "crushing chest pain and sweating",
+    severity: "severe",
+  });
+  assert.equal(offline.source, "rules");
+  assert.equal(offline.urgency, "emergency");
+  assert.equal(offline.primarySpecialty, "Cardiologist");
 });

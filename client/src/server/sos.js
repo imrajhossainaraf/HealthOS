@@ -185,12 +185,22 @@ export function alertToClient(row) {
     createdAt: created,
     cancelledAt,
     locationUpdatedAt,
-    // Expose only userId, display name, and timestamp — never leak responder emails.
+    // Expose only userId, display name, live tracking telemetry, and timestamp — never leak responder emails.
     responders: Array.isArray(row.responders)
       ? row.responders.map((r) => ({
           userId: r.userId || null,
           name: r.name || "Responder",
           at: r.at instanceof Date ? r.at.toISOString() : r.at,
+          status: r.status || "en_route",
+          lat: typeof r.lat === "number" ? r.lat : null,
+          lng: typeof r.lng === "number" ? r.lng : null,
+          accuracy: typeof r.accuracy === "number" ? r.accuracy : null,
+          heading: typeof r.heading === "number" ? r.heading : null,
+          speed: typeof r.speed === "number" ? r.speed : null,
+          locationUpdatedAt:
+            r.locationUpdatedAt instanceof Date
+              ? r.locationUpdatedAt.toISOString()
+              : r.locationUpdatedAt || null,
         }))
       : [],
   };
@@ -812,6 +822,130 @@ export async function updateSosLocation(
   };
 
   return { ok: true, location: locPayload, broadcastWork };
+}
+
+/**
+ * Update an accepted responder's live GPS telemetry and/or arrival status on an active SOS
+ * and broadcast `sos:responder-location` to the caller, notified recipients, and Command Radar.
+ */
+export async function updateResponderLocation(
+  alertId,
+  responderUserId,
+  { lat, lng, accuracy = null, heading = null, speed = null, status }
+) {
+  const oid = toObjectId(alertId);
+  if (!oid) return { ok: false, status: 400, error: "Invalid alert id" };
+
+  const { alerts } = await getCollections();
+  const existing = await alerts.findOne({ _id: oid });
+  if (!existing) {
+    return { ok: false, status: 404, error: "SOS alert not found" };
+  }
+  if (existing.status !== "active") {
+    return {
+      ok: false,
+      status: 409,
+      error: "This SOS alert has been cancelled and tracking has stopped.",
+    };
+  }
+  const prevResponder = (existing.responders || []).find(
+    (r) => r?.userId === responderUserId
+  );
+  if (!prevResponder) {
+    return {
+      ok: false,
+      status: 403,
+      error: "Respond to this SOS alert before sharing live responder location.",
+    };
+  }
+
+  const now = new Date();
+  const hasCoords = typeof lat === "number" && typeof lng === "number";
+  const setFields = { updatedAt: now };
+  if (hasCoords) {
+    setFields["responders.$.lat"] = lat;
+    setFields["responders.$.lng"] = lng;
+    setFields["responders.$.accuracy"] = accuracy;
+    setFields["responders.$.heading"] = heading;
+    setFields["responders.$.speed"] = speed;
+    setFields["responders.$.locationUpdatedAt"] = now;
+  }
+  if (status) {
+    setFields["responders.$.status"] = status;
+  }
+
+  const updated = await alerts.findOneAndUpdate(
+    { _id: oid, status: "active", "responders.userId": responderUserId },
+    { $set: setFields },
+    { returnDocument: "after" }
+  );
+  const doc = updated?.value ?? updated;
+  if (!doc) {
+    return { ok: false, status: 409, error: "Active SOS responder record could not be updated" };
+  }
+
+  const fresh =
+    (doc.responders || []).find((r) => r?.userId === responderUserId) || prevResponder;
+  const responderPayload = {
+    id: alertId,
+    userId: fresh.userId,
+    name: fresh.name || "Responder",
+    at: fresh.at instanceof Date ? fresh.at.toISOString() : fresh.at,
+    status: fresh.status || "en_route",
+    lat: typeof fresh.lat === "number" ? fresh.lat : null,
+    lng: typeof fresh.lng === "number" ? fresh.lng : null,
+    accuracy: typeof fresh.accuracy === "number" ? fresh.accuracy : null,
+    heading: typeof fresh.heading === "number" ? fresh.heading : null,
+    speed: typeof fresh.speed === "number" ? fresh.speed : null,
+    locationUpdatedAt:
+      fresh.locationUpdatedAt instanceof Date
+        ? fresh.locationUpdatedAt.toISOString()
+        : fresh.locationUpdatedAt || now.toISOString(),
+  };
+
+  const targetIds = new Set();
+  if (doc.userId && doc.userId !== responderUserId) targetIds.add(String(doc.userId));
+  for (const uid of doc.notifiedUserIds || []) {
+    if (uid && uid !== responderUserId) targetIds.add(String(uid));
+  }
+  for (const r of doc.responders || []) {
+    if (r?.userId && r.userId !== responderUserId) targetIds.add(String(r.userId));
+  }
+
+  const justArrived =
+    status === "arrived" && prevResponder.status !== "arrived" && Boolean(doc.userId);
+  const detailsUrl = `/emergency/${alertId}`;
+
+  const broadcastWork = async () => {
+    await Promise.all([
+      hasCoords ? rememberUserLocation(responderUserId, lat, lng) : Promise.resolve(),
+      emitToAuthed("sos:responder-location", { id: alertId, responder: responderPayload }),
+      ...[...targetIds].map((uid) =>
+        emitToUser(uid, "sos:responder-location", { id: alertId, responder: responderPayload })
+      ),
+      ...(justArrived
+        ? [
+            createNotifications([doc.userId], {
+              category: "emergency",
+              title: "Responder Arrived",
+              body: `${responderPayload.name} has arrived at your emergency location.`,
+              url: detailsUrl,
+              urgent: true,
+              meta: { alertId, responderUserId, status: "arrived" },
+            }),
+            sendPushToUsers([doc.userId], {
+              title: "Responder Arrived",
+              body: `${responderPayload.name} has arrived at your location.`,
+              url: detailsUrl,
+              tag: `sos-arrived-${alertId}`,
+              urgent: true,
+            }).catch(() => {}),
+          ]
+        : []),
+    ]);
+  };
+
+  return { ok: true, responder: responderPayload, broadcastWork };
 }
 
 /** Check if an authenticated user is authorized to view a specific SOS alert. */

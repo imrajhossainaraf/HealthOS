@@ -187,6 +187,13 @@ export const aiApi = {
     apiFetch("/api/ai/check-safety", { method: "POST", body: { medicines, allergies, conditions } }),
   scanPrescription: ({ imageDataUrl, rawText }) =>
     apiFetch("/api/ai/scan-prescription", { method: "POST", body: { imageDataUrl, rawText } }),
+  mediLens: ({ mode, imageDataUrl, rawText, lang, allergies, conditions, currentMedicines }) =>
+    apiFetch("/api/ai/medilens", {
+      method: "POST",
+      body: { mode, imageDataUrl, rawText, lang, allergies, conditions, currentMedicines },
+    }),
+  recommendDoctor: (payload) =>
+    apiFetch("/api/ai/recommend-doctor", { method: "POST", body: payload }),
 };
 
 // Vitals & medication adherence checklist.
@@ -271,7 +278,16 @@ export const sosApi = {
       body: payload,
     }),
   cancel: (id) => apiFetch(`/api/alerts/sos/${encodeURIComponent(id)}`, { method: "DELETE" }),
-  respond: (id) => apiFetch(`/api/alerts/sos/${encodeURIComponent(id)}/respond`, { method: "POST" }),
+  respond: (id, payload) =>
+    apiFetch(`/api/alerts/sos/${encodeURIComponent(id)}/respond`, {
+      method: "POST",
+      ...(payload ? { body: payload } : {}),
+    }),
+  updateResponderLocation: (id, payload) =>
+    apiFetch(`/api/alerts/sos/${encodeURIComponent(id)}/responder-location`, {
+      method: "PATCH",
+      body: payload,
+    }),
 };
 
 // Unified Navbar Notification Center.

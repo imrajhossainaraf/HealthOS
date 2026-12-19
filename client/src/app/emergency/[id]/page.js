@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   CheckCircle2,
   Clock,
+  Crosshair,
   Droplet,
   ExternalLink,
   HeartPulse,
@@ -15,6 +16,7 @@ import {
   Navigation,
   Phone,
   PhoneCall,
+  Radio,
   ShieldAlert,
   Users,
   XCircle,
@@ -25,6 +27,11 @@ import { useBeaconContext } from "@/lib/beacon";
 import { useLocation } from "@/lib/location";
 import { useToast } from "@/lib/toast";
 import { googleMapsDirectionsUrl, googleMapsPinUrl } from "@/lib/maps";
+import {
+  RESPONDER_STATUS_META,
+  estimateResponderEta,
+  getResponderStatusMeta,
+} from "@/lib/responderTracking";
 import MapView from "@/components/MapView";
 import {
   PageHeader,
@@ -46,7 +53,7 @@ export default function SosDetailsPage() {
   const params = useParams();
   const id = typeof params?.id === "string" ? params.id : "";
   const { user, status: authStatus } = useAuth();
-  const { recentAlerts, myActiveAlert, respond, cancel } = useBeaconContext();
+  const { recentAlerts, myActiveAlert, respond, cancel, updateResponderStatus } = useBeaconContext();
   const { coords } = useLocation();
   const { push } = useToast();
 
@@ -54,6 +61,8 @@ export default function SosDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [statusBusy, setStatusBusy] = useState("");
+  const [focusCoords, setFocusCoords] = useState(null);
 
   const loadAlert = useCallback(async () => {
     if (!id || authStatus !== "authed") return;
@@ -137,6 +146,27 @@ export default function SosDetailsPage() {
     }
   };
 
+  const handleResponderStatus = async (nextStatus) => {
+    if (!current?.id || !iResponded || isCancelled) return;
+    setStatusBusy(nextStatus);
+    try {
+      const res = await updateResponderStatus(current.id, nextStatus);
+      if (res?.ok !== false) {
+        const meta = getResponderStatusMeta(nextStatus);
+        push({
+          variant: "success",
+          title: `Status: ${meta.label}`,
+          body: "The caller and Command Radar have been updated live.",
+        });
+      }
+    } finally {
+      setStatusBusy("");
+    }
+  };
+
+  const myResponderRecord =
+    (user?.id && responders.find((r) => r.userId && r.userId === user.id)) || null;
+
   const handleCancel = async () => {
     if (!isOwner || isCancelled || !current?.id) return;
     setBusy(true);
@@ -192,9 +222,12 @@ export default function SosDetailsPage() {
   const hasCoords = typeof current.lat === "number" && typeof current.lng === "number";
   const gMapsPin = googleMapsPinUrl(current.lat, current.lng);
   const gMapsDirs = googleMapsDirectionsUrl(current.lat, current.lng, current.area);
-  const markers = hasCoords
+  const victimCoords = hasCoords ? [current.lat, current.lng] : null;
+
+  const victimMarkers = hasCoords
     ? [
         {
+          id: `victim-${current.id}`,
           lat: current.lat,
           lng: current.lng,
           size: 13,
@@ -203,6 +236,41 @@ export default function SosDetailsPage() {
         },
       ]
     : [];
+
+  const responderMarkers = responders
+    .filter((r) => typeof r.lat === "number" && typeof r.lng === "number")
+    .map((r, i) => {
+      const meta = getResponderStatusMeta(r.status);
+      const eta = hasCoords ? estimateResponderEta(r, victimCoords, r.speed) : null;
+      return {
+        id: `resp-${r.userId || i}`,
+        lat: r.lat,
+        lng: r.lng,
+        size: 11,
+        color: "responder",
+        popup: `${r.name || "Responder"} · ${meta.label}${
+          eta ? ` (${eta.distanceLabel} · ${eta.etaLabel})` : ""
+        }`,
+      };
+    });
+
+  const polylines = hasCoords
+    ? responders
+        .filter((r) => typeof r.lat === "number" && typeof r.lng === "number")
+        .map((r, i) => ({
+          id: `route-${r.userId || i}`,
+          points: [
+            [r.lat, r.lng],
+            [current.lat, current.lng],
+          ],
+          color: r.status === "assisting" ? "#7c3aed" : "#059669",
+          dashed: !r.status || r.status === "en_route",
+          weight: r.status === "arrived" ? 4 : 3,
+        }))
+    : [];
+
+  const markers = [...victimMarkers, ...responderMarkers];
+  const trackingCount = responderMarkers.length;
 
   return (
     <div className="mx-auto max-w-[1180px] px-3.5 py-5 sm:px-6 sm:py-7">
@@ -281,6 +349,53 @@ export default function SosDetailsPage() {
         </div>
       )}
 
+      {iResponded && !isCancelled && (
+        <section className="app-panel-elevated relative mt-5 overflow-hidden border-emerald-500/30 p-4 sm:p-4.5">
+          <SpecularTopLine tone="blue" />
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusBadge tone="emerald" dot>
+                  Live Responder Telemetry Active
+                </StatusBadge>
+                {myResponderRecord?.locationUpdatedAt && (
+                  <span className="app-mono text-[11px] text-zinc-500 dark:text-zinc-400">
+                    GPS synced {new Date(myResponderRecord.locationUpdatedAt).toLocaleTimeString()}
+                  </span>
+                )}
+              </div>
+              <p className="mt-1 text-[12.5px] text-zinc-600 dark:text-zinc-400">
+                Your live GPS position is streaming to the caller and Command Radar. Update your arrival status below:
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {Object.entries(RESPONDER_STATUS_META).map(([key, meta]) => {
+                const active = (myResponderRecord?.status || "en_route") === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    disabled={Boolean(statusBusy)}
+                    onClick={() => handleResponderStatus(key)}
+                    className={`rounded-xl px-3.5 py-2 text-[12px] font-semibold transition ${
+                      active
+                        ? key === "arrived"
+                          ? "bg-emerald-600 text-white shadow-sm"
+                          : key === "assisting"
+                          ? "bg-violet-600 text-white shadow-sm"
+                          : "bg-blue-600 text-white shadow-sm"
+                        : "app-inset text-zinc-700 hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-white"
+                    }`}
+                  >
+                    {statusBusy === key ? "Saving…" : meta.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
+
       <div className="mt-6 grid grid-cols-1 gap-5 sm:gap-6 lg:grid-cols-12">
         {/* Left 7 Cols: Live Google Maps Location + Responders */}
         <div className="min-w-0 space-y-5 lg:col-span-7">
@@ -312,12 +427,33 @@ export default function SosDetailsPage() {
               <MapView
                 you={coords}
                 center={hasCoords ? [current.lat, current.lng] : undefined}
-                focus={hasCoords ? [current.lat, current.lng] : null}
+                focus={focusCoords || (hasCoords ? [current.lat, current.lng] : null)}
                 markers={markers}
-                zoom={16}
+                polylines={polylines}
+                zoom={15}
                 height="100%"
               />
             </div>
+
+            {hasCoords && trackingCount > 0 && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-zinc-500 dark:text-zinc-400">
+                <span className="inline-flex items-center gap-1.5">
+                  <Radio className="h-3.5 w-3.5 text-emerald-500" />
+                  <span>
+                    Tracking {trackingCount} moving responder{trackingCount === 1 ? "" : "s"} with live route lines
+                  </span>
+                </span>
+                {focusCoords && (
+                  <button
+                    type="button"
+                    onClick={() => setFocusCoords(null)}
+                    className="font-semibold text-blue-600 hover:underline dark:text-blue-400"
+                  >
+                    Refocus Caller Pin
+                  </button>
+                )}
+              </div>
+            )}
 
             <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
               {gMapsPin && (
@@ -372,20 +508,59 @@ export default function SosDetailsPage() {
                 No responders have accepted yet.
               </p>
             ) : (
-              <ul className="space-y-2">
-                {responders.map((r, i) => (
-                  <li
-                    key={`${r.userId || i}`}
-                    className="app-inset flex items-center justify-between gap-2 px-3.5 py-2.5 text-[13px]"
-                  >
-                    <span className="font-semibold text-zinc-950 dark:text-white">
-                      🚑 {r.name || "Responder"}
-                    </span>
-                    <span className="app-mono text-[11.5px] text-zinc-500 dark:text-zinc-400">
-                      {r.at ? new Date(r.at).toLocaleTimeString() : "Incoming"}
-                    </span>
-                  </li>
-                ))}
+              <ul className="space-y-2.5">
+                {responders.map((r, i) => {
+                  const meta = getResponderStatusMeta(r.status);
+                  const hasRespGps = typeof r.lat === "number" && typeof r.lng === "number";
+                  const eta =
+                    hasRespGps && hasCoords ? estimateResponderEta(r, victimCoords, r.speed) : null;
+                  return (
+                    <li
+                      key={`${r.userId || i}`}
+                      className="app-inset flex flex-col gap-2 px-3.5 py-3 text-[13px] sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-zinc-950 dark:text-white">
+                            🚑 {r.name || "Responder"}
+                          </span>
+                          <StatusBadge tone={meta.tone} dot={meta.status === "en_route"}>
+                            {meta.label}
+                          </StatusBadge>
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-center gap-3 text-[11.5px] text-zinc-500 dark:text-zinc-400">
+                          {eta ? (
+                            <span className="app-mono font-semibold text-emerald-700 dark:text-emerald-400">
+                              {eta.distanceLabel} · {eta.etaLabel}
+                            </span>
+                          ) : (
+                            <span>Awaiting live GPS fix…</span>
+                          )}
+                          {r.locationUpdatedAt && (
+                            <span className="app-mono">
+                              Synced {new Date(r.locationUpdatedAt).toLocaleTimeString()}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        {hasRespGps && (
+                          <button
+                            type="button"
+                            onClick={() => setFocusCoords([r.lat, r.lng])}
+                            className="app-btn-secondary px-2.5 py-1.5 text-[11.5px]"
+                          >
+                            <Crosshair className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                            <span>Track</span>
+                          </button>
+                        )}
+                        <span className="app-mono text-[11.5px] text-zinc-500 dark:text-zinc-400">
+                          {r.at ? new Date(r.at).toLocaleTimeString() : "Incoming"}
+                        </span>
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </section>

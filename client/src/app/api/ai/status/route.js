@@ -7,5 +7,10 @@ export const dynamic = "force-dynamic";
 
 export const GET = withHandler(async () => {
   const enabled = aiEnabled();
-  return json({ enabled, model: enabled ? getConfig().ai.model : null });
+  const aiCfg = getConfig().ai;
+  return json({
+    enabled,
+    model: enabled ? aiCfg.model : null,
+    visionModel: enabled ? aiCfg.visionModel : null,
+  });
 });

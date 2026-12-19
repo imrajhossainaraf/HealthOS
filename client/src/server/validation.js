@@ -160,6 +160,42 @@ export const rxScanSchema = z
     message: "Provide a prescription image or text to scan",
   });
 
+export const mediLensSchema = z
+  .object({
+    mode: z.enum(["auto", "medicine_strip", "prescription", "lab_report"]).default("auto"),
+    imageDataUrl: z
+      .string()
+      .max(3_800_000, "Image too large (max ~2.8MB compressed)")
+      .refine((v) => v.startsWith("data:image/"), { message: "Must be a data:image/* base64 URL" })
+      .optional(),
+    rawText: z.string().trim().max(8000).optional(),
+    lang: z.enum(["en", "bn"]).default("en"),
+    allergies: z.union([z.string().max(1000), z.array(z.string().max(120)).max(30)]).optional().default(""),
+    conditions: z.union([z.string().max(1000), z.array(z.string().max(120)).max(30)]).optional().default(""),
+    currentMedicines: z.array(z.string().trim().min(1).max(160)).max(40).optional().default([]),
+  })
+  .refine((d) => Boolean(d.imageDataUrl || (d.rawText && d.rawText.length >= 2)), {
+    message: "Capture a photo, upload an image, or enter text to analyze",
+  });
+
+export const doctorRecommendSchema = z
+  .object({
+    symptoms: z.string().trim().max(2000).optional().default(""),
+    selectedChips: z.array(z.string().trim().min(1).max(60)).max(12).optional().default([]),
+    duration: z.enum(["today", "few_days", "week_plus", "chronic"]).default("today"),
+    severity: z.enum(["mild", "moderate", "severe"]).default("moderate"),
+    age: z.number().int().min(0).max(120).nullable().optional(),
+    gender: z.string().trim().max(30).optional().default(""),
+    lang: z.enum(["en", "bn"]).default("en"),
+    conditions: z.union([z.string().max(1000), z.array(z.string().max(120)).max(30)]).optional().default(""),
+    allergies: z.union([z.string().max(1000), z.array(z.string().max(120)).max(30)]).optional().default(""),
+    lat: z.number().min(-90).max(90).nullable().optional(),
+    lng: z.number().min(-180).max(180).nullable().optional(),
+  })
+  .refine((d) => d.symptoms.length >= 2 || d.selectedChips.length > 0, {
+    message: "Describe what you are facing or pick at least one symptom",
+  });
+
 export const summaryCreateSchema = z.object({
   profile: z.record(z.string(), z.any()),
   prescriptions: z.array(z.any()).max(40).optional().default([]),
@@ -255,6 +291,33 @@ export const sosLocationUpdateSchema = z.object({
   heading: z.number().min(0).max(360).nullable().optional(),
   speed: z.number().min(0).max(500).nullable().optional(),
 });
+
+export const RESPONDER_STATUSES = ["en_route", "arrived", "assisting"];
+
+export const sosRespondSchema = z.object({
+  lat: z.number().min(-90).max(90).nullable().optional(),
+  lng: z.number().min(-180).max(180).nullable().optional(),
+  accuracy: z.number().min(0).max(50_000).nullable().optional(),
+  heading: z.number().min(0).max(360).nullable().optional(),
+  speed: z.number().min(0).max(500).nullable().optional(),
+  status: z.enum(["en_route", "arrived", "assisting"]).optional(),
+});
+
+export const sosResponderLocationSchema = z
+  .object({
+    lat: z.number().min(-90).max(90).optional(),
+    lng: z.number().min(-180).max(180).optional(),
+    accuracy: z.number().min(0).max(50_000).nullable().optional(),
+    heading: z.number().min(0).max(360).nullable().optional(),
+    speed: z.number().min(0).max(500).nullable().optional(),
+    status: z.enum(["en_route", "arrived", "assisting"]).optional(),
+  })
+  .refine(
+    (d) =>
+      (typeof d.lat === "number" && typeof d.lng === "number") ||
+      typeof d.status === "string",
+    { message: "Provide lat/lng coordinates or a responder status update" }
+  );
 
 export const medicalDocumentSchema = z.object({
   title: z.string().trim().min(1, "Enter document title").max(140),

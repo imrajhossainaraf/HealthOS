@@ -1,6 +1,8 @@
 import "server-only";
 // AI Health Copilot — talks to OpenRouter's OpenAI-compatible chat API, plus
-// offline-safe deterministic clinical medication safety checking & Rx parsing.
+// offline-safe deterministic clinical medication safety checking, Rx parsing & symptom triage.
+import { DOCTOR_SPECIALTIES } from "../lib/doctorSpecialties.js";
+import { URGENCY_META, evaluateSymptomTriage } from "../lib/symptomTriage.js";
 import { getConfig } from "./config.js";
 
 export const aiEnabled = () => getConfig().ai.enabled;
@@ -339,6 +341,91 @@ function parsePrescriptionTextFallback(rawText = "") {
   };
 }
 
+function extractJsonObject(raw = "") {
+  const cleaned = String(raw || "")
+    .replace(/^```json\s*/i, "")
+    .replace(/^```\s*/i, "")
+    .replace(/```$/i, "")
+    .trim();
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    const start = cleaned.indexOf("{");
+    const end = cleaned.lastIndexOf("}");
+    if (start !== -1 && end > start) {
+      return JSON.parse(cleaned.slice(start, end + 1));
+    }
+    throw new Error("Could not parse JSON from AI response");
+  }
+}
+
+const RETRYABLE_VISION_STATUSES = new Set([400, 404, 429, 500, 502, 503, 504]);
+
+async function callOpenRouterVision({
+  systemPrompt,
+  userContent,
+  temperature = 0.15,
+  maxTokens = 1200,
+  timeoutMs = 35_000,
+}) {
+  const { ai } = getConfig();
+  const candidates =
+    Array.isArray(ai.visionFallbackModels) && ai.visionFallbackModels.length > 0
+      ? ai.visionFallbackModels
+      : [ai.visionModel || "openrouter/free"];
+
+  let lastError = null;
+  for (const model of candidates) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+    let res;
+    try {
+      res = await fetch(`${ai.baseUrl}/chat/completions`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${ai.apiKey}`,
+          "Content-Type": "application/json",
+          "HTTP-Referer": ai.appUrl,
+          "X-Title": ai.appTitle,
+        },
+        body: JSON.stringify({
+          model,
+          temperature,
+          max_tokens: maxTokens,
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userContent },
+          ],
+        }),
+        signal: controller.signal,
+      });
+    } catch (err) {
+      lastError = err;
+      continue;
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    if (res.ok) {
+      const data = await res.json();
+      const content = data?.choices?.[0]?.message?.content?.trim() || "";
+      if (content) {
+        return { content, modelUsed: data?.model || model };
+      }
+      lastError = new Error(`OpenRouter (${model}) returned an empty response`);
+      continue;
+    }
+
+    const detail = await res.text().catch(() => "");
+    lastError = new Error(`OpenRouter ${res.status} (${model}): ${detail.slice(0, 260)}`);
+    if (!RETRYABLE_VISION_STATUSES.has(res.status)) {
+      throw lastError;
+    }
+  }
+
+  throw lastError || new Error("No available OpenRouter vision model responded");
+}
+
 export async function scanPrescription({ imageDataUrl, rawText }) {
   const { ai } = getConfig();
   if (!ai.enabled) {
@@ -365,52 +452,25 @@ export async function scanPrescription({ imageDataUrl, rawText }) {
     userContent.push({ type: "image_url", image_url: { url: imageDataUrl } });
   }
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 35_000);
-  let res;
+  let content = "";
+  let modelUsed = ai.visionModel || "openrouter/free";
   try {
-    res = await fetch(`${ai.baseUrl}/chat/completions`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${ai.apiKey}`,
-        "Content-Type": "application/json",
-        "HTTP-Referer": ai.appUrl,
-        "X-Title": ai.appTitle,
-      },
-      body: JSON.stringify({
-        model: ai.model,
-        temperature: 0.1,
-        max_tokens: 900,
-        messages: [
-          {
-            role: "system",
-            content:
-              "You extract structured medication schedules from prescriptions accurately. Output valid JSON only.",
-          },
-          { role: "user", content: userContent },
-        ],
-      }),
-      signal: controller.signal,
+    const out = await callOpenRouterVision({
+      systemPrompt:
+        "You extract structured medication schedules from prescriptions accurately. Output valid JSON only.",
+      userContent,
+      temperature: 0.1,
+      maxTokens: 900,
     });
-  } finally {
-    clearTimeout(timeout);
-  }
-
-  if (!res.ok) {
+    content = out.content;
+    modelUsed = out.modelUsed;
+  } catch (err) {
     if (rawText) return parsePrescriptionTextFallback(rawText);
-    const detail = await res.text().catch(() => "");
-    throw new Error(`OpenRouter ${res.status}: ${detail.slice(0, 300)}`);
+    throw err;
   }
 
-  const data = await res.json();
-  const content = data?.choices?.[0]?.message?.content?.trim() || "";
-  const jsonText = content
-    .replace(/^```json\s*/i, "")
-    .replace(/^```\s*/i, "")
-    .replace(/```$/i, "")
-    .trim();
   try {
-    const parsed = JSON.parse(jsonText);
+    const parsed = extractJsonObject(content);
     return {
       title: String(parsed.title || "Scanned Prescription").slice(0, 120),
       date: String(parsed.date || new Date().toISOString().slice(0, 10)).slice(0, 40),
@@ -428,9 +488,408 @@ export async function scanPrescription({ imageDataUrl, rawText }) {
             }))
         : [],
       source: "ai",
+      modelUsed,
     };
   } catch {
     if (rawText) return parsePrescriptionTextFallback(rawText);
     throw new Error("Could not parse structured medicines from AI response");
+  }
+}
+
+const VALID_LAB_STATUSES = new Set(["normal", "high", "low", "critical"]);
+const VALID_DETECTED_TYPES = new Set(["medicine_strip", "prescription", "lab_report", "other"]);
+
+function buildMediLensFallback({
+  mode = "auto",
+  rawText = "",
+  allergies = "",
+  conditions = "",
+  currentMedicines = [],
+}) {
+  const rx = parsePrescriptionTextFallback(rawText);
+  const medicines = rx.medicines.map((m) => ({
+    name: m.name,
+    genericName: "",
+    strength: m.dose || "",
+    purpose: "Extracted from text — confirm use with a doctor or pharmacist.",
+    howToTake: m.when || "As directed by your physician",
+    when: m.when || "",
+    meal: m.meal || "",
+    cautions: "Verify exact dosage against the original strip or prescription.",
+  }));
+
+  const labFindings = [];
+  const labRe =
+    /\b(platelets?|plt|wbc|rbc|hemoglobin|hb|haemoglobin|hematocrit|hct|glucose|blood sugar|fbs|rbs|hba1c|creatinine|sgpt|alt|ast|ns1|igm|igg)\b[^0-9]{0,20}(\d+(?:[.,]\d+)?\s*(?:k\/ul|\/cumm|g\/dl|mmol\/l|mg\/dl|%|u\/l)?)/gi;
+  let match;
+  while ((match = labRe.exec(rawText)) !== null && labFindings.length < 12) {
+    const test = match[1].trim();
+    const value = match[2].trim();
+    labFindings.push({
+      test,
+      value,
+      referenceRange: "Confirm lab slip range",
+      status: "normal",
+      explanationEn: `${test} reading detected (${value}). Have your doctor interpret alongside symptoms.`,
+      explanationBn: `${test} রিপোর্টে ${value} পাওয়া গেছে। লক্ষণসহ ডাক্তারের পরামর্শ নিন।`,
+    });
+  }
+
+  const detectedType =
+    mode !== "auto"
+      ? mode
+      : labFindings.length > 0 && medicines.length === 0
+      ? "lab_report"
+      : medicines.length > 0
+      ? "prescription"
+      : "other";
+
+  const safety = checkClinicalSafety({
+    medicines: [...medicines.map((m) => m.name), ...currentMedicines],
+    allergies,
+    conditions,
+  });
+
+  const medNames = medicines.map((m) => m.name).join(", ");
+  const summaryEn =
+    detectedType === "lab_report"
+      ? `Detected ${labFindings.length} lab marker(s) from the text. Live AI vision explanation is unavailable right now; please review flagged values with a qualified physician.`
+      : medicines.length > 0
+      ? `Extracted ${medicines.length} medicine(s): ${medNames}. Deterministic allergy & drug-interaction safety checks were run against your profile.`
+      : "Text received. Live AI vision is temporarily unavailable — try again shortly or paste clearer medicine/lab text.";
+  const summaryBn =
+    detectedType === "lab_report"
+      ? `টেক্সট থেকে ${labFindings.length}টি ল্যাব রিপোর্টের মান পাওয়া গেছে। লাইভ AI এই মুহূর্তে বন্ধ আছে; অনুগ্রহ করে ডাক্তারের সাথে রিপোর্টটি মিলিয়ে দেখুন।`
+      : medicines.length > 0
+      ? `${medicines.length}টি ওষুধ (${medNames}) শনাক্ত হয়েছে এবং আপনার অ্যালার্জি ও ওষুধের নিরাপত্তার সাথে যাচাই করা হয়েছে।`
+      : "টেক্সট পাওয়া গেছে। লাইভ AI এই মুহূর্তে অপ্রাপ্য — কিছুক্ষণ পর আবার চেষ্টা করুন।";
+
+  return {
+    detectedType,
+    title: rx.title || (detectedType === "lab_report" ? "Lab Report Summary" : "MediLens Scan"),
+    summaryEn,
+    summaryBn,
+    readAloudEn: summaryEn,
+    readAloudBn: summaryBn,
+    medicines,
+    labFindings,
+    redFlags: [],
+    doctorQuestions: [
+      "Are these medicines safe together with my allergies and current prescriptions?",
+      "Which symptom or lab value change requires urgent medical care?",
+    ],
+    disclaimer:
+      "Informational aid only — confirm doses and lab interpretations with a licensed doctor or pharmacist.",
+    safety,
+    source: "parser",
+    modelUsed: "offline-parser",
+  };
+}
+
+/**
+ * MediLens multimodal explainer for medicine strips, prescriptions, and lab reports.
+ * Uses OpenRouter's free vision router (`openrouter/free` + fallbacks) and ALWAYS runs
+ * deterministic `checkClinicalSafety()` against the user's allergies, conditions, and meds.
+ */
+export async function analyzeMediLens({
+  mode = "auto",
+  imageDataUrl,
+  rawText = "",
+  lang = "en",
+  allergies = "",
+  conditions = "",
+  currentMedicines = [],
+}) {
+  const { ai } = getConfig();
+  if (!ai.enabled) {
+    if (rawText) {
+      return buildMediLensFallback({ mode, rawText, allergies, conditions, currentMedicines });
+    }
+    const err = new Error(
+      "AI vision scanning requires OPENROUTER_API_KEY on the server; paste medicine or lab text to analyze offline."
+    );
+    err.code = "AI_DISABLED";
+    throw err;
+  }
+
+  const modeHint =
+    mode === "auto"
+      ? "Auto-detect whether this is a medicine strip/blister pack/box, a handwritten prescription, or a diagnostic lab report."
+      : `Expected document type: ${mode.replace("_", " ")}.`;
+
+  const userContent = [
+    {
+      type: "text",
+      text:
+        `${modeHint}\n` +
+        `Preferred display language: ${lang === "bn" ? "Bangla (with English kept in summaryEn)" : "English (with Bangla translation in summaryBn)"}.\n` +
+        `Patient context (for relevance only): allergies=${JSON.stringify(allergies || "")}, conditions=${JSON.stringify(conditions || "")}, currentMedicines=${JSON.stringify(currentMedicines || [])}.\n\n` +
+        `Return STRICT JSON ONLY (no markdown code fences) matching this exact schema:\n` +
+        `{\n` +
+        `  "detectedType": "medicine_strip | prescription | lab_report | other",\n` +
+        `  "title": "short clear title",\n` +
+        `  "summaryEn": "plain English summary in 2-4 concise sentences",\n` +
+        `  "summaryBn": "সহজ বাংলায় ২-৪ বাক্যের সারাংশ",\n` +
+        `  "readAloudEn": "calm spoken English summary for audio playback",\n` +
+        `  "readAloudBn": "সহজ বাংলায় পড়ে শোনানোর মতো সংক্ষিপ্ত ব্যাখ্যা",\n` +
+        `  "medicines": [{ "name": "brand/written name", "genericName": "active ingredient if known or empty", "strength": "e.g. 500mg", "purpose": "plain-language use", "howToTake": "general guidance", "when": "e.g. 1+0+1 or empty", "meal": "Before meal|After meal|With meal|Empty stomach|Any", "cautions": "key warning or empty" }],\n` +
+        `  "labFindings": [{ "test": "biomarker name", "value": "measured value + unit", "referenceRange": "normal range shown", "status": "normal | high | low | critical", "explanationEn": "short plain English meaning", "explanationBn": "সহজ বাংলায় অর্থ" }],\n` +
+        `  "redFlags": ["urgent warning sign requiring a doctor or 999"],\n` +
+        `  "doctorQuestions": ["practical question to ask the doctor"],\n` +
+        `  "disclaimer": "Informational aid only — confirm doses and lab interpretations with a licensed doctor or pharmacist."\n` +
+        `}\n\n` +
+        `Rules: Never invent unreadable medicine names or doses. Include Bengali medicine names/common Bangladesh brands (e.g., Napa = Paracetamol) when helpful. If critical lab values appear (e.g., Platelets < 50k, RBS > 14 mmol/L, Hb < 8 g/dL), flag status="critical" and add an urgent redFlag.` +
+        (rawText ? `\n\nDocument text:\n${rawText}` : `\n\nAnalyze the attached image carefully.`),
+    },
+  ];
+  if (imageDataUrl) {
+    userContent.push({ type: "image_url", image_url: { url: imageDataUrl } });
+  }
+
+  let content = "";
+  let modelUsed = ai.visionModel || "openrouter/free";
+  try {
+    const out = await callOpenRouterVision({
+      systemPrompt:
+        "You are MediLens inside HealthORE, a cautious bilingual (English + Bangla) medical document, medicine strip, and lab report explainer for Bangladesh families. Output valid JSON only.",
+      userContent,
+      temperature: 0.15,
+      maxTokens: 1400,
+    });
+    content = out.content;
+    modelUsed = out.modelUsed;
+  } catch (err) {
+    if (rawText) {
+      return buildMediLensFallback({ mode, rawText, allergies, conditions, currentMedicines });
+    }
+    throw err;
+  }
+
+  try {
+    const parsed = extractJsonObject(content);
+    const detectedType = VALID_DETECTED_TYPES.has(parsed.detectedType)
+      ? parsed.detectedType
+      : mode !== "auto"
+      ? mode
+      : "other";
+
+    const medicines = Array.isArray(parsed.medicines)
+      ? parsed.medicines
+          .filter((m) => m && m.name)
+          .slice(0, 25)
+          .map((m) => ({
+            name: String(m.name).slice(0, 120),
+            genericName: String(m.genericName || "").slice(0, 120),
+            strength: String(m.strength || "").slice(0, 80),
+            purpose: String(m.purpose || "").slice(0, 280),
+            howToTake: String(m.howToTake || "").slice(0, 200),
+            when: String(m.when || "").slice(0, 80),
+            meal: String(m.meal || "").slice(0, 40),
+            cautions: String(m.cautions || "").slice(0, 280),
+          }))
+      : [];
+
+    const labFindings = Array.isArray(parsed.labFindings)
+      ? parsed.labFindings
+          .filter((f) => f && f.test)
+          .slice(0, 25)
+          .map((f) => {
+            const rawStatus = String(f.status || "normal").toLowerCase();
+            return {
+              test: String(f.test).slice(0, 100),
+              value: String(f.value || "").slice(0, 80),
+              referenceRange: String(f.referenceRange || "").slice(0, 80),
+              status: VALID_LAB_STATUSES.has(rawStatus) ? rawStatus : "normal",
+              explanationEn: String(f.explanationEn || "").slice(0, 280),
+              explanationBn: String(f.explanationBn || "").slice(0, 280),
+            };
+          })
+      : [];
+
+    // Always cross-check extracted names + generics + current meds deterministically!
+    const safetyMeds = [
+      ...medicines.map((m) => (m.genericName ? `${m.name} (${m.genericName})` : m.name)),
+      ...(Array.isArray(currentMedicines) ? currentMedicines : []),
+    ].filter(Boolean);
+
+    const safety =
+      safetyMeds.length > 0
+        ? checkClinicalSafety({ medicines: safetyMeds, allergies, conditions })
+        : { warnings: [], checkedCount: 0, checkedAt: new Date().toISOString() };
+
+    return {
+      detectedType,
+      title: String(parsed.title || "MediLens Analysis").slice(0, 120),
+      summaryEn: String(parsed.summaryEn || "").slice(0, 1200),
+      summaryBn: String(parsed.summaryBn || "").slice(0, 1200),
+      readAloudEn: String(parsed.readAloudEn || parsed.summaryEn || "").slice(0, 1200),
+      readAloudBn: String(parsed.readAloudBn || parsed.summaryBn || "").slice(0, 1200),
+      medicines,
+      labFindings,
+      redFlags: Array.isArray(parsed.redFlags)
+        ? parsed.redFlags.map((x) => String(x || "").trim()).filter(Boolean).slice(0, 10)
+        : [],
+      doctorQuestions: Array.isArray(parsed.doctorQuestions)
+        ? parsed.doctorQuestions.map((x) => String(x || "").trim()).filter(Boolean).slice(0, 8)
+        : [],
+      disclaimer: String(
+        parsed.disclaimer ||
+          "Informational aid only — confirm doses and lab interpretations with a licensed doctor or pharmacist."
+      ).slice(0, 320),
+      safety,
+      source: "ai",
+      modelUsed,
+    };
+  } catch {
+    if (rawText) {
+      return buildMediLensFallback({ mode, rawText, allergies, conditions, currentMedicines });
+    }
+    throw new Error("Could not parse MediLens analysis from AI response");
+  }
+}
+
+const VALID_URGENCY_TIERS = new Set(["emergency", "urgent_today", "soon", "routine"]);
+const VALID_SPEC_SET = new Set(DOCTOR_SPECIALTIES.filter((s) => s !== "Other"));
+
+/**
+ * Hybrid Symptom-to-Doctor recommender:
+ * 1) Always runs deterministic offline red-flag & bilingual symptom rules first.
+ * 2) When OpenRouter AI is configured, refines the recommendation with strict JSON
+ *    validated against DOCTOR_SPECIALTIES, never downgrading deterministic Emergency urgency.
+ */
+export async function recommendDoctorSpecialty(input = {}) {
+  const baseline = evaluateSymptomTriage(input);
+  const { ai } = getConfig();
+  if (!ai.enabled) {
+    return { ...baseline, modelUsed: "offline-rules" };
+  }
+
+  const allowedList = DOCTOR_SPECIALTIES.filter((s) => s !== "Other").join(", ");
+  const userPrompt =
+    `Patient symptoms: ${JSON.stringify(input.symptoms || "")}\n` +
+    `Selected symptom tags: ${JSON.stringify(input.selectedChips || [])}\n` +
+    `Duration: ${input.duration || "today"} | Severity: ${input.severity || "moderate"}\n` +
+    `Age: ${input.age ?? "unknown"} | Gender: ${input.gender || "unknown"}\n` +
+    `Chronic conditions: ${JSON.stringify(input.conditions || "")} | Allergies: ${JSON.stringify(input.allergies || "")}\n` +
+    `Preferred language: ${input.lang === "bn" ? "Bangla" : "English"}\n` +
+    `Deterministic baseline (safety floor): urgency=${baseline.urgency}, primary=${baseline.primarySpecialty}, redFlags=${JSON.stringify(baseline.redFlags)}\n\n` +
+    `Allowed specialties (MUST pick ONLY from this exact list): ${allowedList}\n\n` +
+    `Return STRICT JSON ONLY (no markdown fences) matching:\n` +
+    `{\n` +
+    `  "urgency": "emergency | urgent_today | soon | routine",\n` +
+    `  "primarySpecialty": "exact string from allowed list",\n` +
+    `  "secondarySpecialties": ["up to 2 exact strings from allowed list"],\n` +
+    `  "summaryEn": "2 concise plain-English sentences guiding next steps",\n` +
+    `  "summaryBn": "সহজ বাংলায় ২টি সংক্ষিপ্ত বাক্য",\n` +
+    `  "whySpecialtyEn": "1-2 sentences explaining why this doctor fits",\n` +
+    `  "whySpecialtyBn": "কেন এই বিশেষজ্ঞ দেখানো উচিত তার ১-২ বাক্যের ব্যাখ্যা",\n` +
+    `  "redFlags": ["warning sign strings if any"],\n` +
+    `  "preparationTips": ["2-3 concise things to bring or note"],\n` +
+    `  "doctorQuestions": ["2-3 concise questions to ask the doctor"]\n` +
+    `}\n` +
+    `Rules: Support English, Bangla, and Banglish (romanized Bangla). Never diagnose definitively. Never downgrade emergency red flags.`;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 25_000);
+  let res;
+  try {
+    res = await fetch(`${ai.baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${ai.apiKey}`,
+        "Content-Type": "application/json",
+        "HTTP-Referer": ai.appUrl,
+        "X-Title": ai.appTitle,
+      },
+      body: JSON.stringify({
+        model: ai.model,
+        temperature: 0.2,
+        max_tokens: 900,
+        messages: [
+          {
+            role: "system",
+            content:
+              "You are HealthORE Doctor Guide, a cautious bilingual (English + Bangla) medical triage router for Bangladesh families. Recommend only valid doctor specialties and output strict JSON only.",
+          },
+          { role: "user", content: userPrompt },
+        ],
+      }),
+      signal: controller.signal,
+    });
+  } catch {
+    return { ...baseline, modelUsed: "offline-rules" };
+  } finally {
+    clearTimeout(timeout);
+  }
+
+  if (!res.ok) {
+    return { ...baseline, modelUsed: "offline-rules" };
+  }
+
+  try {
+    const data = await res.json();
+    const content = data?.choices?.[0]?.message?.content?.trim() || "";
+    const parsed = extractJsonObject(content);
+
+    const primarySpecialty = VALID_SPEC_SET.has(parsed.primarySpecialty)
+      ? parsed.primarySpecialty
+      : baseline.primarySpecialty;
+
+    const rawSecondary = Array.isArray(parsed.secondarySpecialties)
+      ? parsed.secondarySpecialties.filter(
+          (s) => VALID_SPEC_SET.has(s) && s !== primarySpecialty
+        )
+      : [];
+    const secondarySpecialties = [
+      ...new Set([...rawSecondary, ...baseline.secondarySpecialties]),
+    ]
+      .filter((s) => VALID_SPEC_SET.has(s) && s !== primarySpecialty)
+      .slice(0, 2);
+
+    // Safety floor: LLM can escalate urgency, NEVER downgrade a deterministic emergency.
+    const aiUrgency = VALID_URGENCY_TIERS.has(parsed.urgency) ? parsed.urgency : baseline.urgency;
+    const baseRank = URGENCY_META[baseline.urgency]?.rank ?? 0;
+    const aiRank = URGENCY_META[aiUrgency]?.rank ?? 0;
+    const urgency =
+      baseline.urgency === "emergency" || baseline.redFlags.length > 0
+        ? "emergency"
+        : aiRank >= baseRank
+        ? aiUrgency
+        : baseline.urgency;
+
+    const aiRedFlags = Array.isArray(parsed.redFlags)
+      ? parsed.redFlags.map((x) => String(x || "").trim()).filter(Boolean)
+      : [];
+    const mergedRedFlags = [...new Set([...baseline.redFlags, ...aiRedFlags])].slice(0, 8);
+
+    const preparationTips =
+      Array.isArray(parsed.preparationTips) && parsed.preparationTips.length > 0
+        ? parsed.preparationTips.map((x) => String(x || "").trim()).filter(Boolean).slice(0, 5)
+        : baseline.preparationTips;
+
+    const doctorQuestions =
+      Array.isArray(parsed.doctorQuestions) && parsed.doctorQuestions.length > 0
+        ? parsed.doctorQuestions.map((x) => String(x || "").trim()).filter(Boolean).slice(0, 5)
+        : baseline.doctorQuestions;
+
+    return {
+      urgency,
+      primarySpecialty,
+      secondarySpecialties,
+      redFlags: mergedRedFlags,
+      redFlagsBn: baseline.redFlagsBn,
+      matchedFirstAidId: baseline.matchedFirstAidId,
+      summaryEn: String(parsed.summaryEn || baseline.summaryEn).slice(0, 800),
+      summaryBn: String(parsed.summaryBn || baseline.summaryBn).slice(0, 800),
+      whySpecialtyEn: String(parsed.whySpecialtyEn || baseline.whySpecialtyEn).slice(0, 600),
+      whySpecialtyBn: String(parsed.whySpecialtyBn || baseline.whySpecialtyBn).slice(0, 600),
+      preparationTips,
+      doctorQuestions,
+      disclaimer: baseline.disclaimer,
+      source: "ai",
+      modelUsed: data?.model || ai.model,
+    };
+  } catch {
+    return { ...baseline, modelUsed: "offline-rules" };
   }
 }

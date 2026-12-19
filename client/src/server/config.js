@@ -77,6 +77,22 @@ export function getConfig() {
     ai: {
       apiKey: process.env.OPENROUTER_API_KEY || "",
       model: process.env.OPENROUTER_MODEL || "openai/gpt-oss-120b:free",
+      visionModel: process.env.OPENROUTER_VISION_MODEL || "openrouter/free",
+      visionFallbackModels: (() => {
+        const primary = process.env.OPENROUTER_VISION_MODEL || "openrouter/free";
+        const configured = (process.env.OPENROUTER_VISION_FALLBACKS || "")
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const defaults = [
+          "openrouter/free",
+          "nvidia/nemotron-3.5-super-vl:free",
+          "google/gemma-4-31b-it:free",
+          "google/gemma-4-26b-a4b-it:free",
+          "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+        ];
+        return [...new Set([primary, ...(configured.length ? configured : defaults)])];
+      })(),
       baseUrl: process.env.OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1",
       appUrl: process.env.OPENROUTER_APP_URL || siteUrl,
       appTitle: process.env.OPENROUTER_APP_TITLE || "HealthOS",

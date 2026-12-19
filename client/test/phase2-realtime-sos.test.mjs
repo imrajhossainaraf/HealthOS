@@ -21,11 +21,13 @@ const {
   getTestEvents,
 } = await import("../src/server/realtime.js");
 const {
+  alertToClient,
   buildSosMedicalSnapshot,
   canViewSosAlert,
   cancelSosAlert,
   executeEscalationStage,
   runStage1,
+  updateResponderLocation,
   updateSosLocation,
   verifyEscalationRequest,
   clearAllLocalTimers,
@@ -332,4 +334,86 @@ test("phase2: medicine reminders sync, fire notification once, and skip already-
   });
   assert.equal(skippedTaken.fired, false);
   assert.equal(skippedTaken.reason, "already_taken");
+});
+
+test("phase2: updateResponderLocation broadcasts live coords/status, notifies on arrival, and enforces auth", async () => {
+  const { alerts, notifications } = await getCollections();
+  const ownerId = "phase2-resp-owner";
+  const responderId = "phase2-resp-vol";
+  const outsiderId = "phase2-resp-outsider";
+
+  const ins = await alerts.insertOne({
+    userId: ownerId,
+    victim: "Tracking Victim",
+    reason: "Road Accident",
+    area: "Sonaimuri",
+    lat: 22.9765,
+    lng: 91.0972,
+    stage: 3,
+    status: "active",
+    notifiedUserIds: [responderId],
+    responders: [
+      {
+        userId: responderId,
+        name: "Dr. Rafiq",
+        email: "hidden@example.com",
+        at: new Date(),
+        status: "en_route",
+        lat: 22.98,
+        lng: 91.09,
+      },
+    ],
+    createdAt: new Date(),
+  });
+  const alertId = ins.insertedId.toString();
+
+  // Outsider who has not accepted the alert is rejected with 403
+  const denied = await updateResponderLocation(alertId, outsiderId, {
+    lat: 22.977,
+    lng: 91.096,
+  });
+  assert.equal(denied.ok, false);
+  assert.equal(denied.status, 403);
+
+  // Accepted responder streams live GPS & transitions to arrived
+  clearTestEvents();
+  const upd = await updateResponderLocation(alertId, responderId, {
+    lat: 22.9766,
+    lng: 91.0973,
+    accuracy: 8,
+    heading: 120,
+    speed: 4.5,
+    status: "arrived",
+  });
+  assert.equal(upd.ok, true);
+  assert.equal(upd.responder.status, "arrived");
+  assert.equal(upd.responder.lat, 22.9766);
+  assert.equal(upd.responder.email, undefined);
+
+  await upd.broadcastWork();
+  const events = getTestEvents();
+  assert.ok(events.some((e) => e.channel === "private-authed" && e.event === "sos:responder-location"));
+  assert.ok(events.some((e) => e.channel === `private-user-${ownerId}` && e.event === "sos:responder-location"));
+
+  const arrivalNotif = await notifications.findOne({
+    userId: ownerId,
+    title: "Responder Arrived",
+  });
+  assert.ok(arrivalNotif);
+
+  // alertToClient exposes tracking telemetry and strips private email
+  const saved = await alerts.findOne({ _id: ins.insertedId });
+  const clientView = alertToClient(saved);
+  assert.equal(clientView.responders[0].status, "arrived");
+  assert.equal(clientView.responders[0].lat, 22.9766);
+  assert.equal(clientView.responders[0].email, undefined);
+
+  // Once cancelled, responder tracking updates are rejected with 409
+  await cancelSosAlert(alertId, ownerId);
+  const blockedAfterCancel = await updateResponderLocation(alertId, responderId, {
+    lat: 22.9767,
+    lng: 91.0974,
+  });
+  assert.equal(blockedAfterCancel.ok, false);
+  assert.equal(blockedAfterCancel.status, 409);
 });

@@ -14,6 +14,7 @@ import { googleMapsPinUrl } from "@/lib/maps";
 const COLORS = {
   emergency: "#e11d48",
   primary: "#0d9488",
+  responder: "#059669",
   info: "#2563eb",
   warning: "#b45309",
   family: "#7c3aed",
@@ -54,15 +55,53 @@ function RadiusCircle({ center, radius, color }) {
   return null;
 }
 
+function MapPolylines({ polylines = [] }) {
+  const map = useMap();
+  useEffect(() => {
+    if (!map || typeof window === "undefined" || !window.google?.maps) return;
+    const created = [];
+    for (const line of polylines) {
+      if (!Array.isArray(line?.points) || line.points.length < 2) continue;
+      const path = line.points
+        .filter((p) => Array.isArray(p) && typeof p[0] === "number" && typeof p[1] === "number")
+        .map(([lat, lng]) => ({ lat, lng }));
+      if (path.length < 2) continue;
+      const strokeColor = line.color || COLORS.responder;
+      const poly = new window.google.maps.Polyline({
+        map,
+        path,
+        strokeColor,
+        strokeOpacity: line.dashed ? 0 : line.opacity ?? 0.85,
+        strokeWeight: line.weight || 3,
+        icons: line.dashed
+          ? [
+              {
+                icon: { path: "M 0,-1 0,1", strokeOpacity: 0.9, scale: 3, strokeColor },
+                offset: "0",
+                repeat: "14px",
+              },
+            ]
+          : undefined,
+      });
+      created.push(poly);
+    }
+    return () => {
+      for (const poly of created) poly.setMap(null);
+    };
+  }, [map, polylines]);
+  return null;
+}
+
 function MapMarker({ m, index, onClick }) {
   const isEmergency = m.color === "emergency";
+  const isResponder = m.color === "responder";
   const [open, setOpen] = useState(Boolean(m.defaultOpen));
   const color = COLORS[m.color] || m.color || COLORS.info;
   return (
     <>
       <AdvancedMarker
         position={{ lat: m.lat, lng: m.lng }}
-        zIndex={isEmergency ? 1000 : undefined}
+        zIndex={isEmergency ? 1000 : isResponder ? 800 : undefined}
         onClick={() => {
           setOpen((v) => !v);
           onClick?.(m, index);
@@ -70,9 +109,9 @@ function MapMarker({ m, index, onClick }) {
       >
         <Pin
           background={color}
-          borderColor={isEmergency ? "#ffffff" : "#0d1117"}
-          glyphColor={isEmergency ? "#ffffff" : "#0d1117"}
-          scale={m.size ? m.size / 8 : isEmergency ? 1.3 : 1}
+          borderColor={isEmergency || isResponder ? "#ffffff" : "#0d1117"}
+          glyphColor={isEmergency || isResponder ? "#ffffff" : "#0d1117"}
+          scale={m.size ? m.size / 8 : isEmergency ? 1.3 : isResponder ? 1.15 : 1}
         />
       </AdvancedMarker>
       {open && m.popup && (
@@ -123,6 +162,7 @@ export default function GoogleMapView({
   center = [23.8103, 90.4125],
   zoom = 12,
   markers = [],
+  polylines = [],
   you = null,
   radiusMeters = 0,
   height = 360,
@@ -153,6 +193,8 @@ export default function GoogleMapView({
           {you && radiusMeters > 0 && (
             <RadiusCircle center={you} radius={radiusMeters} color={COLORS.emergency} />
           )}
+
+          {polylines.length > 0 && <MapPolylines polylines={polylines} />}
 
           {markers.map((m, i) => (
             <MapMarker key={m.id || `${m.lat}-${m.lng}-${i}`} m={m} index={i} onClick={onMarkerClick} />

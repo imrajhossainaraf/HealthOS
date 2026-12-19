@@ -65,6 +65,15 @@ export const WORKSPACES = [
         accent: "text-emerald-600 dark:text-emerald-400",
       },
       {
+        href: "/symptom-checker",
+        matchPrefixes: ["/symptom-checker"],
+        key: "nav.doctorGuide",
+        label: "Doctor Guide",
+        desc: "Match symptoms to the right specialist",
+        iconName: "Activity",
+        accent: "text-blue-600 dark:text-blue-400",
+      },
+      {
         href: "/hospitals",
         matchPrefixes: ["/hospitals"],
         key: "nav.careFinder",
@@ -117,6 +126,15 @@ export const WORKSPACES = [
         desc: "Clinical guidance & Rx checks",
         iconName: "Sparkles",
         accent: "text-violet-600 dark:text-violet-400",
+      },
+      {
+        href: "/medilens",
+        matchPrefixes: ["/medilens"],
+        key: "nav.medilens",
+        label: "MediLens AI",
+        desc: "Camera medicine & lab explainer",
+        iconName: "ScanLine",
+        accent: "text-emerald-600 dark:text-emerald-400",
       },
       {
         href: "/emergency-history",

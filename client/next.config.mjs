@@ -51,10 +51,12 @@ const PRIVATE_NOINDEX_PATHS = [
   "/hospitals",
   "/invite/:path*",
   "/login",
+  "/medilens",
   "/offline-card",
   "/p/:path*",
   "/profile",
   "/summary/:path*",
+  "/symptom-checker",
   "/u/:path*",
 ];
 

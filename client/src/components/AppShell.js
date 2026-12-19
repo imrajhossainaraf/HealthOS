@@ -29,6 +29,8 @@ import {
   BriefcaseMedical,
   QrCode,
   Building2,
+  ScanLine,
+  Activity,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { useBeaconContext } from "@/lib/beacon";
@@ -59,6 +61,8 @@ const ICON_MAP = {
   HeartPulse,
   QrCode,
   Building2,
+  ScanLine,
+  Activity,
 };
 
 const WORKSPACE_ICON = {

@@ -12,6 +12,7 @@ const MARKER_COLORS = {
   pharmacy: "#7c3aed",
   doctor: "#059669",
   volunteer: "#0d9488",
+  responder: "#059669",
   emergency: "#dc2626",
   default: "#2563eb",
 };
@@ -41,6 +42,14 @@ function buildMarkerIcon(colorKey) {
       html: `<span style="display:grid;place-items:center;width:28px;height:28px;border-radius:9999px;background:rgba(220,38,38,0.25);"><span style="width:16px;height:16px;border-radius:9999px;background:#dc2626;border:2.5px solid #fff;box-shadow:0 2px 8px rgba(220,38,38,0.6);"></span></span>`,
     });
   }
+  if (colorKey === "responder") {
+    return L.divIcon({
+      className: "",
+      iconSize: [26, 26],
+      iconAnchor: [13, 13],
+      html: `<span style="display:grid;place-items:center;width:26px;height:26px;border-radius:9999px;background:rgba(5,150,105,0.26);box-shadow:0 0 0 2px rgba(16,185,129,0.22);"><span style="width:14px;height:14px;border-radius:9999px;background:#059669;border:2.5px solid #fff;box-shadow:0 2px 8px rgba(5,150,105,0.65);"></span></span>`,
+    });
+  }
   const hex = MARKER_COLORS[colorKey] || MARKER_COLORS.default;
   return L.divIcon({
     className: "",
@@ -68,6 +77,7 @@ export default function LeafletMapView({
   you = null,
   focus = null,
   markers = [],
+  polylines = [],
   height = 360,
   onSelectMarker,
 }) {
@@ -174,6 +184,27 @@ export default function LeafletMapView({
       group.addLayer(youMarker);
     }
 
+    if (Array.isArray(polylines)) {
+      for (const line of polylines) {
+        if (!Array.isArray(line?.points) || line.points.length < 2) continue;
+        const pts = line.points.filter(
+          (p) =>
+            Array.isArray(p) &&
+            typeof p[0] === "number" &&
+            typeof p[1] === "number" &&
+            Number.isFinite(p[0]) &&
+            Number.isFinite(p[1])
+        );
+        if (pts.length < 2) continue;
+        L.polyline(pts, {
+          color: line.color || "#059669",
+          weight: line.weight || 3,
+          opacity: line.opacity ?? 0.85,
+          dashArray: line.dashed ? "6 8" : undefined,
+        }).addTo(group);
+      }
+    }
+
     for (const m of validMarkers) {
       const iconKey = m.color || "default";
       const dirs = googleMapsDirectionsUrl(m.lat, m.lng);
@@ -187,7 +218,7 @@ export default function LeafletMapView({
       </div>`;
       const marker = L.marker([m.lat, m.lng], {
         icon: buildMarkerIcon(iconKey),
-        zIndexOffset: iconKey === "emergency" ? 900 : 100,
+        zIndexOffset: iconKey === "emergency" ? 900 : iconKey === "responder" ? 800 : 100,
       }).bindPopup(popupHtml);
 
       if (onSelectMarker) {
@@ -195,7 +226,7 @@ export default function LeafletMapView({
       }
       group.addLayer(marker);
     }
-  }, [you, validMarkers, onSelectMarker]);
+  }, [you, validMarkers, polylines, onSelectMarker]);
 
   const openUrl = hasCoords ? googleMapsPinUrl(lat, lng) : null;
   const dirsUrl = hasCoords ? googleMapsDirectionsUrl(lat, lng) : null;

@@ -1,11 +1,12 @@
 import { after } from "next/server";
 import { requireAuth } from "@/server/auth.js";
 import { getCollections, toObjectId } from "@/server/db.js";
-import { json, withHandler } from "@/server/http.js";
+import { json, parseBody, withHandler } from "@/server/http.js";
 import { createNotification } from "@/server/notifications.js";
 import { sendPushToUser } from "@/server/push.js";
 import { emitToAuthed, emitToUser } from "@/server/realtime.js";
-import { canViewSosAlert } from "@/server/sos.js";
+import { canViewSosAlert, rememberUserLocation } from "@/server/sos.js";
+import { sosRespondSchema } from "@/server/validation.js";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,6 +15,10 @@ export const dynamic = "force-dynamic";
 export const POST = withHandler(async (request, { params }) => {
   const auth = await requireAuth(request);
   if (!auth.ok) return auth.response;
+
+  const parsed = await parseBody(request, sosRespondSchema, { allowEmpty: true });
+  if (!parsed.ok) return parsed.response;
+  const initLoc = parsed.data || {};
 
   const { id } = await params;
   const oid = toObjectId(id);
@@ -47,8 +52,32 @@ export const POST = withHandler(async (request, { params }) => {
 
   const name = auth.user.name || "A responder";
   const at = new Date();
-  const dbResponder = { userId: auth.user.id, name, at };
-  const publicResponder = { userId: auth.user.id, name, at: at.toISOString() };
+  const hasCoords = typeof initLoc.lat === "number" && typeof initLoc.lng === "number";
+  const responderStatus = initLoc.status || "en_route";
+  const dbResponder = {
+    userId: auth.user.id,
+    name,
+    at,
+    status: responderStatus,
+    lat: hasCoords ? initLoc.lat : null,
+    lng: hasCoords ? initLoc.lng : null,
+    accuracy: hasCoords ? initLoc.accuracy ?? null : null,
+    heading: hasCoords ? initLoc.heading ?? null : null,
+    speed: hasCoords ? initLoc.speed ?? null : null,
+    locationUpdatedAt: hasCoords ? at : null,
+  };
+  const publicResponder = {
+    userId: auth.user.id,
+    name,
+    at: at.toISOString(),
+    status: responderStatus,
+    lat: dbResponder.lat,
+    lng: dbResponder.lng,
+    accuracy: dbResponder.accuracy,
+    heading: dbResponder.heading,
+    speed: dbResponder.speed,
+    locationUpdatedAt: hasCoords ? at.toISOString() : null,
+  };
 
   const result = await alerts.updateOne(
     { _id: oid, status: "active", "responders.userId": { $ne: auth.user.id } },
@@ -69,6 +98,7 @@ export const POST = withHandler(async (request, { params }) => {
       }
     }
     await Promise.all([
+      hasCoords ? rememberUserLocation(auth.user.id, initLoc.lat, initLoc.lng) : Promise.resolve(),
       emitToAuthed("sos:responded", { id, responder: publicResponder }),
       ...[...directRecipientIds].map((uid) =>
         emitToUser(uid, "sos:responded", { id, responder: publicResponder })

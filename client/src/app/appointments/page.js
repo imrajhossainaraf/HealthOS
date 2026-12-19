@@ -92,6 +92,11 @@ function AppointmentsHub() {
 
   const preselectMemberId = searchParams.get("memberId");
   const preselectDoctorId = searchParams.get("doctorId");
+  const preselectSpecialty = searchParams.get("specialty");
+  const initialSpecialty =
+    preselectSpecialty && DOCTOR_SPECIALTIES.includes(preselectSpecialty)
+      ? preselectSpecialty
+      : "All";
 
   const [tab, setTab] = useState("directory");
   const [myDoctor, setMyDoctor] = useState(null);
@@ -102,7 +107,7 @@ function AppointmentsHub() {
 
   const [q, setQ] = useState("");
   const deferredQ = useDeferredValue(q);
-  const [specialty, setSpecialty] = useState("All");
+  const [specialty, setSpecialty] = useState(initialSpecialty);
   const [modeFilter, setModeFilter] = useState("all");
   const [areaFilter, setAreaFilter] = useState("");
   const deferredArea = useDeferredValue(areaFilter);
