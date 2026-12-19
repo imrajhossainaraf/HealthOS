@@ -61,15 +61,37 @@ export function clearTestEvents() {
   globalRt.testEvents.length = 0;
 }
 
+/**
+ * Strip oversized base64 data URIs (e.g., medicalSnapshot.identity.photoDataUrl up to 180 KB)
+ * so Pusher Channels events stay well below the 10 KB per-event limit.
+ * Clients fetch full avatars via GET /api/alerts/sos/[id].
+ */
+export function sanitizePusherPayload(payload) {
+  if (payload == null || typeof payload !== "object") return payload;
+  if (Array.isArray(payload)) return payload.map(sanitizePusherPayload);
+  const out = {};
+  for (const [key, val] of Object.entries(payload)) {
+    if (typeof val === "string" && val.startsWith("data:image/")) {
+      out[key] = "";
+    } else if (val && typeof val === "object" && !(val instanceof Date)) {
+      out[key] = sanitizePusherPayload(val);
+    } else {
+      out[key] = val;
+    }
+  }
+  return out;
+}
+
 /** Emit an event to a specific user's private channel. */
 export async function emitToUser(userId, event, payload) {
   if (!userId) return;
   const channel = `private-user-${userId}`;
-  recordTestEvent(channel, event, payload);
+  const safePayload = sanitizePusherPayload(payload);
+  recordTestEvent(channel, event, safePayload);
   const client = getPusher();
   if (!client) return;
   try {
-    await client.trigger(channel, event, payload);
+    await client.trigger(channel, event, safePayload);
   } catch (err) {
     console.error(`[realtime] trigger ${channel}:${event} failed:`, err?.message || err);
   }
@@ -78,14 +100,15 @@ export async function emitToUser(userId, event, payload) {
 /** Emit an event to all authenticated users on `private-authed`. */
 export async function emitToAuthed(event, payload, { excludeSocketId } = {}) {
   const channel = "private-authed";
-  recordTestEvent(channel, event, payload);
+  const safePayload = sanitizePusherPayload(payload);
+  recordTestEvent(channel, event, safePayload);
   const client = getPusher();
   if (!client) return;
   try {
     await client.trigger(
       channel,
       event,
-      payload,
+      safePayload,
       excludeSocketId ? { socket_id: excludeSocketId } : undefined
     );
   } catch (err) {

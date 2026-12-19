@@ -90,9 +90,17 @@ export default function CopilotDrawer() {
     setSending(true);
 
     try {
+      const cleanHistory = withUser
+        .filter((m) => !m.unavailable)
+        .map((m) => ({
+          role: m.role === "user" ? "user" : "bot",
+          text: String(m.text || "").trim().slice(0, 1950),
+        }))
+        .filter((m) => m.text.length > 0)
+        .slice(-20);
       const res = await aiApi.chat({
         copilot: "assistant",
-        messages: withUser.slice(-20),
+        messages: cleanHistory,
         profile: enrichedProfile,
       });
       const reply = res?.reply?.trim();

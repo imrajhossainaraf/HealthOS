@@ -9,7 +9,15 @@ process.env.OPENROUTER_API_KEY = "";
 
 const { normalizePhone } = await import("../src/server/phone.js");
 const { getUserEntitlements } = await import("../src/server/entitlements.js");
-const { analyzeMediLens, checkClinicalSafety, recommendDoctorSpecialty, scanPrescription } = await import("../src/server/ai.js");
+const {
+  analyzeMediLens,
+  chatComplete,
+  checkClinicalSafety,
+  extractMessageText,
+  recommendDoctorSpecialty,
+  scanPrescription,
+} = await import("../src/server/ai.js");
+const { sanitizePusherPayload } = await import("../src/server/realtime.js");
 const { evaluateSymptomTriage } = await import("../src/lib/symptomTriage.js");
 const { estimateResponderEta, getResponderStatusMeta } = await import("../src/lib/responderTracking.js");
 const {
@@ -974,4 +982,77 @@ test("unit: symptom triage engine maps EN/Bangla/Banglish symptoms and escalates
   assert.equal(offline.source, "rules");
   assert.equal(offline.urgency, "emergency");
   assert.equal(offline.primarySpecialty, "Cardiologist");
+});
+
+test("unit: extractMessageText, chatComplete free-model fallback & sanitizePusherPayload", async () => {
+  // extractMessageText handles strings, array parts, reasoning blocks, and missing content
+  assert.equal(extractMessageText({ message: { content: "  Hello world  " } }), "Hello world");
+  assert.equal(
+    extractMessageText({ message: { content: [{ type: "text", text: "Part 1 " }, { type: "text", text: "Part 2" }] } }),
+    "Part 1 Part 2"
+  );
+  assert.equal(
+    extractMessageText({ message: { content: "<think>internal chain</think>\nCall 999 now." } }),
+    "Call 999 now."
+  );
+  assert.equal(extractMessageText({ message: { content: null } }), "");
+
+  // chatComplete skips dead openai/gpt-oss-120b:free and retries across fallbacks on 429/404/empty
+  const origFetch = globalThis.fetch;
+  const origKey = process.env.OPENROUTER_API_KEY;
+  const origModel = process.env.OPENROUTER_MODEL;
+  const calledModels = [];
+  try {
+    process.env.OPENROUTER_API_KEY = "test-openrouter-key";
+    process.env.OPENROUTER_MODEL = "openai/gpt-oss-120b:free";
+    globalThis.fetch = async (_url, init) => {
+      const body = JSON.parse(init.body);
+      calledModels.push(body.model);
+      if (calledModels.length === 1) {
+        return new Response("Rate limited", { status: 429 });
+      }
+      if (calledModels.length === 2) {
+        return new Response(JSON.stringify({ choices: [{ message: { content: "" } }] }), { status: 200 });
+      }
+      return new Response(
+        JSON.stringify({ choices: [{ message: { content: "Fallback reply ok." } }], model: body.model }),
+        { status: 200 }
+      );
+    };
+
+    const reply = await chatComplete({
+      messages: [{ role: "user", content: "What should I do for a burn?" }],
+      profile: {},
+    });
+    assert.equal(reply, "Fallback reply ok.");
+    assert.equal(calledModels.includes("openai/gpt-oss-120b:free"), false);
+    assert.equal(calledModels[0], "openrouter/free");
+    assert.equal(calledModels.length, 3);
+  } finally {
+    globalThis.fetch = origFetch;
+    process.env.OPENROUTER_API_KEY = origKey;
+    process.env.OPENROUTER_MODEL = origModel;
+  }
+
+  // sanitizePusherPayload strips large base64 photos so SOS events stay under Pusher's 10 KB cap
+  const bigPhoto = `data:image/jpeg;base64,${"A".repeat(40_000)}`;
+  const rawAlert = {
+    id: "sos-1",
+    victim: "Test Caller",
+    lat: 22.9765,
+    lng: 91.0972,
+    medicalSnapshot: {
+      identity: { name: "Test Caller", photoDataUrl: bigPhoto },
+      medical: { bloodGroup: "O+", allergies: ["Penicillin"] },
+    },
+    responders: [{ userId: "r1", name: "Dr. Rafiq", status: "en_route" }],
+  };
+  const safe = sanitizePusherPayload(rawAlert);
+  assert.equal(safe.medicalSnapshot.identity.photoDataUrl, "");
+  assert.equal(safe.medicalSnapshot.medical.bloodGroup, "O+");
+  assert.deepEqual(safe.medicalSnapshot.medical.allergies, ["Penicillin"]);
+  assert.equal(safe.responders[0].name, "Dr. Rafiq");
+  assert.ok(Buffer.byteLength(JSON.stringify(safe), "utf8") < 1024);
+  // Original object must not be mutated
+  assert.equal(rawAlert.medicalSnapshot.identity.photoDataUrl, bigPhoto);
 });

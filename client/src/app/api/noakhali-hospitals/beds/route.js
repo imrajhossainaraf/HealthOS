@@ -5,6 +5,9 @@ import { json, parseBody, withHandler } from "@/server/http";
 import { hospitalBedReportSchema } from "@/server/validation";
 import { NOAKHALI_HOSPITAL_MAP } from "@/lib/noakhaliHospitals";
 
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
 /**
  * GET /api/noakhali-hospitals/beds
  * Public read:
@@ -12,8 +15,8 @@ import { NOAKHALI_HOSPITAL_MAP } from "@/lib/noakhaliHospitals";
  * - With `?hospitalId=<id>`: also returns `history` (last 5 updates) for that facility.
  */
 export const GET = withHandler(async (request) => {
-  const limited = checkRateLimit(request, "api");
-  if (limited) return limited;
+  const rl = await checkRateLimit(request, "api");
+  if (!rl.ok) return rl.response;
 
   const { hospitalBedReports } = await getCollections();
   const { searchParams } = new URL(request.url);
@@ -75,14 +78,14 @@ export const GET = withHandler(async (request) => {
  * Authenticated community / hospital staff seat & bed status update.
  */
 export const POST = withHandler(async (request) => {
-  const limited = checkRateLimit(request, "api");
-  if (limited) return limited;
+  const rl = await checkRateLimit(request, "api");
+  if (!rl.ok) return rl.response;
 
   const auth = await requireAuth(request);
-  if (auth.error) return auth.error;
+  if (!auth.ok) return auth.response;
 
   const parsed = await parseBody(request, hospitalBedReportSchema);
-  if (parsed.error) return parsed.error;
+  if (!parsed.ok) return parsed.response;
 
   const hospital = NOAKHALI_HOSPITAL_MAP[parsed.data.hospitalId];
   if (!hospital) {
@@ -102,7 +105,7 @@ export const POST = withHandler(async (request) => {
     note: parsed.data.note || "",
     reporterRole: parsed.data.reporterRole,
     reporterName: auth.user?.name || "HealthORE Member",
-    reporterUserId: auth.userId,
+    reporterUserId: auth.user.id,
     updatedAt: now,
   };
 

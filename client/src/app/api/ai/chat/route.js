@@ -34,6 +34,30 @@ export const POST = withHandler(async (request) => {
         { status: 503 }
       );
     }
+    if (err.code === "AI_AUTH_ERROR") {
+      console.error("[ai] chat auth failed:", err?.message || err);
+      return json(
+        { error: "AI API key was rejected by OpenRouter. Please check OPENROUTER_API_KEY in Vercel settings." },
+        { status: 502 }
+      );
+    }
+    if (err.code === "AI_POLICY_ERROR") {
+      console.error("[ai] chat policy blocked:", err?.message || err);
+      return json(
+        {
+          error:
+            "OpenRouter free model endpoints are blocked by your OpenRouter privacy settings. Enable free endpoints at openrouter.ai/settings/privacy.",
+        },
+        { status: 502 }
+      );
+    }
+    if (err.code === "AI_RATE_LIMIT") {
+      console.error("[ai] chat rate limited:", err?.message || err);
+      return json(
+        { error: "AI is busy right now (free-tier rate limit). Please try again in a few seconds." },
+        { status: 429 }
+      );
+    }
     console.error("[ai] chat failed:", err?.message || err);
     return json(
       { error: "AI service is temporarily unavailable. Please try again." },

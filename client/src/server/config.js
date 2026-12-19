@@ -76,7 +76,26 @@ export function getConfig() {
 
     ai: {
       apiKey: process.env.OPENROUTER_API_KEY || "",
-      model: process.env.OPENROUTER_MODEL || "openai/gpt-oss-120b:free",
+      model: process.env.OPENROUTER_MODEL || "openrouter/free",
+      textFallbackModels: (() => {
+        const rawPrimary = (process.env.OPENROUTER_MODEL || "").trim();
+        const isDeadFreeSlug = rawPrimary === "openai/gpt-oss-120b:free";
+        const configured = (process.env.OPENROUTER_TEXT_FALLBACKS || "")
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const defaults = [
+          "openrouter/free",
+          "google/gemma-4-31b-it:free",
+          "google/gemma-4-26b-a4b-it:free",
+          "meta-llama/llama-3.3-70b-instruct:free",
+          "mistralai/mistral-small-3.1-24b-instruct:free",
+          "nvidia/nemotron-3-nano-30b-a3b:free",
+        ];
+        const primaryList =
+          !rawPrimary || isDeadFreeSlug ? ["openrouter/free"] : [rawPrimary, "openrouter/free"];
+        return [...new Set([...primaryList, ...(configured.length ? configured : defaults)])];
+      })(),
       visionModel: process.env.OPENROUTER_VISION_MODEL || "openrouter/free",
       visionFallbackModels: (() => {
         const primary = process.env.OPENROUTER_VISION_MODEL || "openrouter/free";

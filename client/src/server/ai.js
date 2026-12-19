@@ -75,6 +75,97 @@ function buildSystemPrompt(profile) {
     : UNIFIED_PROMPT;
 }
 
+export function extractMessageText(choice) {
+  const raw = choice?.message?.content;
+  let text = "";
+  if (typeof raw === "string") {
+    text = raw;
+  } else if (Array.isArray(raw)) {
+    text = raw
+      .map((part) => (typeof part === "string" ? part : typeof part?.text === "string" ? part.text : ""))
+      .join("");
+  }
+  return text.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+}
+
+const RETRYABLE_TEXT_STATUSES = new Set([400, 404, 429, 500, 502, 503, 504]);
+
+async function callOpenRouterText({
+  messages,
+  temperature = 0.35,
+  maxTokens = 1600,
+  timeoutMs = 25_000,
+}) {
+  const { ai } = getConfig();
+  const candidates =
+    Array.isArray(ai.textFallbackModels) && ai.textFallbackModels.length > 0
+      ? ai.textFallbackModels
+      : [ai.model || "openrouter/free"];
+
+  let lastError = null;
+  let policyError = null;
+  for (const model of candidates) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+    let res;
+    try {
+      res = await fetch(`${ai.baseUrl}/chat/completions`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${ai.apiKey}`,
+          "Content-Type": "application/json",
+          "HTTP-Referer": ai.appUrl,
+          "X-Title": ai.appTitle,
+        },
+        body: JSON.stringify({
+          model,
+          temperature,
+          max_tokens: maxTokens,
+          messages,
+        }),
+        signal: controller.signal,
+      });
+    } catch (err) {
+      lastError = err;
+      continue;
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    if (res.ok) {
+      const data = await res.json().catch(() => null);
+      const content = extractMessageText(data?.choices?.[0]);
+      if (content) {
+        return { content, modelUsed: data?.model || model };
+      }
+      lastError = new Error(`OpenRouter (${model}) returned an empty response`);
+      continue;
+    }
+
+    const detail = await res.text().catch(() => "");
+    const err = new Error(`OpenRouter ${res.status} (${model}): ${detail.slice(0, 300)}`);
+    if (res.status === 401 || res.status === 403) {
+      err.code = "AI_AUTH_ERROR";
+      throw err;
+    }
+    if (res.status === 404 && /data\s*policy|privacy/i.test(detail)) {
+      err.code = "AI_POLICY_ERROR";
+      policyError = err;
+      lastError = err;
+      continue;
+    }
+    if (res.status === 429) {
+      err.code = "AI_RATE_LIMIT";
+    }
+    lastError = err;
+    if (!RETRYABLE_TEXT_STATUSES.has(res.status)) {
+      throw err;
+    }
+  }
+
+  throw policyError || lastError || new Error("No available OpenRouter text model responded");
+}
+
 export async function chatComplete({ messages = [], profile = {} }) {
   const { ai } = getConfig();
   if (!ai.enabled) {
@@ -83,44 +174,16 @@ export async function chatComplete({ messages = [], profile = {} }) {
     throw err;
   }
 
-  const body = {
-    model: ai.model,
-    temperature: 0.35,
-    max_tokens: 800,
+  const out = await callOpenRouterText({
     messages: [
       { role: "system", content: buildSystemPrompt(profile) },
       ...messages.slice(-12),
     ],
-  };
-
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 30_000);
-  let res;
-  try {
-    res = await fetch(`${ai.baseUrl}/chat/completions`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${ai.apiKey}`,
-        "Content-Type": "application/json",
-        "HTTP-Referer": ai.appUrl,
-        "X-Title": ai.appTitle,
-      },
-      body: JSON.stringify(body),
-      signal: controller.signal,
-    });
-  } finally {
-    clearTimeout(timeout);
-  }
-
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(`OpenRouter ${res.status}: ${detail.slice(0, 300)}`);
-  }
-
-  const data = await res.json();
-  const reply = data?.choices?.[0]?.message?.content?.trim();
-  if (!reply) throw new Error("OpenRouter returned an empty response");
-  return reply;
+    temperature: 0.35,
+    maxTokens: 1600,
+    timeoutMs: 25_000,
+  });
+  return out.content;
 }
 
 function normList(val) {
@@ -789,46 +852,29 @@ export async function recommendDoctorSpecialty(input = {}) {
     `}\n` +
     `Rules: Support English, Bangla, and Banglish (romanized Bangla). Never diagnose definitively. Never downgrade emergency red flags.`;
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 25_000);
-  let res;
+  let content = "";
+  let modelUsed = ai.model || "openrouter/free";
   try {
-    res = await fetch(`${ai.baseUrl}/chat/completions`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${ai.apiKey}`,
-        "Content-Type": "application/json",
-        "HTTP-Referer": ai.appUrl,
-        "X-Title": ai.appTitle,
-      },
-      body: JSON.stringify({
-        model: ai.model,
-        temperature: 0.2,
-        max_tokens: 900,
-        messages: [
-          {
-            role: "system",
-            content:
-              "You are HealthORE Doctor Guide, a cautious bilingual (English + Bangla) medical triage router for Bangladesh families. Recommend only valid doctor specialties and output strict JSON only.",
-          },
-          { role: "user", content: userPrompt },
-        ],
-      }),
-      signal: controller.signal,
+    const out = await callOpenRouterText({
+      messages: [
+        {
+          role: "system",
+          content:
+            "You are HealthORE Doctor Guide, a cautious bilingual (English + Bangla) medical triage router for Bangladesh families. Recommend only valid doctor specialties and output strict JSON only.",
+        },
+        { role: "user", content: userPrompt },
+      ],
+      temperature: 0.2,
+      maxTokens: 1400,
+      timeoutMs: 25_000,
     });
+    content = out.content;
+    modelUsed = out.modelUsed;
   } catch {
     return { ...baseline, modelUsed: "offline-rules" };
-  } finally {
-    clearTimeout(timeout);
-  }
-
-  if (!res.ok) {
-    return { ...baseline, modelUsed: "offline-rules" };
   }
 
   try {
-    const data = await res.json();
-    const content = data?.choices?.[0]?.message?.content?.trim() || "";
     const parsed = extractJsonObject(content);
 
     const primarySpecialty = VALID_SPEC_SET.has(parsed.primarySpecialty)
@@ -887,7 +933,7 @@ export async function recommendDoctorSpecialty(input = {}) {
       doctorQuestions,
       disclaimer: baseline.disclaimer,
       source: "ai",
-      modelUsed: data?.model || ai.model,
+      modelUsed,
     };
   } catch {
     return { ...baseline, modelUsed: "offline-rules" };
